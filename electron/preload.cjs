@@ -39,6 +39,7 @@ const INVOKE = new Set([
   'viewers:remove',
   'viewers:askOnStart',
   'sync:status',
+  'health:check',
   'system:sleep',
   'system:wake',
   'phonelogin:start',

@@ -29,13 +29,14 @@ esac`
   );
   fake('checkupdates', `printf 'linux 6.1 -> 6.2\\nmpv 0.38 -> 0.39\\nmesa 1 -> 2\\n'`);
   fake('paccache', 'true');
-  // systemctl: bluetooth is enabled/active once 'enable --now' ran.
+  // systemctl: a unit is enabled/active once 'enable --now <unit>' ran.
   fake(
     'systemctl',
     `echo "systemctl $*" >> "${dir}/calls"
+unit=""; for a in "$@"; do case "$a" in -*) ;; *) unit="$a" ;; esac; done
 case "$1" in
-  is-enabled|is-active) [ -f "${dir}/bt-on" ] ;;
-  enable) touch "${dir}/bt-on" ;;
+  is-enabled|is-active) [ -f "${dir}/on-$unit" ] ;;
+  enable) touch "${dir}/on-$unit" ;;
 esac`
   );
   fake('runuser', `echo "runuser $*" >> "${dir}/calls"`);
@@ -62,6 +63,7 @@ esac`
   fs.writeFileSync(path.join(build, 'stb-system', 'onyx-open-url'), '#!/bin/sh\n');
   fs.writeFileSync(path.join(build, 'stb-system', 'onyx-browser.desktop'), '[Desktop Entry]\n');
   fs.writeFileSync(path.join(build, 'stb-system', 'mimeapps.list'), '[Default Applications]\n');
+  fs.writeFileSync(path.join(build, 'stb-system', 'zram-generator.conf'), '[zram0]\n');
   const tarball = path.join(dir, 'app.tar.zst');
   execFileSync('tar', ['-C', build, '-I', 'zstd', '-cf', tarball, '.']);
   const tarBuf = fs.readFileSync(tarball);
@@ -174,6 +176,8 @@ test('run installs packages added since the box was set up, enables Bluetooth, i
   assert.match(calls, /pacman -S --needed --noconfirm base linux mpv bluez bluez-utils flatpak xdg-desktop-portal-gtk\n/);
   assert.match(r.stdout, /@@ STEP Installing 4 new package\(s\): bluez bluez-utils flatpak xdg-desktop-portal-gtk/);
   assert.match(calls, /systemctl enable --now bluetooth.service/);
+  assert.match(calls, /systemctl enable --now fstrim.timer/);
+  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/etc/systemd/zram-generator.conf')));
   assert.match(calls, /systemctl try-restart bluetooth.service/, 'BlueZ restarted because its config changed');
   assert.match(fs.readFileSync(path.join(ctx.dir, 'root/etc/bluetooth/main.conf'), 'utf8'), /ControllerMode = dual/);
   assert.ok(fs.existsSync(path.join(ctx.dir, 'root/etc/xdg-desktop-portal/portals.conf')));

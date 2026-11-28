@@ -471,6 +471,28 @@ export function createMockApi() {
       return viewersPublic();
     },
     'sync:status': () => ({ tasks: [] }),
+    'health:check': async () => {
+      await wait(500);
+      const checks = [
+        { id: 'gpu', label: 'Graphics chip', status: 'ok', detail: 'Apps can use the graphics chip.' },
+        { id: 'vaapi', label: 'Hardware video decoding', status: 'ok', detail: 'Intel iHD driver 25.1.0 · H.264 + HEVC' },
+        { id: 'vulkan', label: 'Game streaming decoder', status: 'ok', detail: 'Vulkan video: H.264 + H.265 (needed by GeForce NOW).' },
+        {
+          id: 'portal',
+          label: 'Sign-in link hand-off',
+          status: 'fail',
+          detail: 'Background services can’t reach the TV screen, so GeForce NOW’s Log in does nothing.',
+          fix: 'repair',
+        },
+        { id: 'links', label: 'Web links', status: 'ok', detail: 'Open in ONYX’s sign-in window.' },
+        { id: 'keyring', label: 'Password storage', status: 'info', detail: 'No system keyring: playlist passwords are stored obfuscated, not encrypted.' },
+        { id: 'clock', label: 'Clock', status: 'ok', detail: 'Set from the internet.' },
+        { id: 'disk', label: 'Storage', status: 'ok', detail: '212 GB free.' },
+        { id: 'zram', label: 'Memory', status: 'warn', detail: 'Compressed swap isn’t on yet (needs the latest update, then a restart).', fix: 'reboot' },
+        { id: 'network', label: 'Internet', status: 'ok', detail: 'Online.' },
+      ];
+      return { checks, problems: 2, at: Date.now() };
+    },
     'system:sleep': () => ({ screenOff: false }),
     'system:wake': () => true,
     // Phone sign-in (dev console: mockPhoneLogin({ server, username, password })).

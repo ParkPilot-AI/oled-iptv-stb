@@ -38,3 +38,7 @@ bluez bluez-utils flatpak
 # apps (GeForce NOW) stall on start-up waiting for portal calls in this openbox
 # session. The GTK backend works without a full desktop (selected in portals.conf).
 xdg-desktop-portal-gtk
+
+# Box health and upkeep (Settings → System → Box health): Vulkan video check,
+# window class lookup, battery/power service apps expect, compressed RAM swap.
+vulkan-tools xorg-xprop upower zram-generator

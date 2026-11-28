@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.1
+
+### New
+- **Box health** (Settings → System): checks graphics access, hardware video decoding,
+  GeForce NOW's video decoding, the sign-in link hand-off, Bluetooth, clock, storage, memory,
+  internet and pending restarts, explains each in plain English, and offers **Repair** and
+  **Restart**.
+
+### Box
+- Compressed swap in RAM (zram, half the RAM up to 4 GB) so the app, the player and GeForce
+  NOW together don't run out of memory. Active after the next restart.
+- Weekly SSD TRIM; old Flatpak runtimes removed after GeForce NOW updates.
+- New packages: vulkan-tools, xorg-xprop, upower, zram-generator.
+
 ## 1.4.0
 
 ### New

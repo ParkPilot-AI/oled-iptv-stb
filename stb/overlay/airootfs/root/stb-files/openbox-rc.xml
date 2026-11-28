@@ -44,6 +44,13 @@
       <decor>no</decor>
       <fullscreen>yes</fullscreen>
       <focus>yes</focus>
+    </application>
+    <!-- ONYX's sign-in window (GeForce NOW "Log in" opens NVIDIA's page in it):
+         it must come up above the full-screen game app and take the keyboard. -->
+    <application title="ONYX Sign-in">
+      <decor>no</decor>
+      <fullscreen>yes</fullscreen>
+      <focus>yes</focus>
       <layer>above</layer>
     </application>
   </applications>

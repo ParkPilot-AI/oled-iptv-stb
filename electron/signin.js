@@ -30,6 +30,8 @@ export function isLoopback(url) {
   }
 }
 
+export const SIGNIN_TITLE = 'ONYX Sign-in';
+
 /** "…Chrome/140… Electron/45… oled-iptv-player/1.2.1" → plain Chrome UA (some sign-in pages refuse Electron). */
 export const plainUserAgent = (ua) => String(ua).replace(/\s(Electron|oled-iptv-player|ONYX)\/\S+/g, '');
 
@@ -84,10 +86,12 @@ export function createSigninWindow(BrowserWindow, url, { onClosed } = {}) {
     alwaysOnTop: true,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
-    title: 'Sign in',
+    title: SIGNIN_TITLE, // the box's openbox rule raises and focuses this window by title
     webPreferences: { partition: 'signin', sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
+  // Keep the window title fixed (pages would otherwise rename it and miss the rule).
+  win.on('page-title-updated', (e) => e.preventDefault());
   const wc = win.webContents;
   wc.setUserAgent(plainUserAgent(wc.getUserAgent()));
   // Pop-ups open in the same window; only web pages, no file:// or app schemes.
@@ -114,9 +118,17 @@ export function createSigninWindow(BrowserWindow, url, { onClosed } = {}) {
     clearTimeout(closing);
     onClosed?.();
   });
+  console.log(`[signin] opening ${new URL(url).host}`);
   win.loadURL(url);
-  win.once('ready-to-show', () => win.focus());
-  win.show();
-  win.focus();
+  const raise = () => {
+    if (win.isDestroyed()) return;
+    win.show();
+    win.moveTop();
+    win.focus();
+  };
+  win.once('ready-to-show', raise);
+  raise();
+  // A full-screen app that had focus can come back on top: raise again shortly after.
+  for (const ms of [300, 1200]) setTimeout(raise, ms);
   return win;
 }

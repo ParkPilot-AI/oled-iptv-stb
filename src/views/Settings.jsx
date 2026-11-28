@@ -17,6 +17,7 @@ import {
 import { clearArtCache } from '../lib/art.js';
 import { THEMES } from '../lib/theme.js';
 import { ProfileRows } from '../components/ProfileSettings.jsx';
+import { HealthRow } from '../components/BoxHealth.jsx';
 import { AdultRows } from '../components/AdultSettings.jsx';
 import { ControllerSettings } from '../components/ControllerSettings.jsx';
 import { Focusable } from '../components/Focusable.jsx';
@@ -550,6 +551,7 @@ export function Settings() {
               <NetworkRow />
               <UpdateRow />
               <ProvisionRow />
+              <HealthRow />
             </>
           )}
           <h2>Power</h2>
