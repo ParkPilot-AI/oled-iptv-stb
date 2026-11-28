@@ -1,0 +1,7 @@
+#!/bin/sh
+# Emergency way back to ONYX (Ctrl+Alt+Home / Home key, bound in openbox):
+# closes NVIDIA's GeForce NOW app and asks ONYX to close its GeForce NOW window.
+flatpak kill com.nvidia.geforcenow 2>/dev/null
+dir="${XDG_RUNTIME_DIR:-/tmp/onyx-$(id -u)}/onyx-open-url"
+mkdir -p "$dir" && : >"$dir/cmd.close-games.$$"
+exit 0

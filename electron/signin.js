@@ -43,12 +43,12 @@ export function signinDir(env = process.env, uid = process.getuid?.() ?? 0) {
  * Watch the drop folder and open each address. deps: { dir, open(url) }.
  * Returns stop(). Files are read once and deleted.
  */
-export function watchSignin({ dir, open, fsImpl = fs }) {
+export function watchSignin({ dir, open, onCommand, fsImpl = fs }) {
   fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const take = () => {
     let names;
     try {
-      names = fsImpl.readdirSync(dir).filter((n) => n.startsWith('url.'));
+      names = fsImpl.readdirSync(dir).filter((n) => n.startsWith('url.') || n.startsWith('cmd.'));
     } catch {
       return;
     }
@@ -59,6 +59,11 @@ export function watchSignin({ dir, open, fsImpl = fs }) {
         text = fsImpl.readFileSync(f, 'utf8');
         fsImpl.unlinkSync(f);
       } catch {
+        continue;
+      }
+      if (n.startsWith('cmd.')) {
+        // e.g. "cmd.close-games.123" from the emergency key (onyx-games-exit).
+        onCommand?.(n.slice(4).split('.')[0]);
         continue;
       }
       const url = parseDropped(text);
