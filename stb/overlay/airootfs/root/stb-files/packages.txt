@@ -29,16 +29,12 @@ noto-fonts ttf-dejavu
 # One-button updater
 pacman-contrib jq curl
 
-# Bluetooth + game controllers (Settings → Controllers) and Games (GeForce NOW).
-# Drivers come from the mainline kernel: Xbox One/Series pads over Bluetooth use
-# hid-microsoft/hid-generic, over USB xpad. Adapter firmware for Intel, Realtek,
-# MediaTek and Atheros is already in the linux-firmware-* packages above.
-bluez bluez-utils flatpak
-# flatpak pulls in xdg-desktop-portal, which needs a backend: without one, Flatpak
-# apps (GeForce NOW) stall on start-up waiting for portal calls in this openbox
-# session. The GTK backend works without a full desktop (selected in portals.conf).
-xdg-desktop-portal-gtk
+# Bluetooth game controllers (Settings → Controllers). Drivers come from the
+# mainline kernel: Xbox One/Series pads over Bluetooth use hid-microsoft/hid-generic,
+# over USB xpad. Adapter firmware for Intel, Realtek, MediaTek and Atheros is
+# already in the linux-firmware-* packages above. (Games — GeForce NOW — runs in
+# ONYX's own web player, so it needs nothing extra.)
+bluez bluez-utils
 
-# Box health and upkeep (Settings → System → Box health): Vulkan video check,
-# window class lookup, battery/power service apps expect, compressed RAM swap.
-vulkan-tools xorg-xprop upower zram-generator
+# Compressed swap in RAM (/etc/systemd/zram-generator.conf).
+zram-generator

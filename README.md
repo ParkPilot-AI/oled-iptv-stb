@@ -97,7 +97,7 @@ electron/
   trailers.js          TMDB trailer choice + yt-dlp stream resolution
   adult.js             adult-channel PIN (hashed)
   bluetooth.js         controller pairing via `stb-update bt …` (MAC-checked)
-  games.js             GeForce NOW: launch (Flatpak / Windows .exe), hide + restore ONYX
+  gfnweb.js            Games: GeForce NOW's web player in a full-screen window (exit keys)
   imageCache.js        imgcache:// protocol (download → resize → disk)
   store.js             profiles (encrypted), settings, per-profile docs
   data/tvlogos.json    index of official channel logos (scripts/update-tvlogos.mjs)
@@ -182,7 +182,7 @@ node test/e2e/mock-xtream.mjs     # 300 channels + EPG + 1 movie + 1 series
 | A / S | — | Next audio track / subtitle track, named on screen ("Audio: English · AC3 5.1 (2/3)", "Subtitles: Off") |
 | Volume Up / Down / Mute | Box volume | Box volume |
 | Game controller (USB or Bluetooth) | D-pad / left stick move, A = OK (hold = Favourites), B = Back, LB / RB = previous / next tab | Same as the remote; X = play/pause, Y = info (trailer preview on a poster), Menu = favourite |
-| Ctrl+Alt+Home / Home (XF86HomePage) | — | While GeForce NOW is open: close it and return to ONYX (box only) |
+| Ctrl+Alt+Home / Home (remote) | — | While GeForce NOW is open: close it and return to ONYX |
 
 **Trailers:** film and series pages have a **Trailer** button when TMDB lists one. It plays full screen in mpv straight from YouTube's video servers through yt-dlp — no YouTube page, no ads — and Back (or the end) returns to the page. Needs a TMDB key and yt-dlp; Settings → Library → Trailers turns it off.
 
@@ -223,7 +223,7 @@ Changes apply to what's playing. **Volume Up / Down / Mute** keys change the box
 
 **Controllers (Settings → Controllers).** Any controller plugged in by USB, or a paired Bluetooth one, also drives ONYX itself (see Keys) and is listed under *Connected now* — press a button on it first; browsers only reveal a controller after its first button press. Pair, connect, disconnect and forget Bluetooth game controllers with the remote: put the controller in pairing mode (Xbox: hold the pair button until the logo flashes fast; PlayStation: hold Share or Create + PS until the light flashes; others: see the controller manual), choose **Pair a controller**, then pick it from the list — controllers are listed first. Paired controllers reconnect on their own when switched on, and a toast says when one connects or disconnects (with battery level when it reports one). Without a Bluetooth adapter the options are greyed out and can't be selected; they enable themselves within a few seconds of plugging a USB adapter in. Works on the box; on Windows use Windows' own Bluetooth settings.
 
-**Games (GeForce NOW).** Turn on **Settings → General → Show Games in sidebar** to add a **Games** item between TV Shows and Favourites. On the box it opens NVIDIA's GeForce NOW web player full screen inside ONYX (sign-in happens in the same window and is remembered; NVIDIA's Linux app is an optional alternative on the Games page); ONYX steps aside (playback stops, the screensaver pauses) and comes back, focused on Games, when you quit it. On the box the first visit offers **Install GeForce NOW** (NVIDIA's Flatpak, about 1–2 GB, with live progress); **Update system** keeps it current. On Windows it launches the installed app or opens NVIDIA's download page. GeForce NOW signs in through a web browser; on the box, ONYX is that browser — *Log in* opens NVIDIA's page in a full-screen ONYX window (a USB keyboard helps), which closes by itself once you're signed in. You need an NVIDIA account with a GeForce NOW membership and, ideally, a wired connection: NVIDIA recommends at least 25 Mbps for 1080p at 60 fps and 40 Mbps for 4K at 60 fps. If GeForce NOW ever gets stuck, **Ctrl+Alt+Home** on a keyboard (or the Home key on many air-mouse remotes) closes it.
+**Games (GeForce NOW).** Turn on **Settings → General → Show Games in sidebar** to add a **Games** item between TV Shows and Favourites. **Play GeForce NOW** opens NVIDIA's GeForce NOW web player full screen inside ONYX; sign-in happens in the same window and is remembered. ONYX steps aside (playback stops, the screensaver pauses) and comes back, focused on Games, when you close it with **Ctrl+Alt+Home** on a keyboard or **Home** on the remote. You need an NVIDIA account with a GeForce NOW membership and, ideally, a wired connection (NVIDIA recommends at least 25 Mbps for 1080p at 60 fps).
 
 ## 5. Artwork
 

@@ -2,7 +2,11 @@
 // Chromium window. Sign-in happens inside the same window, so there's no hand-off
 // to a browser, and video is decoded by Chromium (VA-API) rather than the Flatpak
 // app's Vulkan video. Sign-in is remembered (its own persistent session).
-import { plainUserAgent } from './signin.js';
+/** "…Chrome/140… Electron/45… oled-iptv-player/1.4" → a plain Chrome user agent (NVIDIA checks the browser). */
+export const plainUserAgent = (ua) => String(ua).replace(/\s(Electron|oled-iptv-player|ONYX)\/\S+/g, '');
+
+/** Keys that close GeForce NOW and return to ONYX: Ctrl+Alt+Home, or Home on a remote. */
+export const isExitKey = (input) => input.type === 'keyDown' && (input.key === 'BrowserHome' || (input.key === 'Home' && input.control && input.alt));
 
 export const GFN_WEB_URL = 'https://play.geforcenow.com/';
 export const GFN_WEB_TITLE = 'ONYX GeForce NOW';
@@ -31,6 +35,13 @@ export function createGfnWebWindow(BrowserWindow, session, { onClosed } = {}) {
   });
   win.on('page-title-updated', (e) => e.preventDefault());
   const wc = win.webContents;
+  // The way back to ONYX (seen before the page, even with keyboard lock on).
+  wc.on('before-input-event', (e, input) => {
+    if (isExitKey(input)) {
+      e.preventDefault();
+      win.close();
+    }
+  });
   // Sign-in pop-ups open in the same window; anything else is refused.
   wc.setWindowOpenHandler(({ url }) => {
     if (isNvidiaUrl(url)) wc.loadURL(url);

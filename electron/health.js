@@ -12,7 +12,7 @@ const has = (s, re) => re.test(String(s || ''));
  *   exec(cmd, args, opts?) → Promise<{ code, stdout }>, exists(path) → bool,
  *   canReadWrite(path) → bool, listDir(path) → string[], freeBytes(path) → number,
  *   secureStorage() → Promise<bool>, bluetooth() → Promise<{adapter, reason}>,
- *   games() → Promise<{installed}>, resolve(host) → Promise<bool>, kernel: string,
+ *   resolve(host) → Promise<bool>, kernel: string,
  *   tool(name) → path|null, user: string,
  * }
  */
@@ -27,7 +27,7 @@ export async function runHealthChecks(d) {
     }
   };
 
-  // 1. Graphics chip access (GPU drawing, hardware video, GeForce NOW).
+  // 1. Graphics chip access (GPU drawing, hardware video, GeForce NOW's web player).
   const nodes = (d.listDir('/dev/dri') || []).filter((n) => n.startsWith('renderD'));
   if (!nodes.length) add('gpu', 'Graphics chip', 'fail', 'No graphics device found (/dev/dri/renderD*).', 'Check the BIOS has the built-in graphics enabled.');
   else if (!nodes.some((n) => d.canReadWrite(`/dev/dri/${n}`))) {
@@ -43,7 +43,7 @@ export async function runHealthChecks(d) {
     );
   } else add('gpu', 'Graphics chip', 'ok', 'Apps can use the graphics chip.');
 
-  // 2. Hardware video decoding for mpv (VA-API).
+  // 2. Hardware video decoding for mpv and Chromium (VA-API).
   const va = await safe(() => d.exec('vainfo', [], { timeout: 8000 }));
   if (!va) add('vaapi', 'Hardware video decoding', 'warn', 'Couldn’t run vainfo (libva-utils).', 'repair');
   else if (va.code === 0 && has(va.stdout, /VAProfileH264|VAProfileHEVC/)) {
@@ -58,38 +58,6 @@ export async function runHealthChecks(d) {
       'VA-API isn’t working: films and channels are decoded on the processor (hotter, can stutter at 4K).',
       'repair'
     );
-
-  // 3. Vulkan video decoding (needed by GeForce NOW on Linux).
-  const vk = await safe(() => d.exec('vulkaninfo', [], { timeout: 15000, maxBuffer: 64 * 1024 * 1024 }));
-  if (!vk) add('vulkan', 'Game streaming decoder', 'warn', 'Couldn’t run vulkaninfo (vulkan-tools).', 'repair');
-  else {
-    const h264 = has(vk.stdout, /VK_KHR_video_decode_h264/);
-    const h265 = has(vk.stdout, /VK_KHR_video_decode_h265/);
-    if (h264 || h265)
-      add('vulkan', 'Game streaming decoder', 'ok', `Vulkan video: ${[h264 && 'H.264', h265 && 'H.265'].filter(Boolean).join(' + ')} (needed by GeForce NOW).`);
-    else
-      add(
-        'vulkan',
-        'Game streaming decoder',
-        'fail',
-        'The graphics driver offers no Vulkan video decoding, which GeForce NOW needs to stream games.',
-        'This graphics chip or driver may be too old for the GeForce NOW app.'
-      );
-  }
-
-  // 4. Desktop portal can reach the screen (GeForce NOW sign-in links).
-  const env = await safe(() => d.exec('systemctl', ['--user', 'show-environment']));
-  const failed = await safe(() => d.exec('systemctl', ['--user', 'is-failed', 'xdg-desktop-portal-gtk.service']));
-  if (!env) add('portal', 'Sign-in link hand-off', 'warn', 'Couldn’t read the session environment.');
-  else if (!has(env.stdout, /^DISPLAY=/m) || failed?.stdout?.trim() === 'failed')
-    add('portal', 'Sign-in link hand-off', 'fail', 'Background services can’t reach the TV screen, so GeForce NOW’s Log in does nothing.', 'repair');
-  else add('portal', 'Sign-in link hand-off', 'ok', 'Web sign-in pages open in ONYX.');
-
-  // 5. Web links open in ONYX (the box has no browser).
-  const mime = await safe(() => d.exec('gio', ['mime', 'x-scheme-handler/https']));
-  if (!d.exists('/usr/local/bin/onyx-open-url') || !has(mime?.stdout, /onyx-browser\.desktop/))
-    add('links', 'Web links', 'fail', 'Web links aren’t set to open in ONYX.', 'repair');
-  else add('links', 'Web links', 'ok', 'Open in ONYX’s sign-in window.');
 
   // 6. Saved passwords encrypted (OS keyring).
   if (await safe(() => d.secureStorage())) add('keyring', 'Password storage', 'ok', 'Encrypted with the system keyring.');
@@ -156,10 +124,6 @@ export async function runHealthChecks(d) {
 
   // 13. Waiting for a restart (new kernel installed).
   if (d.kernel && !d.exists(`/usr/lib/modules/${d.kernel}`)) add('reboot', 'Restart needed', 'warn', 'A system update installed a new kernel.', 'reboot');
-
-  // 14. GeForce NOW.
-  const g = await safe(() => d.games());
-  if (g) add('games', 'GeForce NOW', 'info', g.installed ? `Installed${g.version ? ` (${g.version})` : ''}.` : 'Not installed (Games → Install GeForce NOW).');
 
   return { checks, problems: checks.filter((c) => c.status === 'fail' || c.status === 'warn').length, at: Date.now() };
 }

@@ -3,10 +3,9 @@
 #   stb-update check   → one JSON line: pending system updates + app versions
 #   stb-update run     → update Arch packages, then the app; progress on stdout
 #   stb-update provision → install packages/services/config added since the box was
-#                      set up (Bluetooth, Games); quick no-op when nothing is missing
+#                      set up (Bluetooth, zram), remove what's been retired;
+#                      quick no-op when there's nothing to do
 #   stb-update reboot  → reboot the box
-#   stb-update games status|install|update → GeForce NOW Flatpak (status is JSON,
-#                      install/update print '@@' progress)
 #   stb-update bt status|scan [secs]|pair|connect|disconnect|forget <mac> → JSON
 #   stb-update wifi status|scan|connect <ssid>|forget <ssid>
 #                      → JSON; connect reads the passphrase from stdin
@@ -63,20 +62,6 @@ cmd_check() {
 # Keep the box's own helpers and config in step with the app (shipped in the app
 # package as stb-system/).
 KIOSK_USER=${STB_KIOSK_USER:-tv}
-# The running X session's display for the kiosk user's systemd services (the desktop
-# portal needs it; openbox-autostart does the same at every login).
-portal_display() {
-  [[ -n ${STB_ROOT:-} ]] && return 0 # tests: no real user session
-  local uid; uid=$(id -u "$KIOSK_USER" 2>/dev/null) || return 0
-  [[ -S /run/user/$uid/bus && -S /tmp/.X11-unix/X0 ]] || return 0
-  local home; home=$(getent passwd "$KIOSK_USER" | cut -d: -f6)
-  local u=(runuser -u "$KIOSK_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus")
-  "${u[@]}" systemctl --user set-environment DISPLAY=:0 "XAUTHORITY=$home/.Xauthority" >/dev/null 2>&1 || return 0
-  "${u[@]}" systemctl --user reset-failed xdg-desktop-portal.service xdg-desktop-portal-gtk.service >/dev/null 2>&1
-  "${u[@]}" systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1
-  return 0
-}
-
 install_system_files() {
   local src=$1
   [[ -d $src ]] || return 0
@@ -91,9 +76,6 @@ install_system_files() {
   put "$src/stb-update" /usr/local/sbin/stb-update 755
   put "$src/stb-audio.sh" /usr/local/bin/stb-audio 755
   put "$src/nm-stb.conf" /etc/NetworkManager/conf.d/stb.conf 644
-  put "$src/portals.conf" /etc/xdg-desktop-portal/portals.conf 644
-  put "$src/onyx-open-url" /usr/local/bin/onyx-open-url 755
-  put "$src/onyx-games-exit" /usr/local/bin/onyx-games-exit 755
   put "$src/zram-generator.conf" /etc/systemd/zram-generator.conf 644
   if put "$src/bluetooth-main.conf" /etc/bluetooth/main.conf 644; then
     # Only when the config changed (restarting drops connected controllers).
@@ -110,10 +92,7 @@ install_system_files() {
     done
     return 0
   }
-  user_put "$src/onyx-browser.desktop" "$home/.local/share/applications/onyx-browser.desktop" || true
-  user_put "$src/mimeapps.list" "$home/.config/mimeapps.list" || true
   user_put "$src/openbox-autostart" "$home/.config/openbox/autostart" 755 || true
-  portal_display
   if put "$src/openbox-rc.xml" "$home/.config/openbox/rc.xml" 644; then
     chown -R "$KIOSK_USER:$KIOSK_USER" "$p$home/.config/openbox" 2>/dev/null || true
     runuser -u "$KIOSK_USER" -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1 || true
@@ -127,6 +106,37 @@ list_packages() { [[ -f $1 ]] && sed 's/#.*//' "$1" | tr -s ' \t' '\n' | grep -v
 # Make sure every package, service and config file the current app needs is
 # present. sync=1: the package databases may be stale, so upgrade with the install
 # (never a partial upgrade). Quick no-op when nothing is missing.
+# GeForce NOW now plays in ONYX's own web player. Boxes set up with 1.2–1.4.3 have
+# NVIDIA's Flatpak app and everything only it needed: remove them (idempotent).
+RETIRED_PKGS=(flatpak xdg-desktop-portal-gtk vulkan-tools xorg-xprop upower)
+retire_gfn_app() {
+  local p="${STB_ROOT:-}"
+  local home; home=$(getent passwd "$KIOSK_USER" | cut -d: -f6); home=${home:-/home/$KIOSK_USER}
+  if command -v flatpak >/dev/null 2>&1; then
+    if flatpak info --system com.nvidia.geforcenow >/dev/null 2>&1; then
+      say "STEP Removing NVIDIA's GeForce NOW app (Games now plays in ONYX)"
+      flatpak uninstall -y --noninteractive --system com.nvidia.geforcenow >/dev/null 2>&1 || true
+    fi
+    flatpak uninstall -y --noninteractive --system --unused >/dev/null 2>&1 || true
+    flatpak remote-delete --system --force GeForceNOW >/dev/null 2>&1 || true
+    flatpak remote-delete --system --force flathub >/dev/null 2>&1 || true
+  fi
+  rm -f "$p/usr/local/bin/onyx-open-url" "$p/usr/local/bin/onyx-games-exit" "$p/etc/xdg-desktop-portal/portals.conf"
+  rm -f "$p$home/.local/share/applications/onyx-browser.desktop"
+  grep -qs onyx-browser "$p$home/.config/mimeapps.list" && rm -f "$p$home/.config/mimeapps.list"
+  rm -rf "$p$home/.var/app/com.nvidia.geforcenow"
+  local -a installed=()
+  local pkg
+  for pkg in "${RETIRED_PKGS[@]}"; do pacman -Q "$pkg" >/dev/null 2>&1 && installed+=("$pkg"); done
+  if ((${#installed[@]})); then
+    say "STEP Removing packages no longer needed: ${installed[*]}"
+    # Together first (they depend on each other); one by one if something still needs one.
+    pacman -Rns --noconfirm "${installed[@]}" >/dev/null 2>&1 ||
+      for pkg in "${installed[@]}"; do pacman -Rns --noconfirm "$pkg" >/dev/null 2>&1 || true; done
+  fi
+  return 0
+}
+
 provision() {
   local src=$1 sync=${2:-0}
   local -a pkgs missing
@@ -143,9 +153,10 @@ provision() {
     fi
   fi
   install_system_files "$src"
+  retire_gfn_app
   # The GPU's render node (/dev/dri/renderD*) is group 'render' with no seat ACL on
-  # this box: without it apps fall back to slow software drawing (GeForce NOW shows
-  # "Could not get DRI3 device … llvmpipe"). Takes effect at the next login/reboot.
+  # this box: without it Chromium (ONYX, GeForce NOW's web player) and mpv fall back to
+  # slow software drawing/decoding. Takes effect at the next login/reboot.
   if [[ -z ${STB_ROOT:-} ]] && getent group render >/dev/null && id "$KIOSK_USER" >/dev/null 2>&1 &&
     [[ " $(id -nG "$KIOSK_USER") " != *" render "* ]]; then
     usermod -aG render "$KIOSK_USER" && say "STEP Gave $KIOSK_USER access to the graphics chip" && say "REBOOT_REQUIRED"
@@ -214,8 +225,8 @@ cmd_run() {
   update_app
 
   # pacman -Su only upgrades what's installed: add packages/services/config the app
-  # needs now (e.g. Bluetooth, Flatpak). Uses the list from the app just installed.
-  say "STEP Checking Bluetooth and Games support"
+  # needs now (e.g. Bluetooth). Uses the list from the app just installed.
+  say "STEP Checking box packages and settings"
   if [[ -x $SELF_PATH && $(cksum <"$SELF_PATH" 2>/dev/null) != "$self_sum" ]]; then
     # The app update just installed a newer helper: let it do the rest, so files and
     # packages it knows about (and this copy doesn't) arrive in this same update.
@@ -224,7 +235,6 @@ cmd_run() {
     return
   fi
   provision "$APP/stb-system" 0
-  games_update # keeps GeForce NOW current with the normal 'Update system' button
 
   # The running kernel's modules are removed when a new kernel is installed.
   if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
@@ -238,7 +248,6 @@ cmd_run() {
 cmd_provision_run() {
   [[ ${STB_LOCK_HELD:-} == 1 ]] || fail "provision-run is only for the updater itself"
   provision "$APP/stb-system" 0
-  games_update
   if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
     say "REBOOT_REQUIRED"
   fi
@@ -249,7 +258,7 @@ cmd_provision() {
   flock -n 9 || fail "An update is already running"
   exec > >(tee -a "$LOG") 2>&1
   echo "=== $(date -Is) provision started ==="
-  say "STEP Checking Bluetooth and Games support"
+  say "STEP Checking box packages and settings"
   provision "$APP/stb-system" 1
   say "DONE"
 }
@@ -458,67 +467,14 @@ cmd_bt() {
   esac
 }
 
-# ---------------------------------------------------------------- Games (GeForce NOW)
-# NVIDIA's official GeForce NOW app for Linux is a Flatpak from NVIDIA's own repo
-# (not Flathub); its runtime (org.freedesktop.Platform) comes from Flathub.
-# Source: NVIDIA's Linux install commands, as documented on the Arch Wiki
-# (https://wiki.archlinux.org/title/NVIDIA_GeForce_NOW) and NVIDIA's system
-# requirements page (https://www.nvidia.com/en-us/geforce-now/system-reqs/).
-GFN_REMOTE=GeForceNOW
-GFN_REPO_URL=https://international.download.nvidia.com/GFNLinux/flatpak/geforcenow.flatpakrepo
-GFN_APP_ID=com.nvidia.geforcenow
-FLATHUB_URL=https://dl.flathub.org/repo/flathub.flatpakrepo
-
-gfn_version() { flatpak info --system "$GFN_APP_ID" 2>/dev/null | sed -n 's/^[[:space:]]*Version:[[:space:]]*//p' | head -n1; }
-gfn_installed() { flatpak info --system "$GFN_APP_ID" >/dev/null 2>&1; }
-
-games_update() {
-  command -v flatpak >/dev/null 2>&1 && gfn_installed || return 0
-  say "STEP Updating GeForce NOW"
-  flatpak update -y --noninteractive --system "$GFN_APP_ID" || say "STEP GeForce NOW update failed — will retry next time"
-  # Old runtimes left behind by updates can take gigabytes.
-  flatpak uninstall -y --noninteractive --system --unused >/dev/null 2>&1 || true
-}
-
-cmd_games() {
-  case ${1:-} in
-    status)
-      if ! command -v flatpak >/dev/null 2>&1; then
-        jq -cn '{installed: false, version: null, flatpak: false}'
-      else
-        jq -cn --arg v "$(gfn_version)" --argjson i "$(gfn_installed && echo true || echo false)" '{installed: $i, version: (if $v == "" then null else $v end), flatpak: true}'
-      fi ;;
-    install)
-      exec 9>"$LOCK"
-      flock -n 9 || fail "An update is already running"
-      exec > >(tee -a "$LOG") 2>&1
-      echo "=== $(date -Is) GeForce NOW install started ==="
-      command -v flatpak >/dev/null 2>&1 || fail "Flatpak isn't installed yet — run 'Finish installing the update' first"
-      say "STEP Adding NVIDIA's GeForce NOW repository"
-      flatpak remote-add --system --if-not-exists flathub "$FLATHUB_URL" || fail "Couldn't add Flathub (network?)"
-      flatpak remote-add --system --if-not-exists "$GFN_REMOTE" "$GFN_REPO_URL" || fail "Couldn't add NVIDIA's repository (network?)"
-      say "STEP Downloading and installing GeForce NOW (this can take a few minutes)"
-      flatpak install -y --noninteractive --system "$GFN_REMOTE" "$GFN_APP_ID" || fail "GeForce NOW install failed — see $LOG"
-      say "STEP Installed GeForce NOW $(gfn_version)"
-      say "DONE" ;;
-    update)
-      exec 9>"$LOCK"
-      flock -n 9 || fail "An update is already running"
-      games_update
-      say "DONE" ;;
-    *) echo '{"error":"usage: games status|install|update"}'; return 2 ;;
-  esac
-}
-
 case ${1:-} in
   wifi) shift; cmd_wifi "$@" ;;
   bt) shift; cmd_bt "$@" ;;
-  games) shift; cmd_games "$@" ;;
   check) cmd_check ;;
   provision) cmd_provision ;;
   provision-run) cmd_provision_run ;;
   run) cmd_run ;;
   reboot) systemctl reboot ;;
   poweroff) systemctl poweroff ;;
-  *) echo "usage: stb-update check|run|provision|reboot|poweroff|wifi ...|bt ...|games status|install|update" >&2; exit 2 ;;
+  *) echo "usage: stb-update check|run|provision|reboot|poweroff|wifi ...|bt ..." >&2; exit 2 ;;
 esac

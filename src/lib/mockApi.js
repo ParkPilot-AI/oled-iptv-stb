@@ -501,30 +501,9 @@ export function createMockApi() {
       return { url: 'http://192.168.1.23:41837/3f9a1c7e5b2d4a60aa11bb22' };
     },
     'phonelogin:stop': () => null,
-    // Games (dev console: localStorage 'mock:gfn'='1' → installed).
-    'games:status': () => ({
-      platform: 'linux',
-      installed: localStorage.getItem('mock:gfn') === '1',
-      version: localStorage.getItem('mock:gfn') === '1' ? '2.0.80' : null,
-      flatpak: true,
-      running: false,
-    }),
-    'games:install': () => {
-      const steps = [
-        [300, { type: 'step', text: "Adding NVIDIA's GeForce NOW repository" }],
-        [1200, { type: 'step', text: 'Downloading and installing GeForce NOW (this can take a few minutes)' }],
-        [1600, { type: 'line', text: 'Installing 1/2… org.freedesktop.Platform' }],
-        [2600, { type: 'line', text: 'Installing 2/2… com.nvidia.geforcenow' }],
-        [3400, { type: 'step', text: 'Installed GeForce NOW 2.0.80' }],
-        [3500, { type: 'done' }],
-        [3600, { type: 'exit', code: 0 }],
-      ];
-      setTimeout(() => localStorage.setItem('mock:gfn', '1'), 3300);
-      for (const [ms, ev] of steps) setTimeout(() => emit('system:update:progress', ev), ms);
-      return { started: true };
-    },
-    'games:launch': ({ mode } = {}) => {
-      if (mode !== 'web' && localStorage.getItem('mock:gfn') !== '1') throw new Error('Install GeForce NOW first');
+    // Games: GeForce NOW's web player (simulated: open for 4 s).
+    'games:status': () => ({ available: true, running: false }),
+    'games:launch': () => {
       emit('games:state', { running: true });
       setTimeout(() => emit('games:state', { running: false, code: 0 }), 4000);
       return { running: true };

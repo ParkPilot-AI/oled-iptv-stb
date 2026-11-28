@@ -64,7 +64,7 @@ If anything fails, the error is shown along with the log at `/root/stb-install.l
 | Update everything | **Settings → System → Update system**. One button updates the Arch packages (`pacman -Syu`) and the ONYX app (from the newest GitHub release, checksum-verified, old version kept in `/opt/oled-iptv.old`). The app then restarts; a reboot is offered if a new kernel was installed. Log: `/var/log/stb-update.log` |
 | Check hardware decoding | Press **I** while playing. *HW decoding* should say `vaapi` |
 | Pair a controller | **Settings → Controllers → Pair a controller**. (Shell: `bluetoothctl`.) |
-| Games | **Settings → General → Show Games in sidebar**, then **Games → Install GeForce NOW**. Stuck in a game? **Ctrl+Alt+Home** |
+| Games | **Settings → General → Show Games in sidebar**, then **Games → Play GeForce NOW**. Back to ONYX: **Ctrl+Alt+Home** (or Home on the remote) |
 
 ## 5. USB Wi-Fi adapters
 
@@ -78,34 +78,33 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 6. Bluetooth controllers and Games
 
-**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez`, `bluez-utils`, `flatpak` and `xdg-desktop-portal-gtk` (Flatpak pulls in `xdg-desktop-portal`, which needs a backend; `/etc/xdg-desktop-portal/portals.conf` selects gtk). Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. Adapter firmware comes from `linux-firmware` (Intel `ibt-*`, Realtek `rtl_bt/*`, MediaTek, Qualcomm/Atheros).
+**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. Adapter firmware comes from `linux-firmware` (Intel `ibt-*`, Realtek `rtl_bt/*`, MediaTek, Qualcomm/Atheros).
 
 **Service:** `bluetooth.service` is enabled. **BlueZ config:** `/etc/bluetooth/main.conf` is replaced with ours (BlueZ has no `main.conf.d` drop-ins): dual mode, fast reconnect, *JustWorksRepairing = always* (controllers that lost their pairing can re-pair), device privacy, and adapters power on automatically.
 
 **Root actions** all go through `stb-update` (the only command `tv` may run with sudo):
 * `stb-update bt status|scan|pair|connect|disconnect|forget <MAC>` — JSON out; MAC addresses must match `XX:XX:XX:XX:XX:XX` (hex) before they reach `bluetoothctl`.
-* `stb-update games status|install|update` — adds Flathub (for the runtime) and NVIDIA's `GeForceNOW` remote (`https://international.download.nvidia.com/GFNLinux/flatpak/geforcenow.flatpakrepo`), and installs `com.nvidia.geforcenow` system-wide. `stb-update run` updates it when installed.
-* `stb-update provision` — installs anything in `packages.txt` that's missing, refreshes the box config files and enables `bluetooth.service`.
+* `stb-update provision` — installs anything in `packages.txt` that's missing, refreshes the box config files, enables `bluetooth.service`, and removes what's been retired (below).
 
 **Existing boxes.** `stb-update run` provisions automatically, *but* the update that brings 1.2.0 is performed by the old helper, which doesn't know how. So after that first update ONYX asks once — and **Settings → System** shows **Finish installing the update** until it's done — which runs `stb-update provision` (a full `pacman -Syu --needed` with the new packages). Later updates need nothing extra.
 
-**Sign-in:** the box has no web browser, so `/usr/local/bin/onyx-open-url` is registered as the default for http/https links (`~/.local/share/applications/onyx-browser.desktop`, `~/.config/mimeapps.list`). It drops the address in `$XDG_RUNTIME_DIR/onyx-open-url/`, and ONYX shows it in a full-screen, sandboxed window that closes itself when the page returns to `localhost`.
+**Games (GeForce NOW)** play in ONYX itself: NVIDIA's web player (play.geforcenow.com) in a full-screen ONYX window with its own remembered sign-in, decoded by Chromium with VA-API. Nothing extra is installed. **Ctrl+Alt+Home** (or the remote's Home key) closes it and returns to ONYX.
 
-GeForce NOW runs under openbox as a normal X11 window (WM_CLASS `GeForceNOW`), forced full screen and undecorated. Openbox binds **Ctrl+Alt+Home** and **XF86HomePage** to `flatpak kill com.nvidia.geforcenow` as an emergency exit; ONYX comes back on its own. It needs working Vulkan Video H.264/H.265 decoding from Mesa on Intel/AMD graphics.
+**Retired:** boxes set up with 1.2–1.4.3 had NVIDIA's Flatpak app and what only it needed. `stb-update provision` (run by every update) removes the app and its data, the Flatpak remotes, the sign-in hand-off files (`onyx-open-url`, `onyx-games-exit`, `onyx-browser.desktop`, `mimeapps.list`, `portals.conf`) and the packages `flatpak`, `xdg-desktop-portal-gtk`, `vulkan-tools`, `xorg-xprop` and `upower`.
 
 **Optional follow-ups, not included:** `xpadneo` (better Xbox One/Series Bluetooth support: rumble, battery, button maps) is a DKMS module, so it isn't installed — the stock driver is enough for GeForce NOW. The Xbox Wireless USB dongle (`xone`) is out of scope; use Bluetooth or a USB cable.
 
 ## 7. Box health
 
-**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`), Vulkan video decoding for GeForce NOW (`vulkaninfo`), the desktop portal reaching the screen and web links opening in ONYX (GeForce NOW sign-in), password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
+**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`), password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
 
-Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), old Flatpak runtimes removed after GeForce NOW updates, package cache trimmed to the newest version.
+Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), package cache trimmed to the newest version.
 
 ## 8. One-button updates
 
 The installer sets up three things:
 
-* `/usr/local/sbin/stb-update` — a small root helper (`check`, `run`, `provision`, `reboot`, `poweroff`, `wifi …`, `bt …`, `games …`).
+* `/usr/local/sbin/stb-update` — a small root helper (`check`, `run`, `provision`, `reboot`, `poweroff`, `wifi …`, `bt …`).
 * `/etc/sudoers.d/20-stb-update` — lets the `tv` user run **only** that helper as root, without a password.
 * `/etc/stb/update.conf` — where app builds come from: `REPO="owner/repo"`, and `GITHUB_TOKEN=""` if the repo is private. Use a fine-grained token with *Contents: read-only* on that one repo.
 

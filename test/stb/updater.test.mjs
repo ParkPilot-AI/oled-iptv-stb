@@ -25,6 +25,8 @@ function setup({ latest = '2026.11.27-new', corrupt = false, withApp = true } = 
 case "$1" in
   -T) shift; miss=0; for p in "$@"; do grep -qx "$p" "${dir}/installed" || { echo "$p"; miss=1; }; done; [ $miss = 0 ] || exit 127 ;;
   -S*) for p in "$@"; do case "$p" in -*) ;; *) echo "$p" >> "${dir}/installed" ;; esac; done ;;
+  -Q) grep -qx "$2" "${dir}/installed" ;;
+  -R*) for p in "$@"; do case "$p" in -*) ;; *) grep -vx "$p" "${dir}/installed" > "${dir}/installed.new"; mv "${dir}/installed.new" "${dir}/installed" ;; esac; done ;;
 esac`
   );
   fake('checkupdates', `printf 'linux 6.1 -> 6.2\\nmpv 0.38 -> 0.39\\nmesa 1 -> 2\\n'`);
@@ -56,18 +58,20 @@ esac`
   // The "new" helper is the real script plus a marker, so a run that hands over to it works.
   fs.writeFileSync(path.join(build, 'stb-system', 'stb-update'), fs.readFileSync(SCRIPT, 'utf8') + '\n# new helper\n', { mode: 0o755 });
   fs.writeFileSync(path.join(build, 'stb-system', 'nm-stb.conf'), '[device]\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'packages.txt'), '# Base\nbase linux   mpv\n\n# Bluetooth + game controllers\nbluez bluez-utils flatpak # comment after\nxdg-desktop-portal-gtk\n');
+  fs.writeFileSync(
+    path.join(build, 'stb-system', 'packages.txt'),
+    '# Base\nbase linux   mpv\n\n# Bluetooth + game controllers\nbluez bluez-utils # comment after\nzram-generator\n'
+  );
   fs.writeFileSync(path.join(build, 'stb-system', 'bluetooth-main.conf'), '[General]\nControllerMode = dual\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'portals.conf'), '[preferred]\ndefault=gtk\n');
   fs.writeFileSync(path.join(build, 'stb-system', 'openbox-rc.xml'), '<openbox_config/>\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'onyx-open-url'), '#!/bin/sh\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'onyx-browser.desktop'), '[Desktop Entry]\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'mimeapps.list'), '[Default Applications]\n');
   fs.writeFileSync(path.join(build, 'stb-system', 'zram-generator.conf'), '[zram0]\n');
   const tarball = path.join(dir, 'app.tar.zst');
   execFileSync('tar', ['-C', build, '-I', 'zstd', '-cf', tarball, '.']);
   const tarBuf = fs.readFileSync(tarball);
-  const sum = crypto.createHash('sha256').update(corrupt ? Buffer.from('nope') : tarBuf).digest('hex');
+  const sum = crypto
+    .createHash('sha256')
+    .update(corrupt ? Buffer.from('nope') : tarBuf)
+    .digest('hex');
   const assets = {
     1: ['app-version.txt', Buffer.from(`${latest}\n`)],
     2: ['oled-iptv-app.tar.zst', tarBuf],
@@ -124,7 +128,10 @@ test('check reports pending packages and versions', { skip }, async () => {
   ctx.close();
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), { system: 3, appInstalled: '2026.11.01-old', appLatest: '2026.11.27-new', repo: 'me/box', hasToken: true });
-  assert.ok(ctx.seen.every((s) => s.auth === 'Bearer tok123'), 'token sent to GitHub');
+  assert.ok(
+    ctx.seen.every((s) => s.auth === 'Bearer tok123'),
+    'token sent to GitHub'
+  );
 });
 
 test('run updates packages, swaps the app atomically and reports', { skip }, async () => {
@@ -172,20 +179,15 @@ test('run installs packages added since the box was set up, enables Bluetooth, i
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const calls = fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8');
   // packages.txt parsed: comments, blank lines and trailing comments stripped
-  assert.match(calls, /pacman -T base linux mpv bluez bluez-utils flatpak xdg-desktop-portal-gtk\n/);
-  assert.match(calls, /pacman -S --needed --noconfirm base linux mpv bluez bluez-utils flatpak xdg-desktop-portal-gtk\n/);
-  assert.match(r.stdout, /@@ STEP Installing 4 new package\(s\): bluez bluez-utils flatpak xdg-desktop-portal-gtk/);
+  assert.match(calls, /pacman -T base linux mpv bluez bluez-utils zram-generator\n/);
+  assert.match(calls, /pacman -S --needed --noconfirm base linux mpv bluez bluez-utils zram-generator\n/);
+  assert.match(r.stdout, /@@ STEP Installing 3 new package\(s\): bluez bluez-utils zram-generator/);
   assert.match(calls, /systemctl enable --now bluetooth.service/);
   assert.match(calls, /systemctl enable --now fstrim.timer/);
   assert.ok(fs.existsSync(path.join(ctx.dir, 'root/etc/systemd/zram-generator.conf')));
   assert.match(calls, /systemctl try-restart bluetooth.service/, 'BlueZ restarted because its config changed');
   assert.match(fs.readFileSync(path.join(ctx.dir, 'root/etc/bluetooth/main.conf'), 'utf8'), /ControllerMode = dual/);
-  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/etc/xdg-desktop-portal/portals.conf')));
   assert.ok(fs.existsSync(path.join(ctx.dir, 'root/home/tv/.config/openbox/rc.xml')));
-  // Web links → ONYX sign-in window (GeForce NOW login).
-  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/usr/local/bin/onyx-open-url')));
-  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/home/tv/.local/share/applications/onyx-browser.desktop')));
-  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/home/tv/.config/mimeapps.list')));
   assert.match(calls, /runuser -u tv -- env DISPLAY=:0 openbox --reconfigure/);
 });
 
@@ -201,7 +203,13 @@ test('provision is idempotent: a second run installs nothing and restarts nothin
   assert.match(calls, /pacman -T /);
   assert.doesNotMatch(calls, /pacman -S/, 'nothing missing → no install');
   assert.doesNotMatch(calls, /try-restart|enable --now|runuser/, 'nothing changed → nothing restarted');
-  assert.equal(r.stdout.split('\n').filter((l) => l.startsWith('@@ ')).at(-1), '@@ DONE');
+  assert.equal(
+    r.stdout
+      .split('\n')
+      .filter((l) => l.startsWith('@@ '))
+      .at(-1),
+    '@@ DONE'
+  );
 });
 
 test('provision on a box upgraded by the old updater: syncs and installs what is missing', { skip }, async () => {
@@ -214,4 +222,41 @@ test('provision on a box upgraded by the old updater: syncs and installs what is
   const calls = fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8');
   assert.match(calls, /pacman -Syu --needed --noconfirm base linux mpv bluez/, 'never a partial upgrade');
   assert.match(calls, /systemctl enable --now bluetooth.service/);
+});
+
+test('provision retires the GeForce NOW app: its files and the packages only it needed', { skip }, async () => {
+  const ctx = await setup();
+  // A box set up with 1.2–1.4.3.
+  fs.appendFileSync(path.join(ctx.dir, 'installed'), 'flatpak\nupower\nvulkan-tools\n');
+  const root = path.join(ctx.dir, 'root');
+  for (const f of [
+    'usr/local/bin/onyx-open-url',
+    'usr/local/bin/onyx-games-exit',
+    'etc/xdg-desktop-portal/portals.conf',
+    'home/tv/.local/share/applications/onyx-browser.desktop',
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), 'x');
+  }
+  fs.mkdirSync(path.join(root, 'home/tv/.config'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'home/tv/.config/mimeapps.list'), 'x-scheme-handler/https=onyx-browser.desktop\n');
+  await run(ctx, 'run');
+  ctx.close();
+  const calls = fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8');
+  assert.match(calls, /pacman -Rns --noconfirm flatpak vulkan-tools upower\n/);
+  for (const f of [
+    'usr/local/bin/onyx-open-url',
+    'usr/local/bin/onyx-games-exit',
+    'etc/xdg-desktop-portal/portals.conf',
+    'home/tv/.local/share/applications/onyx-browser.desktop',
+    'home/tv/.config/mimeapps.list',
+  ]) {
+    assert.ok(!fs.existsSync(path.join(root, f)), f);
+  }
+  // Second time: nothing left to remove.
+  fs.writeFileSync(path.join(ctx.dir, 'calls'), '');
+  const ctx2 = { ...ctx };
+  const r = await run(ctx2, 'provision');
+  assert.doesNotMatch(fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8'), /pacman -R/);
+  assert.doesNotMatch(r.stdout, /Removing/);
 });

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.5
+
+### Changed
+- **GeForce NOW is web-only.** Games always opens NVIDIA's web player inside ONYX; NVIDIA's
+  Linux app, its install/update, the sign-in hand-off and the Windows launcher are gone.
+  Ctrl+Alt+Home (or Home on the remote) is handled by ONYX's window directly.
+- **Box clean-up:** updating removes NVIDIA's Flatpak app and its data, the Flatpak remotes,
+  the sign-in hand-off files, and the packages only it needed (flatpak,
+  xdg-desktop-portal-gtk, vulkan-tools, xorg-xprop, upower). The openbox rules and keys for
+  the app are removed too.
+- Box health no longer checks the app's Vulkan decoder, the portal or web-link hand-off.
+
 ## 1.4.4
 
 ### Changed
