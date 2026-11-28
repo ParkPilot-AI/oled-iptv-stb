@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.3
+
+### Changed
+- **Flat, solid accents in every theme.** No glows, outline rings or tinted backgrounds:
+  focused rows, settings, buttons, keyboard keys, profile tiles and the TV-guide selection are
+  filled with the solid theme colour (text switches to black or white to stay readable), and a
+  focused poster or channel card gets a solid colour bar along its bottom edge.
+
 ## 1.4.2
 
 ### Changed

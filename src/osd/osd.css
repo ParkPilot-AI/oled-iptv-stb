@@ -305,8 +305,8 @@ html.osd-root #root {
     transform 0.3s var(--ease-spring);
 }
 .gg-row.is-sel {
-  background: var(--text);
-  color: #000;
+  background: var(--accent);
+  color: var(--accent-ink);
   text-shadow: none;
   transform: scale(1.02);
 }

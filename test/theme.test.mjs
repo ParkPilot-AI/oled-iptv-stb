@@ -19,12 +19,19 @@ test('every theme is complete and its focus text is readable', () => {
   }
 });
 
-test('bold themes glow and keep their background wash near black (OLED)', () => {
-  const bold = Object.entries(THEMES).filter(([, t]) => t.bold);
+test('accents are flat: no glow, outline or background wash in any theme', () => {
+  const bold = Object.values(THEMES).filter((t) => t.bold);
   assert.ok(bold.length >= 5);
-  for (const [id, t] of bold) {
-    assert.ok(t.glow, id);
-    assert.match(t.wash, HEX, id);
-    assert.ok(lum(t.wash) < 0.01, `${id}: wash too bright`);
+  for (const [id, t] of Object.entries(THEMES)) {
+    assert.ok(!('glow' in t) && !('wash' in t), id);
+    assert.match(t.badge, HEX, id);
   }
+});
+
+test('the stylesheet has no accent glows or focus outlines', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync('src/styles/global.css', 'utf8') + fs.readFileSync('src/osd/osd.css', 'utf8');
+  assert.doesNotMatch(css, /accent-glow|--ring\b|var\(--ring\)|bg-wash/);
+  // No accent-coloured box-shadows (rings/outlines) anywhere.
+  assert.doesNotMatch(css, /box-shadow:[^;]*var\(--accent\)/);
 });
