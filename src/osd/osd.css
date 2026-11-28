@@ -305,8 +305,9 @@ html.osd-root #root {
     transform 0.3s var(--ease-spring);
 }
 .gg-row.is-sel {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: #26262b;
+  box-shadow: inset 0 0 0 0.2rem var(--accent);
+  color: var(--text);
   text-shadow: none;
   transform: scale(1.02);
 }
@@ -354,7 +355,7 @@ html.osd-root #root {
   font-size: 1rem;
 }
 .gg-row.is-sel .mini-progress {
-  background: rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.15);
 }
 .gg-badge {
   margin-left: 0.6rem;

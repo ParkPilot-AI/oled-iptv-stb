@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.4
+
+### Changed
+- **Grey highlights in every theme**, as in Cinema Amber: the selected tab (pill) is neutral
+  grey rather than a darker shade of the theme colour.
+- **Focused menu rows** (settings, lists, episodes, text fields, profiles, the TV guide) sit on
+  grey with a **solid outline** in the theme colour, so toggle switches and badges inside them
+  stay clearly visible. Buttons and keyboard keys still fill with the colour; cards keep the
+  solid bar. Still no glows.
+
 ## 1.4.3
 
 ### Changed
