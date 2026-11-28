@@ -30,7 +30,6 @@ const INVOKE = new Set([
   'system:provision:status',
   'system:provision:run',
   'games:status',
-  'games:install',
   'games:launch',
   'viewers:list',
   'viewers:activate',
@@ -80,7 +79,11 @@ const EVENTS = new Set([
   'player:key',
   'system:update:progress',
   'volume:changed',
-  'games:state', 'player:window', 'phonelogin:submit', 'sync:status', 'power:sleeping',
+  'games:state',
+  'player:window',
+  'phonelogin:submit',
+  'sync:status',
+  'power:sleeping',
 ]);
 
 contextBridge.exposeInMainWorld('iptv', {

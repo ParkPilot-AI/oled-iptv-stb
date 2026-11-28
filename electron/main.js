@@ -22,8 +22,6 @@ import * as audio from './audio.js';
 import { userDataDir } from './paths.js';
 import * as adult from './adult.js';
 import { createBluetooth } from './bluetooth.js';
-import { createGames, GFN_DOWNLOAD_URL } from './games.js';
-import { watchSignin, createSigninWindow, signinDir } from './signin.js';
 import { pipRect, mpvGeometry } from './pip.js';
 import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
@@ -168,7 +166,7 @@ function checkUpdates() {
 }
 
 /**
- * Run a long stb-update subcommand (run, provision, games install …), streaming its
+ * Run a long stb-update subcommand (run, provision …), streaming its
  * '@@' progress lines to the renderer as 'system:update:progress'. One at a time.
  */
 function runHelper(args) {
@@ -368,7 +366,6 @@ function healthDeps() {
     },
     secureStorage: async () => (await store.listProfiles()).secureStorage,
     bluetooth: () => bluetooth.status(),
-    games: () => games.status(),
     resolve: (host) => dns.promises.lookup(host).then(() => true),
     tool: (name) => resolveTool(name, { resourcesPath: process.resourcesPath }),
     kernel: os.release(),
@@ -382,38 +379,8 @@ const phoneLogin = createPhoneLogin({ onSubmit: (fields) => sendMain('phonelogin
 // ---------- Bluetooth controllers ----------
 const bluetooth = createBluetooth({ hasUpdater, helper: (args) => helperJson(args), openExternal: (u) => shell.openExternal(u) });
 
-// ---------- Games (GeForce NOW) ----------
+// ---------- Games: GeForce NOW's web player inside ONYX ----------
 let gamesBlocker = null;
-const execResult = (cmd, args) =>
-  new Promise((resolve) =>
-    execFile(cmd, args, { timeout: 15000, windowsHide: true }, (err, stdout) =>
-      resolve({ code: err ? (err.code === 'ENOENT' ? 127 : err.code || 1) : 0, stdout: String(stdout || '') })
-    )
-  );
-const games = createGames({
-  exec: execResult,
-  spawn: (cmd, args, opts) => spawn(cmd, args, opts),
-  exists: (p) => fs.existsSync(p),
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-  isRunningWin: async () => /GeForceNOW\.exe/i.test((await execResult('tasklist', ['/FI', 'IMAGENAME eq GeForceNOW.exe', '/NH'])).stdout),
-  ui: {
-    stopPlayer: () => player.stop({ reason: 'games' }),
-    hide: () => {
-      // GeForce NOW gets the whole screen; keep the display awake while it runs.
-      gamesBlocker ??= powerSaveBlocker.start('prevent-display-sleep');
-      mainWin?.hide();
-    },
-    show: () => {
-      if (gamesBlocker != null) powerSaveBlocker.stop(gamesBlocker);
-      gamesBlocker = null;
-      mainWin?.show();
-      mainWin?.focus();
-    },
-    send: (ch, data) => sendMain(ch, data),
-  },
-});
-
-// GeForce NOW's web player inside ONYX (the box's default: sign-in stays in the window).
 let gfnWebWin = null;
 function launchGfnWeb() {
   if (gfnWebWin && !gfnWebWin.isDestroyed()) {
@@ -436,9 +403,6 @@ function launchGfnWeb() {
   sendMain('games:state', { running: true });
   return { running: true };
 }
-const closeGames = () => {
-  if (gfnWebWin && !gfnWebWin.isDestroyed()) gfnWebWin.close();
-};
 
 // ---------- trailers ----------
 const ytdlpPath = async () => resolveTool('yt-dlp', { customPath: (await store.getSettings()).ytdlpPath, resourcesPath: process.resourcesPath });
@@ -629,15 +593,8 @@ const handlers = {
   'system:wake': () => sleepDisplay(false),
   'phonelogin:start': () => phoneLogin.start(),
   'phonelogin:stop': () => phoneLogin.stop(),
-  'games:status': () => games.status(),
-  'games:install': async () => {
-    if (process.platform === 'win32') {
-      await shell.openExternal(GFN_DOWNLOAD_URL);
-      return { opened: true };
-    }
-    return runHelper(['games', 'install']);
-  },
-  'games:launch': ({ mode } = {}) => (mode === 'web' ? launchGfnWeb() : games.launch()),
+  'games:status': () => ({ available: true, running: !!(gfnWebWin && !gfnWebWin.isDestroyed()) }),
+  'games:launch': () => launchGfnWeb(),
   'bt:status': () => bluetooth.status(),
   'bt:scan': ({ seconds } = {}) => bluetooth.scan(seconds),
   'bt:pair': ({ mac }) => bluetooth.pair(mac),
@@ -684,17 +641,6 @@ app.on('second-instance', () => {
   }
 });
 
-// Web sign-in pages (GeForce NOW) — the box's "browser" is ONYX; see signin.js.
-let signinWin = null;
-function openSignin(url) {
-  if (signinWin && !signinWin.isDestroyed()) {
-    signinWin.loadURL(url);
-    signinWin.focus();
-    return;
-  }
-  signinWin = createSigninWindow(BrowserWindow, url, { onClosed: () => (signinWin = null) });
-}
-
 async function activeViewerObj() {
   const db = await store.loadViewers();
   return db.list.find((v) => v.id === db.activeId) || null;
@@ -703,13 +649,6 @@ async function activeViewerObj() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   store.setActiveViewer((await store.loadViewers()).activeId);
-  if (process.platform === 'linux' && hasUpdater()) {
-    try {
-      watchSignin({ dir: signinDir(), open: openSignin, onCommand: (c) => c === 'close-games' && closeGames() });
-    } catch (e) {
-      console.error('sign-in watcher:', e.message);
-    }
-  }
   handleImageProtocol();
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly

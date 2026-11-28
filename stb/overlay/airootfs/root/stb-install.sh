@@ -268,10 +268,8 @@ EOF
 # Network: NetworkManager handles Wi-Fi (wpa_supplicant) and Ethernet; DNS via
 # systemd-resolved. The Wi-Fi profile made in the installer is copied over.
 install -Dm644 "$FILES/nm-stb.conf" "$MNT/etc/NetworkManager/conf.d/stb.conf"
-# Bluetooth game controllers (BlueZ has no drop-in dir, so this is main.conf) and the
-# desktop-portal backend Flatpak apps (GeForce NOW) need in an openbox session.
+# Bluetooth game controllers (BlueZ has no drop-in dir, so this is main.conf).
 install -Dm644 "$FILES/bluetooth-main.conf" "$MNT/etc/bluetooth/main.conf"
-install -Dm644 "$FILES/portals.conf" "$MNT/etc/xdg-desktop-portal/portals.conf"
 install -Dm644 "$FILES/zram-generator.conf" "$MNT/etc/systemd/zram-generator.conf"
 mkdir -p "$MNT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/*.nmconnection "$MNT/etc/NetworkManager/system-connections/" 2>/dev/null || true
@@ -328,11 +326,6 @@ install -Dm755 "$FILES/openbox-autostart" "$H/.config/openbox/autostart"
 install -Dm644 "$FILES/openbox-rc.xml" "$H/.config/openbox/rc.xml"
 install -Dm644 "$FILES/picom.conf" "$H/.config/picom/picom.conf"
 install -Dm755 "$FILES/stb-audio.sh" "$MNT/usr/local/bin/stb-audio"
-# Web links (GeForce NOW sign-in) open in ONYX: the box has no web browser.
-install -Dm755 "$FILES/onyx-open-url" "$MNT/usr/local/bin/onyx-open-url"
-install -Dm755 "$FILES/onyx-games-exit" "$MNT/usr/local/bin/onyx-games-exit"
-install -Dm644 "$FILES/onyx-browser.desktop" "$H/.local/share/applications/onyx-browser.desktop"
-install -Dm644 "$FILES/mimeapps.list" "$H/.config/mimeapps.list"
 
 # One-button updater: root helper, a sudo rule that allows only it, and its config.
 install -Dm755 -o root -g root "$FILES/stb-update" "$MNT/usr/local/sbin/stb-update"

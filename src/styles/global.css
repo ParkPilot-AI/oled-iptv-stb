@@ -2161,9 +2161,6 @@ small {
   font-size: 2.6rem;
   margin: 0 0 0.5rem;
 }
-.games-note {
-  color: var(--accent);
-}
 .games-actions {
   margin-top: 1.5rem;
 }
@@ -2449,11 +2446,4 @@ small {
   display: flex;
   gap: 1rem;
   align-items: center;
-}
-.games-alt {
-  font-size: 1.1rem;
-}
-.games-small {
-  margin-top: 1rem;
-  font-size: 0.95rem;
 }

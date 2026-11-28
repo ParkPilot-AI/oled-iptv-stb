@@ -68,20 +68,11 @@ const JOBS = {
   provision: {
     invoke: 'system:provision:run',
     title: 'Finish installing the update',
-    intro: 'Adds Bluetooth and Games support (Bluetooth, controller settings, Flatpak). Takes a few minutes; keep the box on.',
+    intro: 'Adds Bluetooth controller support and box upkeep, and removes what’s no longer needed. Takes a few minutes; keep the box on.',
     confirm: 'Install now',
     running: 'Finishing the update…',
-    done: 'Bluetooth and Games support installed',
+    done: 'Update finished',
     failed: 'Installation didn’t finish',
-  },
-  games: {
-    invoke: 'games:install',
-    title: 'Install GeForce NOW',
-    intro: 'Downloads NVIDIA’s official GeForce NOW app (about 1–2 GB with its runtime). Takes a few minutes.',
-    confirm: 'Install',
-    running: 'Installing GeForce NOW…',
-    done: 'GeForce NOW installed',
-    failed: 'GeForce NOW didn’t install',
   },
 };
 
@@ -92,7 +83,7 @@ export function exitMessage(code, job) {
   return `Updater exited with code ${code}`;
 }
 
-/** Progress dialog for a helper job other than the system update ('provision', 'games'). */
+/** Progress dialog for a helper job other than the system update ('provision'). */
 export function JobModal({ job, onClose, onFinished }) {
   return <UpdateModal job={job} onClose={onClose} onFinished={onFinished} />;
 }
@@ -281,7 +272,7 @@ export function ProvisionRow() {
     <>
       <Focusable className="setting-row has-update" onSelect={() => setOpen(true)}>
         <span>Finish installing the update</span>
-        <span className="setting-value muted">Adds Bluetooth and Games support</span>
+        <span className="setting-value muted">Adds Bluetooth controller support</span>
       </Focusable>
       {open && <JobModal job="provision" onClose={() => setOpen(false)} onFinished={refresh} />}
     </>
