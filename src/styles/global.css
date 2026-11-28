@@ -13,8 +13,12 @@
   --accent: #f59e0b;
   --accent-fill: rgba(245, 158, 11, 0.14);
   --accent-ink: #000;
-  /* Flat accents only: no glows, rings or outlines anywhere — focus is shown with
-     solid fills (rows, buttons, tabs, tiles) or a solid bar under cards. */
+  /* Flat accents only — no glows or tinted backgrounds. Every theme uses the same
+     neutral grey for highlights (Cinema Amber is the reference): the selected tab
+     and focused menu rows sit on --select; focused rows also get a solid accent
+     outline (--outline), so switches and badges inside stay clearly visible. */
+  --select: #26262b;
+  --outline: 0.2rem;
   --badge: #fde68a;
   --live: #ef4444;
   --danger: #ef4444;
@@ -325,8 +329,8 @@ small {
   min-width: 0;
 }
 .list-row:focus {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--select);
+  box-shadow: inset 0 0 0 var(--outline) var(--accent);
 }
 .cat-row {
   color: var(--muted);
@@ -882,8 +886,8 @@ small {
   background: var(--card);
 }
 .ep-row:focus {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--select);
+  box-shadow: inset 0 0 0 var(--outline) var(--accent);
 }
 .ep-num {
   width: 6rem;
@@ -1079,12 +1083,8 @@ small {
 }
 .profile-tile:focus {
   transform: scale(1.06);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.profile-tile:focus .icon,
-.profile-tile:focus small {
-  color: var(--accent-ink);
+  background: var(--select);
+  box-shadow: inset 0 0 0 var(--outline) var(--accent);
 }
 .profile-name {
   font-size: 1.4rem;
@@ -1110,27 +1110,8 @@ small {
 }
 .textfield:focus,
 .setting-row:focus {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-/* Everything inside a focused row reads on the solid accent. */
-.textfield:focus *,
-.setting-row:focus *,
-.list-row:focus *,
-.ep-row:focus * {
-  color: var(--accent-ink) !important;
-}
-.setting-row:focus .switch {
-  background: color-mix(in srgb, var(--accent-ink) 25%, transparent);
-}
-.setting-row:focus .switch.is-on {
-  background: var(--accent-ink);
-}
-.setting-row:focus .switch i {
-  background: var(--accent-ink);
-}
-.setting-row:focus .switch.is-on i {
-  background: var(--accent);
+  background: var(--select);
+  box-shadow: inset 0 0 0 var(--outline) var(--accent);
 }
 .textfield-label {
   color: var(--muted);
@@ -1190,11 +1171,7 @@ small {
   white-space: nowrap;
 }
 .setting-row.is-danger:focus {
-  background: var(--danger);
-  color: #fff;
-}
-.setting-row.is-danger:focus * {
-  color: #fff !important;
+  box-shadow: inset 0 0 0 var(--outline) var(--danger);
 }
 .settings-col .textfield {
   background: transparent;
@@ -1523,7 +1500,7 @@ small {
   white-space: nowrap;
 }
 .pill.is-active {
-  background: #26262b;
+  background: var(--select);
   color: var(--text);
 }
 .pill:focus {
@@ -2218,10 +2195,6 @@ small {
    tab. Both are small and dimmed by the tint, so OLED wear stays low. */
 [data-theme-style='bold'] .rail-item.is-active .icon {
   color: var(--accent);
-}
-[data-theme-style='bold'] .pill.is-active {
-  background: var(--accent-fill);
-  color: var(--text);
 }
 
 /* ---------- Button hints (bottom-right, fade out when idle) ---------- */

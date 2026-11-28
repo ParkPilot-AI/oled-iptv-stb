@@ -28,10 +28,20 @@ test('accents are flat: no glow, outline or background wash in any theme', () =>
   }
 });
 
-test('the stylesheet has no accent glows or focus outlines', async () => {
+test('the stylesheet has no accent glows; focus outlines are solid', async () => {
   const fs = await import('node:fs');
   const css = fs.readFileSync('src/styles/global.css', 'utf8') + fs.readFileSync('src/osd/osd.css', 'utf8');
   assert.doesNotMatch(css, /accent-glow|--ring\b|var\(--ring\)|bg-wash/);
-  // No accent-coloured box-shadows (rings/outlines) anywhere.
-  assert.doesNotMatch(css, /box-shadow:[^;]*var\(--accent\)/);
+  // Accent-coloured shadows are only solid outlines (inset, no blur, no spread glow).
+  for (const m of css.matchAll(/box-shadow:([^;]*var\(--accent\)[^;]*);/g)) {
+    assert.match(m[1].trim(), /^inset 0 0 0 (var\(--outline\)|[\d.]+rem) var\(--accent\)$/, m[1]);
+  }
+});
+
+test('every theme highlights the selected tab in the same grey (Cinema Amber)', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync('src/styles/global.css', 'utf8');
+  assert.match(css, /--select: #26262b;/);
+  assert.match(css, /\.pill\.is-active \{\s*background: var\(--select\);/);
+  assert.doesNotMatch(css, /\[data-theme-style='bold'\] \.pill/);
 });
