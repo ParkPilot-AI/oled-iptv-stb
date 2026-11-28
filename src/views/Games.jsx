@@ -26,17 +26,39 @@ export function Games() {
 
   const needsProvision = prov?.needed && st?.platform !== 'win32';
   const win = st?.platform === 'win32';
-  const play = async () => {
+  const play = async (mode) => {
     try {
-      await api.invoke('games:launch');
+      await api.invoke('games:launch', { mode });
     } catch (e) {
       toast(String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
     }
   };
 
   let primary;
+  let secondary = null;
   if (!st) primary = null;
-  else if (needsProvision)
+  else if (st.platform === 'linux') {
+    // On the box: NVIDIA's web player inside ONYX (sign-in in the same window) first;
+    // the Flatpak app as the alternative (higher quality when the graphics driver allows).
+    primary = (
+      <Focusable className="btn btn-primary games-play" autoFocus onSelect={() => play('web')}>
+        <Icon name="play" size="2rem" /> {running ? 'GeForce NOW is open' : 'Play GeForce NOW'}
+      </Focusable>
+    );
+    secondary = needsProvision ? (
+      <Focusable className="btn games-alt" onSelect={() => setJob('provision')}>
+        Finish installing the update
+      </Focusable>
+    ) : st.installed ? (
+      <Focusable className="btn games-alt" onSelect={() => play('app')}>
+        Use NVIDIA’s app instead
+      </Focusable>
+    ) : (
+      <Focusable className="btn games-alt" onSelect={() => setJob('games')}>
+        Install NVIDIA’s app (optional)
+      </Focusable>
+    );
+  } else if (needsProvision)
     primary = (
       <Focusable className="btn btn-primary games-play" autoFocus onSelect={() => setJob('provision')}>
         Finish installing the update
@@ -68,7 +90,11 @@ export function Games() {
           {st?.version && <p className="muted">Version {st.version}</p>}
           {needsProvision && <p className="games-note">This box needs the rest of the update before games can be installed.</p>}
           {st && !st.installed && st.platform !== 'linux' && !win && <p className="games-note">Games are available on the ONYX box and on Windows.</p>}
-          <div className="games-actions">{primary}</div>
+          <div className="games-actions">
+            {primary}
+            {secondary}
+          </div>
+          {st?.platform === 'linux' && <p className="muted games-small">Plays in ONYX with NVIDIA’s web player — sign in once and it’s remembered.</p>}
         </div>
       </section>
       <section className="games-info">
@@ -79,8 +105,8 @@ export function Games() {
         <div>
           <h3>Account</h3>
           <p>
-            The first time, choose Log in in GeForce NOW: NVIDIA’s sign-in page opens full screen (a USB keyboard makes typing easier) and closes by itself when
-            you’re done. Esc closes it.
+            Sign in with your NVIDIA account the first time (a USB keyboard makes typing easier); it’s remembered after that. A free or paid membership is
+            needed.
           </p>
         </div>
         <div>
@@ -89,7 +115,7 @@ export function Games() {
         </div>
         <div>
           <h3>Getting back</h3>
-          <p>Quit GeForce NOW to return here. If it gets stuck, press Ctrl+Alt+Home on a keyboard (or Home on the remote).</p>
+          <p>Press Ctrl+Alt+Home on a keyboard (or Home on the remote) to come back to ONYX at any time.</p>
         </div>
       </section>
       {job && (

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.2
+
+### Changed
+- **GeForce NOW plays inside ONYX** on the box, using NVIDIA's web player
+  (play.geforcenow.com) in a full-screen window. Signing in happens in that same window — no
+  hand-off to a browser — and is remembered. NVIDIA's Linux app stays available from the
+  Games page ("Use NVIDIA's app instead" / "Install NVIDIA's app").
+- Chromium hardware video decoding (VA-API) is switched on for the box, so game streams
+  aren't decoded on the processor.
+- Ctrl+Alt+Home / Home closes either version and returns to ONYX.
+
 ## 1.4.1
 
 ### New

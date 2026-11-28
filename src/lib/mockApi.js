@@ -523,8 +523,8 @@ export function createMockApi() {
       for (const [ms, ev] of steps) setTimeout(() => emit('system:update:progress', ev), ms);
       return { started: true };
     },
-    'games:launch': () => {
-      if (localStorage.getItem('mock:gfn') !== '1') throw new Error('Install GeForce NOW first');
+    'games:launch': ({ mode } = {}) => {
+      if (mode !== 'web' && localStorage.getItem('mock:gfn') !== '1') throw new Error('Install GeForce NOW first');
       emit('games:state', { running: true });
       setTimeout(() => emit('games:state', { running: false, code: 0 }), 4000);
       return { running: true };

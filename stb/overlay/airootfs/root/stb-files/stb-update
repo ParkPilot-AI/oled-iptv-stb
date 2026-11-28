@@ -93,6 +93,7 @@ install_system_files() {
   put "$src/nm-stb.conf" /etc/NetworkManager/conf.d/stb.conf 644
   put "$src/portals.conf" /etc/xdg-desktop-portal/portals.conf 644
   put "$src/onyx-open-url" /usr/local/bin/onyx-open-url 755
+  put "$src/onyx-games-exit" /usr/local/bin/onyx-games-exit 755
   put "$src/zram-generator.conf" /etc/systemd/zram-generator.conf 644
   if put "$src/bluetooth-main.conf" /etc/bluetooth/main.conf 644; then
     # Only when the config changed (restarting drops connected controllers).

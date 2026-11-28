@@ -30,12 +30,15 @@ test('dropped files open once, in order, and are removed; junk is ignored', asyn
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'url.1.1'), 'https://a.example/\n'); // before start
   const opened = [];
-  const stop = watchSignin({ dir, open: (u) => opened.push(u) });
+  const cmds = [];
+  const stop = watchSignin({ dir, open: (u) => opened.push(u), onCommand: (c) => cmds.push(c) });
   fs.writeFileSync(path.join(dir, 'url.2.2'), 'https://b.example/login\n');
   fs.writeFileSync(path.join(dir, 'url.3.3'), 'file:///etc/shadow\n');
   fs.writeFileSync(path.join(dir, '.url.tmp'), 'https://partial.example/\n'); // being written
+  fs.writeFileSync(path.join(dir, 'cmd.close-games.42'), '');
   await new Promise((r) => setTimeout(r, 2300));
   stop();
+  assert.deepEqual(cmds, ['close-games']);
   assert.deepEqual(opened, ['https://a.example/', 'https://b.example/login']);
   assert.deepEqual(fs.readdirSync(dir), ['.url.tmp']);
 });

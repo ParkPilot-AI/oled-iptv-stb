@@ -5,7 +5,7 @@
 //   mpv     – separate native fullscreen window rendering video (hardware decoded).
 //   osdWin  – transparent, always-on-top, focus-holding overlay drawn above mpv
 //             that receives every key press during playback.
-import { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker, shell, session } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
@@ -29,6 +29,7 @@ import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
+import { createGfnWebWindow } from './gfnweb.js';
 import os from 'node:os';
 import dns from 'node:dns';
 import * as discover from './discover.js';
@@ -60,6 +61,12 @@ registerImageScheme();
 // Keep animations smooth on integrated GPUs; never throttle the overlay.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
+// Set-top box (Intel graphics, X11): hardware video decoding in Chromium for
+// GeForce NOW's web player (otherwise 1080p/4K game streams decode on the CPU).
+if (process.platform === 'linux' && fs.existsSync('/usr/local/sbin/stb-update')) {
+  app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks');
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+}
 
 let mainWin = null;
 let osdWin = null;
@@ -406,6 +413,33 @@ const games = createGames({
   },
 });
 
+// GeForce NOW's web player inside ONYX (the box's default: sign-in stays in the window).
+let gfnWebWin = null;
+function launchGfnWeb() {
+  if (gfnWebWin && !gfnWebWin.isDestroyed()) {
+    gfnWebWin.focus();
+    return { running: true };
+  }
+  player.stop({ reason: 'games' });
+  gamesBlocker ??= powerSaveBlocker.start('prevent-display-sleep');
+  gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
+    onClosed: () => {
+      gfnWebWin = null;
+      if (gamesBlocker != null) powerSaveBlocker.stop(gamesBlocker);
+      gamesBlocker = null;
+      mainWin?.show();
+      mainWin?.focus();
+      sendMain('games:state', { running: false, code: 0 });
+    },
+  });
+  mainWin?.hide();
+  sendMain('games:state', { running: true });
+  return { running: true };
+}
+const closeGames = () => {
+  if (gfnWebWin && !gfnWebWin.isDestroyed()) gfnWebWin.close();
+};
+
 // ---------- trailers ----------
 const ytdlpPath = async () => resolveTool('yt-dlp', { customPath: (await store.getSettings()).ytdlpPath, resourcesPath: process.resourcesPath });
 const trailers = createTrailers({
@@ -603,7 +637,7 @@ const handlers = {
     }
     return runHelper(['games', 'install']);
   },
-  'games:launch': () => games.launch(),
+  'games:launch': ({ mode } = {}) => (mode === 'web' ? launchGfnWeb() : games.launch()),
   'bt:status': () => bluetooth.status(),
   'bt:scan': ({ seconds } = {}) => bluetooth.scan(seconds),
   'bt:pair': ({ mac }) => bluetooth.pair(mac),
@@ -671,7 +705,7 @@ app.whenReady().then(async () => {
   store.setActiveViewer((await store.loadViewers()).activeId);
   if (process.platform === 'linux' && hasUpdater()) {
     try {
-      watchSignin({ dir: signinDir(), open: openSignin });
+      watchSignin({ dir: signinDir(), open: openSignin, onCommand: (c) => c === 'close-games' && closeGames() });
     } catch (e) {
       console.error('sign-in watcher:', e.message);
     }

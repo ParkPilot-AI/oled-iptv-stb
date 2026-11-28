@@ -15,13 +15,13 @@
   <keyboard>
     <chainQuitKey>C-g</chainQuitKey>
     <!-- Emergency exit from Games: ONYX gets no key presses while GeForce NOW has
-         focus, so openbox closes it; ONYX notices and comes back on its own.
+         focus, so openbox runs onyx-games-exit, which closes it; ONYX comes back on its own.
          Ctrl+Alt+Home on a keyboard, or the Home key many air-mouse remotes send. -->
     <keybind key="C-A-Home">
-      <action name="Execute"><command>flatpak kill com.nvidia.geforcenow</command></action>
+      <action name="Execute"><command>/usr/local/bin/onyx-games-exit</command></action>
     </keybind>
     <keybind key="XF86HomePage">
-      <action name="Execute"><command>flatpak kill com.nvidia.geforcenow</command></action>
+      <action name="Execute"><command>/usr/local/bin/onyx-games-exit</command></action>
     </keybind>
   </keyboard>
   <mouse/>
