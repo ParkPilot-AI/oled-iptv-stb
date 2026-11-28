@@ -95,7 +95,13 @@ GeForce NOW runs under openbox as a normal X11 window (WM_CLASS `GeForceNOW`), f
 
 **Optional follow-ups, not included:** `xpadneo` (better Xbox One/Series Bluetooth support: rumble, battery, button maps) is a DKMS module, so it isn't installed — the stock driver is enough for GeForce NOW. The Xbox Wireless USB dongle (`xone`) is out of scope; use Bluetooth or a USB cable.
 
-## 7. One-button updates
+## 7. Box health
+
+**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`), Vulkan video decoding for GeForce NOW (`vulkaninfo`), the desktop portal reaching the screen and web links opening in ONYX (GeForce NOW sign-in), password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
+
+Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), old Flatpak runtimes removed after GeForce NOW updates, package cache trimmed to the newest version.
+
+## 8. One-button updates
 
 The installer sets up three things:
 
@@ -113,6 +119,6 @@ echo 'tv ALL=(root) NOPASSWD: /usr/local/sbin/stb-update' | sudo tee /etc/sudoer
 printf 'REPO="ParkPilot-AI/oled-iptv-stb"\nGITHUB_TOKEN="<token>"\n' | sudo install -Dm600 /dev/stdin /etc/stb/update.conf
 ```
 
-## 8. Status
+## 9. Status
 
 The scripts pass lint checks and the app build steps are the same ones I tested elsewhere. **The ISO build and the install itself have not been run yet**, because Arch package mirrors aren't reachable from the environment where this kit was written. Expect to need a small fix or two on first use. The log file shows exactly where anything stopped.
