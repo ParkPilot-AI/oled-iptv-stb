@@ -272,6 +272,7 @@ install -Dm644 "$FILES/nm-stb.conf" "$MNT/etc/NetworkManager/conf.d/stb.conf"
 # desktop-portal backend Flatpak apps (GeForce NOW) need in an openbox session.
 install -Dm644 "$FILES/bluetooth-main.conf" "$MNT/etc/bluetooth/main.conf"
 install -Dm644 "$FILES/portals.conf" "$MNT/etc/xdg-desktop-portal/portals.conf"
+install -Dm644 "$FILES/zram-generator.conf" "$MNT/etc/systemd/zram-generator.conf"
 mkdir -p "$MNT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/*.nmconnection "$MNT/etc/NetworkManager/system-connections/" 2>/dev/null || true
 chmod 600 "$MNT"/etc/NetworkManager/system-connections/* 2>/dev/null || true
@@ -295,7 +296,7 @@ useradd -m -G wheel,video,render,audio,input -s /bin/bash tv
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 
-systemctl enable NetworkManager bluetooth systemd-resolved systemd-timesyncd >/dev/null 2>&1
+systemctl enable NetworkManager bluetooth systemd-resolved systemd-timesyncd fstrim.timer >/dev/null 2>&1
 systemctl mask NetworkManager-wait-online.service systemd-networkd-wait-online.service >/dev/null 2>&1
 
 bootctl install >/dev/null 2>&1

@@ -93,6 +93,7 @@ install_system_files() {
   put "$src/nm-stb.conf" /etc/NetworkManager/conf.d/stb.conf 644
   put "$src/portals.conf" /etc/xdg-desktop-portal/portals.conf 644
   put "$src/onyx-open-url" /usr/local/bin/onyx-open-url 755
+  put "$src/zram-generator.conf" /etc/systemd/zram-generator.conf 644
   if put "$src/bluetooth-main.conf" /etc/bluetooth/main.conf 644; then
     # Only when the config changed (restarting drops connected controllers).
     systemctl try-restart bluetooth.service >/dev/null 2>&1 || true
@@ -148,6 +149,8 @@ provision() {
     [[ " $(id -nG "$KIOSK_USER") " != *" render "* ]]; then
     usermod -aG render "$KIOSK_USER" && say "STEP Gave $KIOSK_USER access to the graphics chip" && say "REBOOT_REQUIRED"
   fi
+  # Weekly TRIM keeps the SSD fast (no-op on disks that don't support it).
+  systemctl is-enabled fstrim.timer >/dev/null 2>&1 || systemctl enable --now fstrim.timer >/dev/null 2>&1 || true
   if ! systemctl is-enabled bluetooth.service >/dev/null 2>&1 || ! systemctl is-active bluetooth.service >/dev/null 2>&1; then
     say "STEP Starting Bluetooth"
     systemctl enable --now bluetooth.service >/dev/null 2>&1 || true
@@ -472,6 +475,8 @@ games_update() {
   command -v flatpak >/dev/null 2>&1 && gfn_installed || return 0
   say "STEP Updating GeForce NOW"
   flatpak update -y --noninteractive --system "$GFN_APP_ID" || say "STEP GeForce NOW update failed — will retry next time"
+  # Old runtimes left behind by updates can take gigabytes.
+  flatpak uninstall -y --noninteractive --system --unused >/dev/null 2>&1 || true
 }
 
 cmd_games() {
