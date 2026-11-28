@@ -28,6 +28,9 @@ import { pipRect, mpvGeometry } from './pip.js';
 import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
+import { runHealthChecks } from './health.js';
+import os from 'node:os';
+import dns from 'node:dns';
 import * as discover from './discover.js';
 import { PICTURE_DEFAULTS } from './mpvprops.js';
 
@@ -322,6 +325,50 @@ async function sleepDisplay(on) {
   return run('xset', ['-dpms']); // back to "never blank" (the app has its own screensaver)
 }
 
+// ---------- box health check (Settings → System → Box health) ----------
+function healthDeps() {
+  return {
+    exec: (cmd, args, { timeout = 10000, maxBuffer = 4 * 1024 * 1024 } = {}) =>
+      new Promise((resolve, reject) =>
+        execFile(cmd, args, { timeout, maxBuffer }, (err, stdout) => {
+          if (err?.code === 'ENOENT') return reject(err);
+          resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || '') });
+        })
+      ),
+    exists: (p) => fs.existsSync(p),
+    canReadWrite: (p) => {
+      try {
+        fs.accessSync(p, fs.constants.R_OK | fs.constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    listDir: (p) => {
+      try {
+        return fs.readdirSync(p);
+      } catch {
+        return [];
+      }
+    },
+    freeBytes: (p) => {
+      try {
+        const s = fs.statfsSync(p);
+        return s.bavail * s.bsize;
+      } catch {
+        return 0;
+      }
+    },
+    secureStorage: async () => (await store.listProfiles()).secureStorage,
+    bluetooth: () => bluetooth.status(),
+    games: () => games.status(),
+    resolve: (host) => dns.promises.lookup(host).then(() => true),
+    tool: (name) => resolveTool(name, { resourcesPath: process.resourcesPath }),
+    kernel: os.release(),
+    user: os.userInfo().username,
+  };
+}
+
 // ---------- playlist sign-in from a phone (QR code on the TV) ----------
 const phoneLogin = createPhoneLogin({ onSubmit: (fields) => sendMain('phonelogin:submit', fields) });
 
@@ -536,6 +583,10 @@ const handlers = {
   'art:testKey': (key) => testTmdbKey(key),
   'discover:lists': ({ kind, names }) => discover.getLists(kind, names),
   'sync:status': () => ({ tasks: sync.list() }),
+  'health:check': async () => {
+    if (process.platform !== 'linux' || !hasUpdater()) return { unsupported: true, checks: [], problems: 0 };
+    return runHealthChecks(healthDeps());
+  },
   'system:sleep': async () => {
     await player.stop({ reason: 'sleep' }); // also frees the provider connection
     sendMain('power:sleeping', true);
