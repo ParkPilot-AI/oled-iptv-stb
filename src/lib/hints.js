@@ -15,6 +15,8 @@ export function hintsFor(el, { docked = false } = {}) {
   if (el?.dataset?.fav) {
     out.push({ key: 'enter', label: 'Open' }, { key: 'hold', label: 'Favourite' });
     if (/^(movie|series):/.test(el.dataset.fav)) out.push({ key: 'info', label: docked === 'peek' ? 'Close preview' : 'Trailer' });
+  } else if (el?.classList?.contains('spot-cta') || el?.classList?.contains('spot-list')) {
+    out.push({ key: 'enter', label: el.classList.contains('spot-cta') ? 'Play' : 'My List' }, { key: 'info', label: 'Details' });
   } else if (el?.closest?.('.settings')) {
     out.push({ key: 'enter', label: 'Change' }, { key: 'tabs', label: 'Tabs' });
   } else if (el) {

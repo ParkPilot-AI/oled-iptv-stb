@@ -28,6 +28,7 @@ import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { createGfnWebWindow } from './gfnweb.js';
+import { createResolutionSwitcher } from './display.js';
 import os from 'node:os';
 import dns from 'node:dns';
 import * as discover from './discover.js';
@@ -382,25 +383,41 @@ const bluetooth = createBluetooth({ hasUpdater, helper: (args) => helperJson(arg
 // ---------- Games: GeForce NOW's web player inside ONYX ----------
 let gamesBlocker = null;
 let gfnWebWin = null;
-function launchGfnWeb() {
+let gfnStarting = false;
+// The box can put the TV in 1080p while GeForce NOW runs (Settings → General →
+// Games resolution), and back to its usual mode afterwards.
+const resolution = createResolutionSwitcher({
+  exec: (cmd, args) =>
+    new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') }))),
+});
+async function launchGfnWeb() {
   if (gfnWebWin && !gfnWebWin.isDestroyed()) {
     gfnWebWin.focus();
     return { running: true };
   }
-  player.stop({ reason: 'games' });
-  gamesBlocker ??= powerSaveBlocker.start('prevent-display-sleep');
-  gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
-    onClosed: () => {
-      gfnWebWin = null;
-      if (gamesBlocker != null) powerSaveBlocker.stop(gamesBlocker);
-      gamesBlocker = null;
-      mainWin?.show();
-      mainWin?.focus();
-      sendMain('games:state', { running: false, code: 0 });
-    },
-  });
-  mainWin?.hide();
-  sendMain('games:state', { running: true });
+  if (gfnStarting) return { running: true };
+  gfnStarting = true;
+  try {
+    await player.stop({ reason: 'games' });
+    gamesBlocker ??= powerSaveBlocker.start('prevent-display-sleep');
+    sendMain('games:state', { running: true });
+    mainWin?.hide();
+    const s = await store.getSettings();
+    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') await resolution.to1080();
+    gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
+      onClosed: async () => {
+        gfnWebWin = null;
+        await resolution.restore(); // back to the TV's usual mode before ONYX returns
+        if (gamesBlocker != null) powerSaveBlocker.stop(gamesBlocker);
+        gamesBlocker = null;
+        mainWin?.show();
+        mainWin?.focus();
+        sendMain('games:state', { running: false, code: 0 });
+      },
+    });
+  } finally {
+    gfnStarting = false;
+  }
   return { running: true };
 }
 
@@ -603,13 +620,14 @@ const handlers = {
   'bt:forget': ({ mac }) => bluetooth.forget(mac),
   'bt:openSystemSettings': () => bluetooth.openSystemSettings(),
   'trailer:get': async ({ item }) => ((await trailersOn()) ? trailers.get(titleItem(item)) : { available: false }),
-  'trailer:play': async ({ profileId, item, title, mode = 'full' }) => {
+  'trailer:play': async ({ profileId, item, title, mode = 'full', muted = false }) => {
     const t = await trailers.prepare(titleItem(item));
     if (!t) throw new Error('No trailer found');
     const trailer = { kind: 'trailer', id: `yt:${t.key}`, name: title || item.name, load: trailerLoad(t), from: { kind: item.kind, id: item.id } };
-    await player.play({ profileId, items: [trailer], index: 0, resume: false, mode: mode === 'peek' ? 'peek' : 'full' });
+    await player.play({ profileId, items: [trailer], index: 0, resume: false, mode: ['peek', 'hero'].includes(mode) ? mode : 'full', muted: !!muted });
   },
   'discover:recs': ({ item }) => discover.getRecommendations(item),
+  'discover:details': ({ kind, tmdbId }) => discover.getDetails(kind, tmdbId),
   'art:refreshLogos': async ({ profileId }) => {
     if ((await store.getSettings()).logoSource === 'off') throw new Error('Channel logos are set to "Provider logos only"');
     return catalog.refreshLogos(profileId, sendMain, { force: true });

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.5.0
+
+### New
+- **New layout for Home, Movies and TV Shows** (needs a TMDB key).
+  - **Spotlight** with **Resume** / **Watch now** and a **My List** toggle (Info opens the
+    title's page). Home leads with new episodes of shows you watch, then the biggest new
+    releases; Movies adds age rating and runtime and plays the trailer muted beside the text
+    after a moment; TV Shows shows *All episodes streaming* or *New episodes Fridays*.
+  - **Home:** Continue Watching, Top 10 Today (numbered), Because You Watched, New & Noteworthy
+    (or On Live Now).
+  - **Movies:** Trending (or Continue Watching Movies), Critically Acclaimed, a daily mood shelf
+    from your taste, Hidden Gems.
+  - **TV Shows:** Continue Watching with the exact episode (S2:E4 “The Aftermath”),
+    Binge-Worthy Seasons, Popular Right Now, Limited Series & Mini-Series.
+  - Continue Watching cards show time left. The spotlight title isn't repeated in the first
+    two rows. New viewers see Most Popular and Staff Picks until they've watched something.
+  - Honest labels: Top 10 is TMDB's daily trending (no per-country charts); Critically
+    Acclaimed is top rated with many votes (no awards data).
+
+### Changed
+- The per-genre rows on the Discover tabs are replaced by the mood shelf; genre tabs stay.
+
+## 1.4.7
+
+### New
+- **Games at 1080p.** On the box, the TV switches to 1080p (60 Hz) while GeForce NOW is open
+  and back to its usual mode (e.g. 4K) when you return to ONYX — lighter on the box's graphics,
+  and the stream itself is at most 1440p in the web player. Settings → General → Games
+  resolution: *1080p while playing* (default) or *Same as the TV*.
+
+### Box
+- New package: xorg-xrandr (installed by the next update).
+
 ## 1.4.6
 
 ### New

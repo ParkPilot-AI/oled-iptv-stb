@@ -13,11 +13,12 @@ export function pipRect(mode, display) {
   const ox = Math.round(display.bounds.x * s);
   const oy = Math.round(display.bounds.y * s);
   const m = Math.round(W * 0.025);
-  const frac = mode === 'peek' ? 0.46 : 0.3;
+  const frac = mode === 'hero' ? 0.47 : mode === 'peek' ? 0.46 : 0.3;
   const w = Math.round(W * frac);
   const h = Math.round((w * 9) / 16);
   const x = ox + W - w - m;
-  const y = mode === 'peek' ? oy + Math.round((H - h) / 2) : oy + H - h - m * 2.4;
+  // hero: the spotlight's right-hand side (its text is on the left), under the top bar.
+  const y = mode === 'hero' ? oy + Math.round(H * 0.08) : mode === 'peek' ? oy + Math.round((H - h) / 2) : oy + H - h - m * 2.4;
   return { x, y, width: w, height: h };
 }
 

@@ -14,7 +14,7 @@ networkmanager wpa_supplicant polkit wireless-regdb iptables iw
 mesa vulkan-intel intel-media-driver libva-utils
 
 # Kiosk session
-xorg-server xorg-xinit xorg-xset openbox picom
+xorg-server xorg-xinit xorg-xset xorg-xrandr openbox picom
 
 # Playback + audio over HDMI
 mpv ffmpeg yt-dlp

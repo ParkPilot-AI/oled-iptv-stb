@@ -51,6 +51,7 @@ const INVOKE = new Set([
   'bt:forget',
   'bt:openSystemSettings',
   'discover:recs',
+  'discover:details',
   'catalog:load',
   'epg:load',
   'epg:nowNext',

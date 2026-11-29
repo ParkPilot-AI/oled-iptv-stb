@@ -80,6 +80,10 @@ const OPTIONS = {
     [0.075, 'Shrink 15%'],
   ],
   theme: Object.entries(THEMES).map(([id, t]) => [id, t.name]),
+  gamesResolution: [
+    ['1080p', '1080p while playing'],
+    ['native', 'Same as the TV'],
+  ],
   artSource: [
     ['prefer', 'TMDB first (recommended)'],
     ['missing', 'Provider first, TMDB for gaps'],
@@ -414,6 +418,7 @@ export function Settings() {
           <Action label="Toggle fullscreen now" onSelect={() => api.invoke('app:toggleFullscreen')} />
           <h2>Menu</h2>
           <Toggle label="Show Games in sidebar" on={!!settings.showGames} onChange={(on) => update({ showGames: on })} />
+          {settings.showGames && C('Games resolution', 'gamesResolution')}
           <Toggle label="Button hints" on={settings.showHints !== false} onChange={(on) => update({ showHints: on })} />
           <Toggle label="Navigation sounds" on={settings.uiSounds !== false} onChange={(on) => update({ uiSounds: on })} />
           <Toggle label="Controller rumble" on={settings.rumble !== false} onChange={(on) => update({ rumble: on })} />

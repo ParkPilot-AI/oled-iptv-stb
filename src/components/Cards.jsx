@@ -113,7 +113,7 @@ export const PosterCard = memo(function PosterCard({ item, onSelect, progress, s
 });
 
 /** 16:9 card for Continue Watching: artwork, title, episode badge, progress. */
-export const LandscapeCard = memo(function LandscapeCard({ item, title, badge, progress, onSelect, ...rest }) {
+export const LandscapeCard = memo(function LandscapeCard({ item, title, badge, meta, progress, onSelect, ...rest }) {
   const mode = useArtSettings();
   const art = useArt(item);
   // 16:9 needs wide art: episode still → TMDB backdrop → provider poster.
@@ -126,6 +126,7 @@ export const LandscapeCard = memo(function LandscapeCard({ item, title, badge, p
         <div className="landscape-text">
           {badge && <span className="ep-badge">{badge}</span>}
           <span className="landscape-title">{title}</span>
+          {meta && <span className="landscape-meta">{meta}</span>}
         </div>
         {progress > 0 && (
           <div className="card-progress">
