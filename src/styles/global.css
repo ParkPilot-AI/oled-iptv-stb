@@ -2187,13 +2187,6 @@ small {
   line-height: 1.45;
 }
 
-/* ---------- Bold themes (Studio Red, Arena Green, …) ----------
-   A little more colour where it stays put: the current menu icon and the selected
-   tab. Both are small and dimmed by the tint, so OLED wear stays low. */
-[data-theme-style='bold'] .rail-item.is-active .icon {
-  color: var(--accent);
-}
-
 /* ---------- Button hints (bottom-right, fade out when idle) ---------- */
 .hint-bar {
   position: fixed;

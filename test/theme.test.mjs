@@ -45,3 +45,10 @@ test('every theme highlights the selected tab in the same grey (Cinema Amber)', 
   assert.match(css, /\.pill\.is-active \{\s*background: var\(--select\);/);
   assert.doesNotMatch(css, /\[data-theme-style='bold'\] \.pill/);
 });
+
+test('side-menu icons look the same in every theme (white, ink on the focused item)', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync('src/styles/global.css', 'utf8');
+  assert.doesNotMatch(css, /\[data-theme-style='bold'\] \.rail-item/);
+  assert.match(css, /\.rail-item:focus \.icon \{\s*color: var\(--accent-ink\);/);
+});

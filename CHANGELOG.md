@@ -8,6 +8,10 @@
   goes to the front of **Continue Watching**, marked **Next**, with a short "Up next: S01 • E04"
   message. OK on it starts that episode. It never replaces an episode you've already started.
 
+### Fixed
+- **Bold themes: side-menu icons are white** like every other theme. The current section's
+  icon was drawn in the theme colour, so it vanished on the coloured highlight when focused.
+
 ## 1.4.5
 
 ### Changed
