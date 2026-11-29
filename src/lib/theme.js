@@ -8,9 +8,9 @@ export const THEMES = {
   violet: { name: 'Electric Violet', accent: '#8B5CF6', fill: 'rgba(139, 92, 246, 0.15)', badge: '#C4B5FD', ink: '#FFFFFF' },
   mono: { name: 'Monochrome', accent: '#FFFFFF', fill: '#1F1F1F', badge: '#D4D4D8', ink: '#000000' },
 
-  // Bold themes: deep, saturated brand-style colours; the current menu icon and the
-  // selected tab take the colour too. Every accent is a flat, solid colour — no
-  // glows, outlines or tinted backgrounds.
+  // Bold themes: deep, saturated brand-style colours, used exactly like the classic
+  // ones (white menu icons, grey highlights). Every accent is a flat, solid colour —
+  // no glows or tinted backgrounds.
   red: {
     name: 'Studio Red',
     bold: true,

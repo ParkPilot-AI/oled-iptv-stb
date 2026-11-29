@@ -194,7 +194,7 @@ In text fields and on Search, typing on a physical keyboard goes straight in, an
 
 **Live TV:** changing channel keeps the last picture on screen (dimmed, with a small "Tuning to…" spinner) until the new channel's first frame, instead of a black screen. **Back** with the banner hidden shrinks the channel to a **mini-player** in the bottom-right corner while you browse; Play/Pause (X) returns it to full screen, Stop (or Back from the side menu) closes it.
 
-**Episodes:** in the last 30 s an **Up next** card shows the next episode with a 10-second countdown; OK plays it now, Back cancels.
+**Episodes:** in the last 30 s an **Up next** card shows the next episode with a 10-second countdown; OK plays it now, Back cancels. Finish an episode (or stop during the credits) and the next one — next in the season, or the first of the next season — goes to the front of Continue Watching, marked **Next**.
 
 **Search** shows quick filters before you type — Trending tonight, Live sports, 4K movies, Recently added — and your recent searches.
 
@@ -217,7 +217,7 @@ Changes apply to what's playing. **Volume Up / Down / Mute** keys change the box
 
 **Discovery (needs a TMDB key).** Home opens on a spotlight carousel of trending films and shows (◀ ▶ to browse, it also advances by itself), followed by Continue Watching, *Because you watched…* recommendations for your two most recent titles, Popular Movies and Popular TV Shows. Movies and TV Shows each get a **Discover** tab with a trending carousel and Popular, Top Rated and Most Liked rows (most liked = most votes on TMDB). Every TMDB list is matched against your provider's catalogue (by the provider's TMDB id when it sends one, otherwise by title and year), so you only see titles you can play. Lists are cached for 12 hours.
 
-**Themes (Settings → General).** Cinema Amber (default; least blue light for dark rooms), Ice Cyan, Cinema Ruby, Electric Violet and Monochrome. The theme colours only moving things — a solid outline round the focused menu row (on grey, so switches and badges stay visible), the focused button, a solid bar under the focused card, progress bars — plus 4K/HDR badges; text stays neutral (#F5F5F5 / #8E8E93) and LIVE is always red, so nothing coloured sits still on the OLED panel. **Bold themes** — Studio Red, Arena Green, Royal Blue, Stream Purple and Molten Orange — use deeper, saturated colours and also colour the current menu icon and selected tab. Every theme uses flat, solid colour and the same grey highlights as Cinema Amber: no glows or tinted backgrounds.
+**Themes (Settings → General).** Cinema Amber (default; least blue light for dark rooms), Ice Cyan, Cinema Ruby, Electric Violet and Monochrome. The theme colours only moving things — a solid outline round the focused menu row (on grey, so switches and badges stay visible), the focused button, a solid bar under the focused card, progress bars — plus 4K/HDR badges; text stays neutral (#F5F5F5 / #8E8E93) and LIVE is always red, so nothing coloured sits still on the OLED panel. **Bold themes** — Studio Red, Arena Green, Royal Blue, Stream Purple and Molten Orange — use deeper, saturated colours. Every theme uses flat, solid colour and the same grey highlights as Cinema Amber: no glows or tinted backgrounds.
 
 **Genres.** With a TMDB key, Movies and TV Shows list genres in the top bar (Action, Comedy, Drama, Sci-Fi…). The Discover tab gains a poster row per genre; a genre tab shows that genre's trending carousel with Popular, Top Rated and Most Liked rows, all matched to your provider's catalogue.
 

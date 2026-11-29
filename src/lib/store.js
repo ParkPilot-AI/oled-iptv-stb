@@ -1,5 +1,6 @@
 import { filterAdult, filterFavs } from './adult.js';
 import { applyTheme } from './theme.js';
+import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
 // Tiny global store (useSyncExternalStore) + catalog indexing, favorites,
 // progress and playback helpers.
 import { useSyncExternalStore } from 'react';
@@ -235,11 +236,31 @@ api.on('player:closed', async (summary) => {
   }
   const pid = state.profileId;
   if (!pid) return;
-  const [progress, favorites] = await Promise.all([
+  let [progress, favorites] = await Promise.all([
     api.invoke('doc:get', { profileId: pid, name: 'progress' }),
     api.invoke('doc:get', { profileId: pid, name: 'favorites' }),
   ]);
-  setState({ progress: progress || {}, ...view(state.catalogRaw, favorites) });
+  progress = progress || {};
+  // Finished an episode → suggest the next one (first in Continue Watching).
+  const ep = summary?.item;
+  let next = summary?.upNext || null;
+  if (!next && ep?.kind === 'episode' && progress[`episode:${ep.id}`]?.watched && ep.seriesId) {
+    try {
+      const series = { id: ep.seriesId, name: ep.seriesName, icon: ep.seriesIcon };
+      const info = await api.invoke('series:info', { profileId: pid, item: series });
+      const n = nextEpisodeIn(episodePlaylist(info, series), ep);
+      const updated = n && withUpNext(progress, n);
+      if (updated) {
+        await api.invoke('doc:set', { profileId: pid, name: 'progress', data: updated });
+        progress = updated;
+        next = n;
+      }
+    } catch {
+      /* offline or no series info: nothing to suggest */
+    }
+  }
+  setState({ progress, ...view(state.catalogRaw, favorites) });
+  if (next) toast(`Up next: ${epShort(next)}${next.name ? ` · ${next.name}` : ''} — first in Continue Watching`, 5000);
 });
 
 // ---------- favorites ----------

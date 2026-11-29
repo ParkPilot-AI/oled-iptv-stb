@@ -417,6 +417,19 @@ export class Player {
     setDoc(s.profileId, 'progress', next).catch((e) => console.error('progress save failed', e));
   }
 
+  /** The next episode, marked "up next", when the current one has been watched. */
+  _suggestNext() {
+    const s = this.session;
+    const st = this.state;
+    if (!s || st?.kind !== 'episode') return null;
+    const doc = peekDoc(s.profileId, 'progress') || s.progress;
+    if (!doc[`episode:${st.item.id}`]?.watched) return null;
+    const next = s.items[s.index + 1];
+    if (!next || next.kind !== 'episode') return null;
+    this._markUpNext(next);
+    return next;
+  }
+
   /** Finished an episode: the next one shows in Continue Watching even before it's started. */
   _markUpNext(next) {
     const s = this.session;
@@ -489,7 +502,10 @@ export class Player {
   async stop({ reason = 'user' } = {}) {
     if (!this.session) return;
     this._saveProgress();
-    const summary = { reason, profileId: this.session.profileId, item: this.state?.item, index: this.session.index, window: this.windowMode };
+    // Finished an episode and stopped (e.g. during the credits): its next episode goes
+    // to the front of Continue Watching.
+    const upNext = this._suggestNext();
+    const summary = { reason, profileId: this.session.profileId, item: this.state?.item, index: this.session.index, window: this.windowMode, upNext };
     this.windowMode = 'full';
     this.session = null;
     this.state = null;

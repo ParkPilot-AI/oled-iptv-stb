@@ -28,7 +28,7 @@ function heroFor(row, it, epg) {
       kind: e.kind,
       item: e,
       title: e.seriesName || e.name,
-      subtitle: e.kind === 'episode' ? `${epBadge(e)}${e.name ? ` · ${e.name}` : ''}` : '',
+      subtitle: e.kind === 'episode' ? `${it.upNext ? 'Up next · ' : ''}${epBadge(e)}${e.name ? ` · ${e.name}` : ''}` : '',
       left: it.dur ? it.dur - it.pos : 0,
       pct: it.dur ? (it.pos / it.dur) * 100 : 0,
     };
@@ -109,7 +109,7 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
           key={it.key}
           item={e}
           title={e.seriesName || e.name}
-          badge={e.kind === 'episode' ? epBadge(e) : null}
+          badge={e.kind === 'episode' ? `${it.upNext ? 'Next · ' : ''}${epBadge(e)}` : null}
           progress={it.dur ? (it.pos / it.dur) * 100 : 0}
           onFocus={h}
           onSelect={() => resumeEntry(it)}
@@ -181,7 +181,16 @@ function useDetails(hero) {
       api
         .invoke(it.kind === 'movie' ? 'vod:info' : 'series:info', { profileId: pid, item: { id: it.id, name: it.name, icon: it.icon, ext: it.ext } })
         .then((r) => {
-          const slim = { backdrop: r.backdrop, plot: r.plot, year: r.year, genre: r.genre, duration: r.duration, rating: r.rating, seasons: r.seasons?.length, tmdbId: r.tmdbId };
+          const slim = {
+            backdrop: r.backdrop,
+            plot: r.plot,
+            year: r.year,
+            genre: r.genre,
+            duration: r.duration,
+            rating: r.rating,
+            seasons: r.seasons?.length,
+            tmdbId: r.tmdbId,
+          };
           infoCache.set(key, slim);
           setInfo(slim, key);
         })
@@ -191,7 +200,7 @@ function useDetails(hero) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, pid]);
   if (!key) return null;
-  return state.key === key ? state.info : infoCache.get(key) ?? null;
+  return state.key === key ? state.info : (infoCache.get(key) ?? null);
 }
 
 /** Crossfading backdrop: the new image fades in over the old once it has loaded. */
@@ -199,7 +208,10 @@ function Backdrop({ src, poster }) {
   const [layers, setLayers] = useState([]);
   useEffect(() => {
     setLayers((ls) => {
-      const keep = ls.filter((l) => l.src !== src && l.ready).slice(-1).map((l) => ({ ...l, out: true }));
+      const keep = ls
+        .filter((l) => l.src !== src && l.ready)
+        .slice(-1)
+        .map((l) => ({ ...l, out: true }));
       return src ? [...keep, { src, ready: false, poster }] : keep;
     });
   }, [src, poster]);
@@ -253,7 +265,9 @@ function Spotlight({ hero, carousel }) {
         info?.genre?.split(/[,/]/)[0]?.trim(),
         hero.left > 0 ? `${humanDuration(hero.left)} left` : null,
       ];
-  const synopsis = live ? hero.now?.desc || (hero.next ? `Next: ${clock(hero.next.start)} ${hero.next.title}` : '') : info?.plot || it.plot || art?.overview || it.tmdb?.overview || '';
+  const synopsis = live
+    ? hero.now?.desc || (hero.next ? `Next: ${clock(hero.next.start)} ${hero.next.title}` : '')
+    : info?.plot || it.plot || art?.overview || it.tmdb?.overview || '';
 
   return (
     <section className="spotlight">

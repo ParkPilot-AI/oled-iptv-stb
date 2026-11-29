@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.6
+
+### New
+- **Next episode suggested after you finish one.** Stop an episode near the end (or let it
+  finish) and its next episode — the next in the season, or the first of the next season —
+  goes to the front of **Continue Watching**, marked **Next**, with a short "Up next: S01 • E04"
+  message. OK on it starts that episode. It never replaces an episode you've already started.
+
+### Fixed
+- **Bold themes: side-menu icons are white** like every other theme. The current section's
+  icon was drawn in the theme colour, so it vanished on the coloured highlight when focused.
+
 ## 1.4.5
 
 ### Changed
