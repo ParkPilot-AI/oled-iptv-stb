@@ -194,7 +194,7 @@ In text fields and on Search, typing on a physical keyboard goes straight in, an
 
 **Live TV:** changing channel keeps the last picture on screen (dimmed, with a small "Tuning to…" spinner) until the new channel's first frame, instead of a black screen. **Back** with the banner hidden shrinks the channel to a **mini-player** in the bottom-right corner while you browse; Play/Pause (X) returns it to full screen, Stop (or Back from the side menu) closes it.
 
-**Episodes:** in the last 30 s an **Up next** card shows the next episode with a 10-second countdown; OK plays it now, Back cancels.
+**Episodes:** in the last 30 s an **Up next** card shows the next episode with a 10-second countdown; OK plays it now, Back cancels. Finish an episode (or stop during the credits) and the next one — next in the season, or the first of the next season — goes to the front of Continue Watching, marked **Next**.
 
 **Search** shows quick filters before you type — Trending tonight, Live sports, 4K movies, Recently added — and your recent searches.
 
