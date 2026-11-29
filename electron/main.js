@@ -620,13 +620,14 @@ const handlers = {
   'bt:forget': ({ mac }) => bluetooth.forget(mac),
   'bt:openSystemSettings': () => bluetooth.openSystemSettings(),
   'trailer:get': async ({ item }) => ((await trailersOn()) ? trailers.get(titleItem(item)) : { available: false }),
-  'trailer:play': async ({ profileId, item, title, mode = 'full' }) => {
+  'trailer:play': async ({ profileId, item, title, mode = 'full', muted = false }) => {
     const t = await trailers.prepare(titleItem(item));
     if (!t) throw new Error('No trailer found');
     const trailer = { kind: 'trailer', id: `yt:${t.key}`, name: title || item.name, load: trailerLoad(t), from: { kind: item.kind, id: item.id } };
-    await player.play({ profileId, items: [trailer], index: 0, resume: false, mode: mode === 'peek' ? 'peek' : 'full' });
+    await player.play({ profileId, items: [trailer], index: 0, resume: false, mode: ['peek', 'hero'].includes(mode) ? mode : 'full', muted: !!muted });
   },
   'discover:recs': ({ item }) => discover.getRecommendations(item),
+  'discover:details': ({ kind, tmdbId }) => discover.getDetails(kind, tmdbId),
   'art:refreshLogos': async ({ profileId }) => {
     if ((await store.getSettings()).logoSource === 'off') throw new Error('Channel logos are set to "Provider logos only"');
     return catalog.refreshLogos(profileId, sendMain, { force: true });

@@ -224,12 +224,15 @@ export async function reloadCatalog() {
 api.on('epg:progress', (p) => p.mb && setState({ epgStatus: `Loading guide… ${p.mb} MB` }));
 api.on('epg:updated', () => setState((s) => ({ epgVersion: s.epgVersion + 1 })));
 // Mini-player / trailer preview: the video floats above the menus.
-api.on('player:window', ({ mode, item } = {}) => setState({ docked: mode && mode !== 'full' ? { mode, item } : null }));
+api.on('player:window', ({ mode, item } = {}) =>
+  setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero' })
+);
 
 api.on('player:closed', async (summary) => {
-  setState({ docked: null });
+  setState({ docked: null, heroPreview: false });
   if (summary?.reason === 'replaced') return;
   // Back from a trailer: return to its page with focus on the Trailer button.
+  if (summary?.item?.kind === 'trailer' && summary?.window === 'hero') return; // spotlight preview ended
   if (summary?.item?.kind === 'trailer') {
     requestAnimationFrame(() => document.querySelector('.detail [data-trailer]')?.focus());
     return;
@@ -327,6 +330,37 @@ export function episodePlaylist(info, series) {
       seriesIcon: series.icon || info.icon,
     }))
   );
+}
+
+/** The latest unfinished progress entry for a film or a series (any of its episodes), or null. */
+export function resumeFor(progress, item) {
+  let best = null;
+  for (const p of Object.values(progress || {})) {
+    const e = p.item;
+    if (!e || p.watched) continue;
+    const mine =
+      item.kind === 'series'
+        ? e.kind === 'episode' && e.seriesId === item.id && (p.pos > 30 || p.upNext)
+        : e.kind === item.kind && e.id === item.id && p.pos > 30;
+    if (mine && (!best || p.updatedAt > best.updatedAt)) best = p;
+  }
+  return best;
+}
+
+/** Spotlight "Resume" / "Watch now": pick up where they left off, else start from the beginning. */
+export async function watchNow(item) {
+  const entry = resumeFor(state.progress, item);
+  if (entry) return resumeEntry(entry);
+  if (item.kind === 'movie') return play([item]);
+  try {
+    const series = { id: item.id, name: item.name, icon: item.icon };
+    const info = await api.invoke('series:info', { profileId: state.profileId, item: series });
+    const list = episodePlaylist(info, series);
+    if (list.length) return play(list, 0);
+  } catch {
+    /* fall through to the show's page */
+  }
+  return openItem(item);
 }
 
 export async function resumeEntry(entry) {

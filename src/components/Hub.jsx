@@ -5,7 +5,8 @@
 //  • While a card in the rows has focus, the spotlight shows that card.
 import { useEffect, useRef, useState } from 'react';
 import { api, imgUrl } from '../lib/api.js';
-import { useStore, resumeEntry, openItem } from '../lib/store.js';
+import { useStore, resumeEntry, openItem, getState, toggleFavorite, isFavorite, watchNow, resumeFor } from '../lib/store.js';
+import { episodeLabel } from '../lib/layout.js';
 import { useNowNext } from '../lib/epg.js';
 import { PosterCard, LandscapeCard, ChannelTile, Carousel, useRowLock, qualityTags } from './Cards.jsx';
 import { Focusable } from './Focusable.jsx';
@@ -19,7 +20,8 @@ const SLIDE_MS = 8000;
 const QUALITY_TAGS = new Set(['4K', 'HDR', 'FHD', 'HD']);
 export const epBadge = (e) => `S${pad(e.season)} • E${pad(e.episode)}`;
 
-const slideHero = (it) => ({ kind: it.kind, item: it, title: it.name });
+const slideHero = (it) => ({ kind: it.kind, item: it, title: it.name, badge: it.badge });
+const PREVIEW_DELAY = 2500; // muted trailer starts after the slide has been looked at this long
 
 function heroFor(row, it, epg) {
   if (row.type === 'cw') {
@@ -28,7 +30,7 @@ function heroFor(row, it, epg) {
       kind: e.kind,
       item: e,
       title: e.seriesName || e.name,
-      subtitle: e.kind === 'episode' ? `${it.upNext ? 'Up next · ' : ''}${epBadge(e)}${e.name ? ` · ${e.name}` : ''}` : '',
+      subtitle: e.kind === 'episode' ? `${it.upNext ? 'Up next · ' : ''}${episodeLabel(e)}` : '',
       left: it.dur ? it.dur - it.pos : 0,
       pct: it.dur ? (it.pos / it.dur) * 100 : 0,
     };
@@ -42,12 +44,14 @@ function heroFor(row, it, epg) {
  * slides: provider items for the spotlight carousel (optional)
  * tabs: element drawn over the spotlight (pill tabs)
  */
-export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
+export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', preview = false }) {
   const [hero, setHero] = useState(null);
   const [slide, setSlide] = useState(0);
   const [onSpot, setOnSpot] = useState(false);
   const heroTimer = useRef(null);
   const ctaRef = useRef(null);
+  const listRef = useRef(null);
+  const [previewing, setPreviewing] = useState(false);
   const rowLock = useRowLock();
   const liveRow = rows.find((r) => r.type === 'live');
   const epg = useNowNext(liveRow ? liveRow.items : []);
@@ -70,27 +74,86 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
     if (!a || a === document.body || hostRef.current?.contains(a)) ctaRef.current.focus();
   }, [hasSlides]);
   useEffect(() => setSlide(0), [slides]);
-  // Auto-advance while the carousel has focus (or nothing below has been chosen yet).
+  // Auto-advance while the carousel has focus (or nothing below has been chosen yet),
+  // but not while its trailer preview is playing.
   useEffect(() => {
-    if (!hasSlides || (!onSpot && hero)) return;
+    if (!hasSlides || (!onSpot && hero) || previewing) return;
     const t = setInterval(() => setSlide((i) => (i + 1) % slides.length), SLIDE_MS);
     return () => clearInterval(t);
-  }, [hasSlides, onSpot, hero, slides, slide]);
+  }, [hasSlides, onSpot, hero, slides, slide, previewing]);
 
+  // Spotlight buttons: [Resume / Watch now] [My List]. ◀ past the first button shows the
+  // previous slide (or goes to the side menu on the first slide), ▶ past My List the next.
+  // Info opens the title's page.
   useKeyHandler(
     (action) => {
-      if (!hasSlides || document.activeElement !== ctaRef.current) return false;
-      if (action === 'left' && slide === 0) return false; // let focus go to the side menu
-      if (action !== 'left' && action !== 'right') return false;
-      setSlide((i) => (i + (action === 'right' ? 1 : -1) + slides.length) % slides.length);
-      return true;
+      const a = document.activeElement;
+      if (!hasSlides || (a !== ctaRef.current && a !== listRef.current)) return false;
+      if (action === 'info') {
+        if (cur) openItem(cur);
+        return true;
+      }
+      if (a === ctaRef.current && action === 'left') {
+        if (slide % slides.length === 0) return false; // let focus go to the side menu
+        setSlide((i) => (i - 1 + slides.length) % slides.length);
+        return true;
+      }
+      if (a === listRef.current && action === 'right') {
+        setSlide((i) => (i + 1) % slides.length);
+        return true;
+      }
+      return false;
     },
     { priority: 25 }
   );
 
+  // Movies spotlight: after a moment on a film, its trailer plays muted beside the text.
+  const tmdbOn = useStore((s) => !!s.settings?.tmdbKey && s.settings?.trailers !== false);
+  useEffect(() => {
+    if (!preview || !tmdbOn || !onSpot || cur?.kind !== 'movie') return;
+    let cancelled = false;
+    let started = false;
+    const t = setTimeout(() => {
+      if (getState().docked) return; // never interrupt the mini-player
+      started = true;
+      setPreviewing(true);
+      api
+        .invoke('trailer:play', {
+          profileId: getState().profileId,
+          item: { kind: cur.kind, id: cur.id, name: cur.name, year: cur.year, tmdbId: cur.tmdbId },
+          title: cur.name,
+          mode: 'hero',
+          muted: true,
+        })
+        .then(() => cancelled && api.invoke('player:command', { type: 'stop' }))
+        .catch(() => setPreviewing(false));
+    }, PREVIEW_DELAY);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      if (started) {
+        setPreviewing(false);
+        if (getState().heroPreview) api.invoke('player:command', { type: 'stop' }).catch(() => {});
+      }
+    };
+  }, [preview, tmdbOn, onSpot, cur]);
+  const heroPreview = useStore((s) => s.heroPreview);
+  useEffect(() => {
+    if (!heroPreview) setPreviewing(false);
+  }, [heroPreview]);
+  const isFav = useStore((s) => (cur ? isFavorite(s.favorites, cur) : false));
+  const progress = useStore((s) => s.progress);
+  const canResume = !!(cur && resumeFor(progress, cur));
+
   const focusHero = (h) => {
     clearTimeout(heroTimer.current);
     heroTimer.current = setTimeout(() => setHero(h), 110);
+  };
+
+  const spotFocus = () => {
+    clearTimeout(heroTimer.current);
+    setOnSpot(true);
+    setHero(null);
   };
 
   const first = visibleRows[0];
@@ -104,12 +167,14 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
     const auto = !hasSlides && row === first && i === 0;
     if (row.type === 'cw') {
       const e = it.item;
+      const left = it.dur > it.pos ? it.dur - it.pos : 0;
       return (
         <LandscapeCard
           key={it.key}
           item={e}
           title={e.seriesName || e.name}
-          badge={e.kind === 'episode' ? `${it.upNext ? 'Next · ' : ''}${epBadge(e)}` : null}
+          badge={e.kind === 'episode' ? `${it.upNext ? 'Next · ' : ''}${episodeLabel(e)}` : null}
+          meta={it.upNext ? 'Up next' : left > 60 ? `${humanDuration(left)} left` : null}
           progress={it.dur ? (it.pos / it.dur) * 100 : 0}
           onFocus={h}
           onSelect={() => resumeEntry(it)}
@@ -123,6 +188,16 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
     if (row.type === 'live') {
       return <ChannelTile key={it.id} item={it} now={epg[it.epg]?.now} onFocus={h} onSelect={() => openItem(it, row.items)} autoFocus={auto} />;
     }
+    if (row.type === 'top10') {
+      return (
+        <div key={`${it.kind}${it.id}`} className="top10-card">
+          <span className="top10-num" aria-hidden="true">
+            {i + 1}
+          </span>
+          <PosterCard item={it} onFocus={h} onSelect={() => openItem(it)} autoFocus={auto} />
+        </div>
+      );
+    }
     return <PosterCard key={`${it.kind}${it.id}`} item={it} onFocus={h} onSelect={() => openItem(it)} autoFocus={auto} />;
   };
 
@@ -132,18 +207,11 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
       {tabs}
       {hasSlides && (
         <div className="spot-carousel">
-          <Focusable
-            ref={ctaRef}
-            className="btn btn-primary spot-cta"
-            autoFocus
-            onFocus={() => {
-              clearTimeout(heroTimer.current);
-              setOnSpot(true);
-              setHero(null);
-            }}
-            onSelect={() => cur && openItem(cur)}
-          >
-            <Icon name="play" size="1.2rem" /> {cur?.kind === 'series' ? 'View show' : 'View film'}
+          <Focusable ref={ctaRef} className="btn btn-primary spot-cta" autoFocus onFocus={spotFocus} onSelect={() => cur && watchNow(cur)}>
+            <Icon name="play" size="1.2rem" /> {canResume ? 'Resume' : 'Watch now'}
+          </Focusable>
+          <Focusable ref={listRef} className={`btn spot-list ${isFav ? 'is-on' : ''}`} onFocus={spotFocus} onSelect={() => cur && toggleFavorite(cur)}>
+            <Icon name={isFav ? 'check' : 'plus'} size="1.2rem" /> My List
           </Focusable>
           <div className="spot-dots" aria-hidden="true">
             {slides.map((s, i) => (
@@ -203,6 +271,35 @@ function useDetails(hero) {
   return state.key === key ? state.info : (infoCache.get(key) ?? null);
 }
 
+/** TMDB extras for the spotlight: age rating, runtime, release cadence (cached). */
+const extraCache = new Map();
+function useTmdbExtras(kind, tmdbId) {
+  const on = useStore((s) => !!s.settings?.tmdbKey && s.settings?.artSource !== 'off');
+  const key = on && tmdbId && (kind === 'movie' || kind === 'series') ? `${kind}:${tmdbId}` : null;
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    if (!key) return setV(null);
+    if (extraCache.has(key)) return setV(extraCache.get(key));
+    setV(null);
+    let alive = true;
+    const t = setTimeout(() => {
+      api
+        .invoke('discover:details', { kind: kind === 'series' ? 'tv' : 'movie', tmdbId })
+        .then((r) => {
+          extraCache.set(key, r || {});
+          if (alive) setV(r || {});
+        })
+        .catch(() => extraCache.set(key, {}));
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return key ? v : null;
+}
+
 /** Crossfading backdrop: the new image fades in over the old once it has loaded. */
 function Backdrop({ src, poster }) {
   const [layers, setLayers] = useState([]);
@@ -246,6 +343,7 @@ function Spotlight({ hero, carousel }) {
   const it0 = raw && mismatch ? { ...raw, tmdb: undefined, tmdbId: info.tmdbId } : raw;
   const tid = info?.tmdbId || it0?.tmdbId;
   const art = useArt(it0 ? { ...it0, tmdbId: tid } : it0, !!hero && hero.kind !== 'live');
+  const extras = useTmdbExtras(hero?.kind, tid);
   if (!hero) return <section className="spotlight" />;
   const it = it0;
   const live = hero.kind === 'live';
@@ -258,8 +356,9 @@ function Spotlight({ hero, carousel }) {
     ? [it.num ? `CH ${it.num}` : null, hero.now ? `${clock(hero.now.start)} – ${clock(hero.now.stop)}` : null, ...qualityTags(it.name)]
     : [
         info?.year || it.year,
+        extras?.certification || null,
         rating ? `★ ${Number(rating).toFixed(1)}` : null,
-        info?.duration ? humanDuration(info.duration) : null,
+        info?.duration ? humanDuration(info.duration) : extras?.runtime ? humanDuration(extras.runtime * 60) : null,
         info?.seasons ? `${info.seasons} season${info.seasons > 1 ? 's' : ''}` : hero.kind === 'series' ? 'Series' : null,
         ...qualityTags(it.name),
         info?.genre?.split(/[,/]/)[0]?.trim(),
@@ -273,6 +372,15 @@ function Spotlight({ hero, carousel }) {
     <section className="spotlight">
       <Backdrop src={backdrop} poster={isPoster} />
       <div className="spot-text" key={`${hero.kind}:${it.id}`}>
+        {!live && (hero.badge || extras?.badge) && (
+          <div className="spot-badges">
+            {[hero.badge, extras?.badge].filter(Boolean).map((b) => (
+              <span key={b} className="spot-badge">
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
         {live && (
           <div className="spot-live">
             <span className="tag tag-live">LIVE</span>

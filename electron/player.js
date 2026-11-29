@@ -117,7 +117,7 @@ export class Player {
   }
 
   /** Start a session. items: [{kind,id,name,ext,...}], index: start position. */
-  async play({ profileId, items, index = 0, resume = true, mode = 'full' }) {
+  async play({ profileId, items, index = 0, resume = true, mode = 'full', muted = false }) {
     if (!items?.length) throw new Error('Nothing to play');
     // One stream at a time (most providers allow 1–2 connections): whatever is
     // playing — full screen, mini-player or preview — is replaced, never doubled.
@@ -136,6 +136,8 @@ export class Player {
       this.session = null;
       throw e;
     }
+    // Spotlight trailer previews play muted; everything else with sound.
+    await this.mpv.set('mute', !!muted).catch(() => {});
     await this.setWindow(mode);
     await this._loadCurrent({ resume });
   }

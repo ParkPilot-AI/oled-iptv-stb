@@ -586,6 +586,12 @@ export function createMockApi() {
       const hash = (n) => [...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
       return Object.fromEntries(names.map((n) => [n, list(hash(n), 37 + (hash(n) % 50))]));
     },
+    'discover:details': async ({ kind, tmdbId }) => {
+      if (!settings.tmdbKey) return {};
+      await wait(150);
+      if (kind === 'tv') return { badge: ['All episodes streaming', 'New episodes Fridays', null][Math.floor(tmdbId / 7) % 3], certification: '15' };
+      return { certification: ['12A', '15', 'PG', '18'][tmdbId % 4], runtime: 95 + (tmdbId % 60) };
+    },
     'discover:recs': async ({ item }) => {
       if (!settings.tmdbKey) return { results: [] };
       catalog ||= makeCatalog();
@@ -625,7 +631,7 @@ export function createMockApi() {
       console.info('[mock] trailer', title, item, mode);
       await wait(400);
       const t = { kind: 'trailer', name: title, from: { kind: item.kind, id: item.id } };
-      if (mode === 'peek') return emit('player:window', { mode: 'peek', item: t });
+      if (mode === 'peek' || mode === 'hero') return emit('player:window', { mode, item: t });
       setTimeout(() => emit('player:closed', { reason: 'ended', item: t }), 1200);
     },
     'player:play': async (args) => {

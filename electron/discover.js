@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { dataDir, readJson, writeJson, getSettings } from './store.js';
 import { tmdb, getArtwork } from './artwork.js';
+import { tvBadge, certification } from './tmdbmeta.js';
 
 const IMG = 'https://image.tmdb.org/t/p';
 const LIST_TTL = 12 * 3600e3;
@@ -12,10 +13,20 @@ const PAGES = 5; // 100 titles per list: enough to find plenty the provider carr
 
 const LISTS = {
   trending: (k) => [`/trending/${k}/week`, {}],
+  // Today's chart (Home → Top 10 Today). TMDB has no per-country charts.
+  trending_day: (k) => [`/trending/${k}/day`, {}],
   popular: (k) => [`/${k}/popular`, {}],
   top_rated: (k) => [`/${k}/top_rated`, {}],
   // TMDB has no "likes": the most-voted titles are the most loved ones.
   most_liked: (k) => [`/discover/${k}`, { sort_by: 'vote_count.desc', 'vote_count.gte': 1000 }],
+  // Critically acclaimed: the best-rated titles with a large number of votes.
+  acclaimed: (k) => [`/discover/${k}`, { sort_by: 'vote_average.desc', 'vote_count.gte': k === 'tv' ? 800 : 3000 }],
+  // Hidden gems: very well rated but not widely seen.
+  gems: (k) => [`/discover/${k}`, { sort_by: 'vote_average.desc', 'vote_average.gte': 7.2, 'vote_count.gte': 150, 'vote_count.lte': 2500 }],
+  // Binge-worthy: finished (status "Ended"), well-loved series.
+  binge: () => ['/discover/tv', { with_status: '3', sort_by: 'vote_count.desc', 'vote_average.gte': 7.5, 'vote_count.gte': 300 }],
+  // Limited series & mini-series (TMDB type 2 = Miniseries).
+  miniseries: () => ['/discover/tv', { with_type: '2', sort_by: 'popularity.desc', 'vote_count.gte': 50 }],
 };
 
 /** 'genre:<id>[:popular|top|liked]' → TMDB discover query for one genre. */
@@ -53,6 +64,7 @@ export function slim(r) {
     backdrop: r.backdrop_path ? `${IMG}/w1280${r.backdrop_path}` : null,
     poster: r.poster_path ? `${IMG}/w500${r.poster_path}` : null,
     rating: r.vote_average || 0,
+    genres: r.genre_ids || [],
   };
 }
 
@@ -106,6 +118,21 @@ export async function getLists(kind, names = Object.keys(LISTS)) {
     })
   );
   return out;
+}
+
+/** Extra spotlight details: { badge, certification, runtime } (cached a day). */
+export async function getDetails(kind, tmdbId) {
+  const k = await key();
+  if (!k || !tmdbId || (kind !== 'movie' && kind !== 'tv')) return {};
+  return cached(`${kind}:details:${tmdbId}`, 864e5, async () => {
+    if (kind === 'tv') {
+      const d = await tmdb(`/tv/${tmdbId}`, { language: 'en-GB', append_to_response: 'content_ratings' }, k);
+      const cert = d?.content_ratings?.results?.find((r) => r.iso_3166_1 === 'GB')?.rating || null;
+      return { badge: tvBadge(d), certification: cert, seasons: d?.number_of_seasons || null };
+    }
+    const d = await tmdb(`/movie/${tmdbId}`, { language: 'en-GB', append_to_response: 'release_dates' }, k);
+    return { certification: certification(d?.release_dates), runtime: d?.runtime || null };
+  }).catch(() => ({}));
 }
 
 /** Recommendations for a provider item (movie or series) the user watched. */

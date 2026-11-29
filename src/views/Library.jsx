@@ -2,7 +2,7 @@
 // provider's categories), full-width 2:3 poster grid below.
 // PageUp/PageDown cycle the tabs; Back goes grid → tabs → side menu.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useStore, openItem } from '../lib/store.js';
+import { useStore, openItem, continueWatching } from '../lib/store.js';
 import { VirtualGrid } from '../components/VirtualGrid.jsx';
 import { PosterCard } from '../components/Cards.jsx';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
@@ -11,6 +11,7 @@ import { focusEl, focusGroup, focusFirst } from '../nav/spatial.js';
 import { Hub } from '../components/Hub.jsx';
 import { useDiscover } from '../lib/discover.js';
 import { MOVIE_GENRES, TV_GENRES } from '../lib/genres.js';
+import { moviesLayout, tvLayout, pickMood } from '../lib/layout.js';
 
 const memory = { vod: { tab: null, index: 0 }, series: { tab: null, index: 0 } };
 const COLS = 8;
@@ -30,8 +31,18 @@ export function Library({ section }) {
   const genreId = tab.startsWith('g:') ? tab.slice(2) : null;
   const discover = tab === '__discover' || !!genreId;
   const noun = isVod ? 'Movies' : 'Shows';
-  // Discover page: the main lists plus one row per genre. A genre tab: that genre's lists.
-  const discNames = useMemo(() => ['trending', 'popular', 'top_rated', 'most_liked', ...genres.map(([id]) => `genre:${id}`)], [genres]);
+  // Discover page: the Movies / TV Shows layout (lib/layout.js). A genre tab: that genre's lists.
+  const favItems = useStore((s) => s.favorites.movie);
+  const mood = useMemo(
+    () => (isVod ? pickMood([...Object.values(progress).map((p) => p.item), ...favItems]) : null),
+    // Today's shelf: recompute when the day's taste changes, not on every progress tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isVod, favItems.length]
+  );
+  const discNames = useMemo(
+    () => (isVod ? ['trending', 'acclaimed', 'gems', `genre:${mood.genre}`] : ['trending', 'binge', 'popular', 'miniseries', 'top_rated']),
+    [isVod, mood]
+  );
   const genreNames = useMemo(() => (genreId ? [`genre:${genreId}`, `genre:${genreId}:top`, `genre:${genreId}:liked`] : []), [genreId]);
   const disc = useDiscover(kind, hasKey ? discNames : []);
   const gen = useDiscover(kind, genreNames);
@@ -99,6 +110,11 @@ export function Library({ section }) {
   }, []);
 
   const genreLabel = genreId ? genres.find(([id]) => String(id) === genreId)?.[1] : null;
+  const cwEntries = useMemo(() => continueWatching(progress).filter((p) => (isVod ? p.item.kind === 'movie' : p.item.kind === 'episode')), [progress, isVod]);
+  const discLayout = useMemo(
+    () => (isVod ? moviesLayout({ lists: disc, cw: cwEntries, mood }) : tvLayout({ lists: disc, cw: cwEntries, progress })),
+    [isVod, disc, cwEntries, mood, progress]
+  );
   const hubRows = useMemo(() => {
     if (genreId) {
       return [
@@ -107,16 +123,11 @@ export function Library({ section }) {
         { key: 'gliked', title: `Most Liked ${genreLabel}`, type: 'poster', items: gen[`genre:${genreId}:liked`] || [] },
       ];
     }
-    return [
-      { key: 'pop', title: `Popular ${noun}`, type: 'poster', items: disc.popular || [] },
-      { key: 'top', title: `Top Rated ${noun}`, type: 'poster', items: disc.top_rated || [] },
-      { key: 'liked', title: `Most Liked ${noun}`, type: 'poster', items: disc.most_liked || [] },
-      ...genres.map(([id, label]) => ({ key: `g${id}`, title: label, type: 'poster', items: (disc[`genre:${id}`] || []).slice(0, 24) })),
-    ];
-  }, [disc, gen, noun, genreId, genreLabel, genres]);
+    return discLayout.rows;
+  }, [discLayout, gen, genreId, genreLabel]);
   const hubSlides = useMemo(
-    () => (genreId ? (gen[`genre:${genreId}`] || []).filter((x) => x.tmdb?.backdrop).slice(0, 10) : (disc.trending || []).slice(0, 10)),
-    [disc, gen, genreId]
+    () => (genreId ? (gen[`genre:${genreId}`] || []).filter((x) => x.tmdb?.backdrop).slice(0, 10) : discLayout.slides),
+    [discLayout, gen, genreId]
   );
 
   // Back: grid → the *active* tab (not just the last-focused one) → side menu.
@@ -146,7 +157,12 @@ export function Library({ section }) {
           rows={hubRows}
           slides={hubSlides}
           rowsKey={`${section}-${tab}`}
-          empty={<p className="empty big">{genreId ? `Finding ${genreLabel} ${noun.toLowerCase()} on your service…` : `Finding trending ${noun.toLowerCase()} on your service…`}</p>}
+          preview={isVod}
+          empty={
+            <p className="empty big">
+              {genreId ? `Finding ${genreLabel} ${noun.toLowerCase()} on your service…` : `Finding trending ${noun.toLowerCase()} on your service…`}
+            </p>
+          }
         />
       )}
       <header key="head" className="lib-head">
