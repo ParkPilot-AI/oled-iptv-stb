@@ -221,6 +221,7 @@ export function createMockApi() {
     subLang: 'en',
     subSize: 'medium',
     subBackground: 'box',
+    gamesResolution: '1080p',
     ...ls.get('settings', {}),
   };
   const profiles = ls.get('profiles', { activeId: null, list: [] });

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.7
+
+### New
+- **Games at 1080p.** On the box, the TV switches to 1080p (60 Hz) while GeForce NOW is open
+  and back to its usual mode (e.g. 4K) when you return to ONYX — lighter on the box's graphics,
+  and the stream itself is at most 1440p in the web player. Settings → General → Games
+  resolution: *1080p while playing* (default) or *Same as the TV*.
+
+### Box
+- New package: xorg-xrandr (installed by the next update).
+
 ## 1.4.6
 
 ### New
