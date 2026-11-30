@@ -44,15 +44,17 @@ You can also use balenaEtcher.
 ## 3. Install
 
 1. Plug in the USB stick, a keyboard and the TV. Power on and press **F12**, then pick the USB stick.
-2. The installer starts by itself and asks for:
-   - your **Wi-Fi** network name and password (you can scroll the list it shows),
-   - which **disk to erase** (you must type `YES`),
-   - time zone, keyboard layout and box name (Enter accepts the defaults: Europe/London, gb),
+2. The installer starts by itself: centred screens in ONYX's colours, driven with the arrow keys, Enter and Esc. It asks for:
+   - your **Wi-Fi** network, picked from a list sorted by signal (or *Other...* to type a hidden one), and its password,
+   - which **disk to erase**, picked from a list that never includes the USB stick (you then type `YES`),
+   - time zone, keyboard layout, box name and the GitHub repo for updates, on one form (defaults: Europe/London, gb, iptv-box),
    - a **password** for the maintenance user `tv`.
-3. Wait about 5–10 minutes while it downloads and installs. Remove the USB stick when asked, then press Enter.
+
+   A summary shows every choice before anything is erased.
+3. A single progress bar follows the install (about 5–10 minutes). When it's done, remove the USB stick and press Enter to restart.
 4. The box reboots into ONYX. Add your provider on the first screen.
 
-If anything fails, the error is shown along with the log at `/root/stb-install.log`. Type `bash /root/stb-install.sh` to try again.
+If anything fails, an error screen shows what happened and the last lines of the log (`/root/stb-install.log`), with **Try again** or **Open a shell**. From a shell, type `bash /root/stb-install.sh` to try again.
 
 ## 4. Living with it
 
