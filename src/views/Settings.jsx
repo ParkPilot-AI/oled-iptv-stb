@@ -13,6 +13,7 @@ import {
   reloadCatalog,
   powerOff,
   sleep,
+  refreshView,
 } from '../lib/store.js';
 import { clearArtCache } from '../lib/art.js';
 import { THEMES } from '../lib/theme.js';
@@ -461,6 +462,11 @@ export function Settings() {
           <h2>Menu</h2>
           <Toggle label="Show Games in sidebar" on={!!settings.showGames} onChange={(on) => update({ showGames: on })} />
           {settings.showGames && C('Games resolution', 'gamesResolution')}
+          <Toggle
+            label="Duplicate titles: best quality only"
+            on={settings.dedupe !== false}
+            onChange={(on) => update({ dedupe: on }).then(() => refreshView())}
+          />
           <Toggle label="Button hints" on={settings.showHints !== false} onChange={(on) => update({ showHints: on })} />
           <Toggle label="Navigation sounds" on={settings.uiSounds !== false} onChange={(on) => update({ uiSounds: on })} />
           <Toggle label="Controller rumble" on={settings.rumble !== false} onChange={(on) => update({ rumble: on })} />

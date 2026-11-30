@@ -392,9 +392,21 @@ export class Player {
       this._broadcast(true);
       setTimeout(() => {
         if (this.state === st) {
-          this.mpv?.load(this._urlFor(st.item), { start: st.kind === 'live' ? null : st.pos }).catch(() => {});
+          this.mpv?.load(this._urlFor(st.playItem || st.item), { start: st.kind === 'live' ? null : st.pos }).catch(() => {});
         }
       }, 1500 * this.retries);
+      return;
+    }
+    // De-duplicated titles carry their other versions (best first): try the next one.
+    const alt = st.item?.alts?.[st.altIndex || 0];
+    if (alt) {
+      st.altIndex = (st.altIndex || 0) + 1;
+      this.retries = 0;
+      st.buffering = true;
+      st.error = null;
+      this._broadcast(true);
+      st.playItem = { ...st.item, id: alt.id, ext: alt.ext || st.item.ext };
+      this.mpv?.load(this._urlFor(st.playItem), { start: st.kind === 'live' ? null : st.pos }).catch(() => {});
       return;
     }
     st.error = `Stream unavailable (${msg})`;
