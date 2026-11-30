@@ -162,6 +162,8 @@ export const DEFAULT_SETTINGS = {
   upscaling: 'standard', // fast | standard | high
   deband: false,
   toneMapping: 'auto', // auto | natural | bright (HDR → SDR)
+  hdrPeak: 'fixed', // fixed | dynamic: measure each HDR frame (smoother off)
+  matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   // Sound
   audioLang: 'auto',
   audioDelayMs: 0,

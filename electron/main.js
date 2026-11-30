@@ -29,7 +29,7 @@ import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { readHardware } from './hardware.js';
 import { createGfnWebWindow } from './gfnweb.js';
-import { createResolutionSwitcher } from './display.js';
+import { createResolutionSwitcher, createRateMatcher } from './display.js';
 import os from 'node:os';
 import dns from 'node:dns';
 import * as discover from './discover.js';
@@ -269,8 +269,16 @@ function mainWindowed(on) {
   }
 }
 
+// Match frame rate (box only): xrandr changes the TV's refresh rate for films.
+const xrandrExec = (cmd, args) =>
+  new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') })));
+const rates = createRateMatcher({ exec: xrandrExec });
+const boxDisplay = process.platform === 'linux' && hasUpdater();
+
 const player = new Player({
   resourcesPath: process.resourcesPath,
+  matchRate: boxDisplay ? (fps) => rates.match(fps) : null,
+  restoreRate: async () => (rates.switched ? rates.restore() : false),
   pipGeometry(mode) {
     const display = mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
     return mpvGeometry(pipRect(mode, display));
@@ -387,10 +395,7 @@ let gfnWebWin = null;
 let gfnStarting = false;
 // The box can put the TV in 1080p while GeForce NOW runs (Settings → General →
 // Games resolution), and back to its usual mode afterwards.
-const resolution = createResolutionSwitcher({
-  exec: (cmd, args) =>
-    new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') }))),
-});
+const resolution = createResolutionSwitcher({ exec: xrandrExec });
 async function launchGfnWeb() {
   if (gfnWebWin && !gfnWebWin.isDestroyed()) {
     gfnWebWin.focus();

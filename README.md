@@ -208,7 +208,7 @@ In text fields and on Search, typing on a physical keyboard goes straight in, an
 
 **Settings** has six tabs (PgUp/PgDn to switch):
 
-* **Picture**: brightness, contrast, colour and gamma sliders (◀ ▶), aspect ratio (original, 16:9, 4:3, 21:9, zoom or stretch to fill), upscaling quality, debanding, HDR-to-SDR tone mapping, deinterlacing and hardware decoding.
+* **Picture**: brightness, contrast, colour and gamma sliders (◀ ▶), aspect ratio (original, 16:9, 4:3, 21:9, zoom or stretch to fill), upscaling quality, debanding, HDR-to-SDR tone mapping and HDR brightness (Standard by default, which keeps 4K HDR smooth on Intel graphics), deinterlacing, hardware decoding and, on the box, **Match frame rate** (the TV switches to 23.98 Hz for films, 25/50 Hz for 25 fps, and back afterwards).
 * **Sound**: output (TV over HDMI, a second HDMI port, the headphone jack, USB…), stereo downmix for TV speakers, Dolby/DTS passthrough for a soundbar or AV receiver, preferred audio language, night mode or even-volume levelling, and lip-sync delay.
 * **Subtitles**: an on/off switch (off by default), preferred language, size and a dark box or outline style. **S** still switches tracks during playback.
 * **General**, **Library** (playlists, refresh, TMDB key, artwork sources) and **System** (Wi-Fi, updates, version, **Power Off**).

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.2
+
+### Fixed
+- **4K HDR films stutter.** mpv converts HDR to normal colour on the box (the TV isn't sent
+  HDR yet), and by default it measured every frame's brightness to do so — too much for
+  Intel graphics at 4K. That's now off: Settings → Picture → HDR brightness: *Standard*
+  (default, smooth) or *Scene by scene* (the old behaviour, more GPU).
+
+### New
+- **Match frame rate** (box): films and episodes switch the TV to a refresh rate their
+  frame rate divides into — 23.976 fps → 23.98 Hz, 25 fps → 25/50 Hz — so slow pans no
+  longer judder, and the TV goes back to its usual rate when you stop or switch to live TV.
+  The TV takes a second to re-sync at the start. Settings → Picture → Match frame rate:
+  *Films and episodes* (default) or *Off*. The resolution never changes.
+- **Stream info** (Info during playback) shows the TV's refresh rate and dropped frames.
+
 ## 1.5.1
 
 ### New

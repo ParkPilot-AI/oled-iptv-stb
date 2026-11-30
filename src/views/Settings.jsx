@@ -124,6 +124,14 @@ const OPTIONS = {
     ['natural', 'Natural'],
     ['bright', 'Bright'],
   ],
+  hdrPeak: [
+    ['fixed', 'Standard (smooth 4K HDR)'],
+    ['dynamic', 'Scene by scene (more GPU)'],
+  ],
+  matchRate: [
+    ['films', 'Films and episodes'],
+    ['off', 'Off'],
+  ],
   audioLang: [
     ['auto', 'Stream default'],
     ['en', 'English'],
@@ -345,6 +353,7 @@ const PICTURE_RESET = {
   upscaling: 'standard',
   deband: false,
   toneMapping: 'auto',
+  hdrPeak: 'fixed',
   deinterlace: false,
 };
 
@@ -441,6 +450,8 @@ export function Settings() {
           {C('Upscaling', 'upscaling')}
           {C('Debanding', 'deband')}
           {C('HDR to SDR', 'toneMapping')}
+          {C('HDR brightness', 'hdrPeak')}
+          {info?.updater && C('Match frame rate', 'matchRate')}
           {C('Deinterlacing', 'deinterlace')}
           {C('Hardware decoding', 'hwdec')}
         </div>

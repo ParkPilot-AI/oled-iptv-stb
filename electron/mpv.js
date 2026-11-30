@@ -94,6 +94,7 @@ export const OBSERVED = [
   'video-params', 'video-codec', 'audio-codec-name', 'audio-params', 'estimated-vf-fps', 'container-fps',
   'video-bitrate', 'audio-bitrate', 'hwdec-current', 'track-list', 'demuxer-cache-duration',
   'media-title', 'aid', 'sid', 'volume', 'mute', 'eof-reached',
+  'frame-drop-count', 'decoder-frame-drop-count', 'display-fps',
 ];
 
 export class Mpv extends EventEmitter {
