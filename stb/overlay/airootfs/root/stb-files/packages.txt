@@ -16,9 +16,9 @@ mesa vulkan-intel intel-media-driver libva-utils
 
 # Kiosk session
 xorg-server xorg-xinit xorg-xset xorg-xrandr openbox picom
-# Experimental Wayland session with HDR (Settings → System → Display system):
-# KWin on its own, kscreen-doctor (libkscreen) for refresh rate / HDR switching.
-kwin libkscreen xorg-xwayland
+# (The experimental Wayland session's packages are in packages-wayland.txt:
+# downloaded only when it's chosen, which keeps the installer ISO under GitHub's
+# 2 GB limit for release files.)
 
 # Playback + audio over HDMI. sof-firmware + alsa-ucm-conf: the audio DSP on
 # Intel N100/N150 mini PCs (e.g. Beelink EQ14) — without them HDMI has no sound.

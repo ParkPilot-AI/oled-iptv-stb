@@ -101,7 +101,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## Wayland with HDR (experimental)
 
-**Settings → System → Display system** switches the box between *Classic (X11)* and *Wayland · HDR (experimental)*; the box restarts. The Wayland session runs KWin on its own (no desktop) with ONYX as its only app:
+**Settings → System → Display system** switches the box between *Classic (X11)* and *Wayland · HDR (experimental)*; the box restarts. The first switch downloads the session's packages (`packages-wayland.txt`: KWin, libkscreen, Xwayland — a few minutes, needs internet); they aren't on the installer ISO, which must stay under GitHub's 2 GB limit for release files. The Wayland session runs KWin on its own (no desktop) with ONYX as its only app:
 
 - **HDR films switch the TV into HDR** (Settings → Picture → HDR on the TV) and back afterwards, in the same switch as Match frame rate, so the TV re-syncs once. SDR menus are mapped into HDR while it's on.
 - mpv uses `gpu-next` and tells KWin the film's colour space; KWin sends the HDR signal. KWin hides HDR on Intel graphics by default, so the session sets `KWIN_DRM_ALLOW_INTEL_COLORSPACE=1`.

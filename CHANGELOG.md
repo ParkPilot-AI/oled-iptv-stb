@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.2
+
+### Fixed
+- **Release build failed** (1.6.0 and 1.6.1 were never published): the Wayland session's
+  packages made the installer ISO larger than GitHub's 2 GB limit for release files. They're
+  now in `packages-wayland.txt`, downloaded the first time you choose Wayland in
+  Settings → System → Display system (a few minutes, needs internet), so the ISO and normal
+  updates are back to their usual size. Classic boxes never download them.
+- The release workflow checks file sizes before publishing and warns when the ISO is close
+  to the limit.
+
+Includes everything in 1.6.0 and 1.6.1.
+
 ## 1.6.1
 
 ### Fixed

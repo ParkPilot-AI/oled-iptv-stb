@@ -148,6 +148,8 @@ provision() {
   local src=$1 sync=${2:-0}
   local -a pkgs missing
   mapfile -t pkgs < <(list_packages "$src/packages.txt")
+  # The Wayland session's packages (not on the ISO), once it has been chosen.
+  [[ $(cat "${STB_ROOT:-}/etc/stb/session" 2>/dev/null) == wayland ]] && mapfile -t -O "${#pkgs[@]}" pkgs < <(list_packages "$src/packages-wayland.txt")
   if ((${#pkgs[@]})); then
     mapfile -t missing < <(pacman -T "${pkgs[@]}" 2>/dev/null)
     if ((${#missing[@]})); then
@@ -480,6 +482,20 @@ cmd_session() {
   case ${1:-} in
     status) jq -cn --arg s "$(cat "$conf" 2>/dev/null || echo x11)" '{session: $s}' ;;
     x11|wayland)
+      if [[ $1 == wayland ]]; then
+        # Its packages aren't on the installer ISO: download them now (needs internet).
+        local list="$APP/stb-system/packages-wayland.txt" pk missing=()
+        mapfile -t pk < <(list_packages "$list")
+        ((${#pk[@]})) || { jq -cn '{ok: false, error: "This update doesn’t include the Wayland session yet"}'; return 1; }
+        mapfile -t missing < <(pacman -T "${pk[@]}" 2>/dev/null)
+        if ((${#missing[@]})); then
+          exec 9>"$LOCK"
+          flock -n 9 || { jq -cn '{ok: false, error: "An update is running — try again when it has finished"}'; return 1; }
+          # Never a partial upgrade (-Sy alone): refresh the keyring, then -Su with the new packages.
+          { pacman -Sy --noconfirm --needed archlinux-keyring && pacman -Su --needed --noconfirm "${missing[@]}"; } >>"$LOG" 2>&1 \
+            || { jq -cn '{ok: false, error: "Couldn’t download the Wayland session (check the internet connection)"}'; return 1; }
+        fi
+      fi
       install -d -m 755 "$(dirname "$conf")" || return 1
       printf '%s\n' "$1" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" || return 1
       jq -cn --arg s "$1" '{ok: true, session: $s}' ;;

@@ -229,10 +229,21 @@ async function provisionStatus() {
   const out = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 15000 }, (err, stdout) => resolve({ err, stdout: String(stdout || '') })));
   const missing = [];
   let pkgs = [];
+  const sys = path.join(path.dirname(process.execPath), 'stb-system');
   try {
-    pkgs = packagesFrom(fs.readFileSync(path.join(path.dirname(process.execPath), 'stb-system', 'packages.txt'), 'utf8'));
+    pkgs = packagesFrom(fs.readFileSync(path.join(sys, 'packages.txt'), 'utf8'));
   } catch {
     if (!fs.existsSync('/usr/bin/bluetoothctl')) missing.push('bluez-utils');
+  }
+  // The Wayland session's packages count only once it has been chosen.
+  let session = 'x11';
+  try {
+    session = fs.readFileSync('/etc/stb/session', 'utf8').trim();
+  } catch {}
+  if (session === 'wayland') {
+    try {
+      pkgs.push(...packagesFrom(fs.readFileSync(path.join(sys, 'packages-wayland.txt'), 'utf8')));
+    } catch {}
   }
   if (pkgs.length) {
     // pacman -T prints the ones that aren't installed (exit 127 when any are missing).
@@ -250,13 +261,13 @@ async function provisionStatus() {
 }
 
 /** Run the root helper with args (and optional stdin), parse its last JSON line. */
-function helperJson(args, input = '') {
+function helperJson(args, input = '', timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     if (!hasUpdater()) return reject(new Error('Only available on the set-top box image'));
     const p = spawn('sudo', ['-n', UPDATER, ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
-    const t = setTimeout(() => p.kill(), 60000);
+    const t = setTimeout(() => p.kill(), timeoutMs);
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (err += d));
     p.on('close', () => {
@@ -654,7 +665,8 @@ const handlers = {
   // Display system (box): 'x11' or 'wayland' — takes effect after a restart.
   'system:session:set': async ({ session: s }) => {
     if (s !== 'x11' && s !== 'wayland') throw new Error('Unknown display system');
-    const r = await helperJson(['session', s]);
+    // Wayland's packages are downloaded the first time (not on the installer ISO).
+    const r = await helperJson(['session', s], '', 30 * 60000);
     // A fresh try: forget earlier failed starts and the fallback notice.
     for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
     return r;
