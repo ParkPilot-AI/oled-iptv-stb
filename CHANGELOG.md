@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.3
+
+### Installer
+- **A polished, centred installer.** The USB installer's text prompts are replaced by centred
+  windows in ONYX's colours (the console palette is re-mapped to Onyx, Stratum, Seam, Bone
+  and Lustre while it runs):
+  - Welcome screen with *Install* / *Shell*.
+  - **Wi-Fi from a list** sorted by signal, with *Rescan*, *Skip* and *Other…* for hidden
+    networks; a password box; clear "couldn't connect" screens.
+  - **Disk from a list** (never the USB stick), then a red "will be erased" confirmation.
+  - **One settings form** (time zone, keyboard, box name, updates repo) with checks and
+    plain-English messages.
+  - **Summary** of every choice before anything is erased.
+  - **One progress bar** for the whole install, following pacstrap package by package.
+  - **Done** screen, and an error screen with the last log lines plus *Try again* /
+    *Open a shell*.
+  - Command output goes to `/root/stb-install.log` instead of scrolling over the screens.
+
 ## 1.6.2
 
 ### Fixed
