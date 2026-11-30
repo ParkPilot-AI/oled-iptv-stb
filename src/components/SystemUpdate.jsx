@@ -68,7 +68,7 @@ const JOBS = {
   provision: {
     invoke: 'system:provision:run',
     title: 'Finish installing the update',
-    intro: 'Adds Bluetooth controller support and box upkeep, and removes what’s no longer needed. Takes a few minutes; keep the box on.',
+    intro: 'Installs what the latest update needs on the box, and removes what’s no longer needed. Takes a few minutes; keep the box on.',
     confirm: 'Install now',
     running: 'Finishing the update…',
     done: 'Update finished',
@@ -272,7 +272,7 @@ export function ProvisionRow() {
     <>
       <Focusable className="setting-row has-update" onSelect={() => setOpen(true)}>
         <span>Finish installing the update</span>
-        <span className="setting-value muted">Adds Bluetooth controller support</span>
+        <span className="setting-value muted">{st.summary || 'Box upkeep'}</span>
       </Focusable>
       {open && <JobModal job="provision" onClose={() => setOpen(false)} onFinished={refresh} />}
     </>

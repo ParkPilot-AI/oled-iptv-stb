@@ -29,6 +29,7 @@ import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { readHardware } from './hardware.js';
+import { packagesFrom, provisionSummary } from './provision.js';
 import { createGfnWebWindow } from './gfnweb.js';
 import { createResolutionSwitcher, createRateMatcher } from './display.js';
 import os from 'node:os';
@@ -219,17 +220,33 @@ function runHelper(args) {
  * Boxes upgraded by an older updater may lack what 1.2 added (BlueZ, Flatpak, the
  * bluetooth service). Checked without root: binaries present + service enabled.
  */
-function provisionStatus() {
-  if (!hasUpdater()) return Promise.resolve({ available: false, needed: false });
+// What 'stb-update provision' would still do: packages from this app's
+// stb-system/packages.txt that aren't installed, and the Bluetooth service.
+// (It used to look for flatpak, which the GeForce NOW app needed — gone since the
+// web player, so the row never went away.)
+async function provisionStatus() {
+  if (!hasUpdater()) return { available: false, needed: false };
+  const out = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 15000 }, (err, stdout) => resolve({ err, stdout: String(stdout || '') })));
   const missing = [];
-  if (!fs.existsSync('/usr/bin/bluetoothctl')) missing.push('bluez-utils');
-  if (!fs.existsSync('/usr/bin/flatpak')) missing.push('flatpak');
-  return new Promise((resolve) =>
-    execFile('systemctl', ['is-enabled', 'bluetooth.service'], { timeout: 5000 }, (err, out) => {
-      if (err || String(out).trim() !== 'enabled') missing.push('bluetooth.service');
-      resolve({ available: true, needed: missing.length > 0, missing });
-    })
-  );
+  let pkgs = [];
+  try {
+    pkgs = packagesFrom(fs.readFileSync(path.join(path.dirname(process.execPath), 'stb-system', 'packages.txt'), 'utf8'));
+  } catch {
+    if (!fs.existsSync('/usr/bin/bluetoothctl')) missing.push('bluez-utils');
+  }
+  if (pkgs.length) {
+    // pacman -T prints the ones that aren't installed (exit 127 when any are missing).
+    const t = await out('pacman', ['-T', ...pkgs]);
+    missing.push(
+      ...t.stdout
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+    );
+  }
+  const bt = await out('systemctl', ['is-enabled', 'bluetooth.service']);
+  if (bt.err || bt.stdout.trim() !== 'enabled') missing.push('bluetooth.service');
+  return { available: true, needed: missing.length > 0, missing, summary: provisionSummary(missing) };
 }
 
 /** Run the root helper with args (and optional stdin), parse its last JSON line. */
