@@ -78,6 +78,7 @@ install_system_files() {
   put "$src/stb-audio.sh" /usr/local/bin/stb-audio 755
   put "$src/nm-stb.conf" /etc/NetworkManager/conf.d/stb.conf 644
   put "$src/zram-generator.conf" /etc/systemd/zram-generator.conf 644
+  put "$src/50-onyx-udisks.rules" /etc/polkit-1/rules.d/50-onyx-udisks.rules 644 || true
   if put "$src/bluetooth-main.conf" /etc/bluetooth/main.conf 644; then
     # Only when the config changed (restarting drops connected controllers).
     systemctl try-restart bluetooth.service >/dev/null 2>&1 || true

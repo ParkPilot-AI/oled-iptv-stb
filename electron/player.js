@@ -21,6 +21,9 @@ const FREEZE_GRAB_MS = 700; // give up on the freeze frame rather than delay the
 /** Resolve within ms or give null (never throws). */
 const within = (p, ms) => Promise.race([p.catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
 
+// Episodes play on into the next one; so do episode files in a USB folder (S01E02…).
+const episodic = (item) => item?.kind === 'episode' || (item?.kind === 'file' && !!item.episodic);
+
 export class Player {
   /**
    * @param {{ showOsd:()=>void, hideOsd:()=>void, toOsd:(ch:string,data:any)=>void,
@@ -129,11 +132,11 @@ export class Player {
       this.state = null;
     }
     // Live TV or a trailer after a film: the TV goes back to its usual refresh rate.
-    if (!['movie', 'episode'].includes(items[index]?.kind)) {
+    if (!['movie', 'episode', 'file'].includes(items[index]?.kind)) {
       this._rateKey = null;
       this.ui.restoreRate?.().catch(() => {});
     }
-    const creds = items.every((it) => it.kind === 'trailer') ? null : await getCredentials(profileId);
+    const creds = items.every((it) => it.kind === 'trailer' || it.kind === 'file') ? null : await getCredentials(profileId);
     const settings = await getSettings();
     const progress = await getDoc(profileId, 'progress');
     this.session = { profileId, creds, settings, items, index, progress };
@@ -241,7 +244,7 @@ export class Player {
       window: this.windowMode,
       pipOnBack: s.settings.pipOnBack !== false,
       freeze, // last picture of the previous channel, shown until this one starts
-      next: item.kind === 'episode' && s.items[s.index + 1] ? s.items[s.index + 1] : null,
+      next: episodic(item) && s.items[s.index + 1] ? s.items[s.index + 1] : null,
       loadedAt: Date.now(),
     };
     this._broadcast(true);
@@ -253,6 +256,7 @@ export class Player {
 
   _urlFor(item) {
     if (item.kind === 'trailer') return item.load.url;
+    if (item.kind === 'file') return item.id; // a video on a USB drive (checked in main)
     return streamUrl(this.session.creds, item, { liveFormat: this.session.settings.liveFormat });
   }
 
@@ -374,7 +378,7 @@ export class Player {
     const nearEnd = st.dur > 0 ? st.pos >= st.dur * WATCHED_RATIO || st.dur - st.pos < 90 : false;
     if (!nearEnd) return this._onError('connection dropped');
     this._saveProgress({ watched: true });
-    if (item.kind === 'episode' && s.index + 1 < s.items.length) {
+    if (episodic(item) && s.index + 1 < s.items.length) {
       this._markUpNext(s.items[s.index + 1]);
       s.index++;
       await this._loadCurrent({ resume: false, autoNext: true });
@@ -549,7 +553,7 @@ export class Player {
     const s = this.session;
     const item = this.state?.item;
     if (!s || !item || !this.ui.matchRate) return;
-    if (this.windowMode !== 'full' || !['movie', 'episode'].includes(item.kind)) return;
+    if (this.windowMode !== 'full' || !['movie', 'episode', 'file'].includes(item.kind)) return;
     // Wayland session: HDR10/HLG films also switch the TV into HDR (same re-sync).
     const hdr = this.ui.session === 'wayland' && s.settings.hdrOutput !== 'off' && /^(pq|hlg)$/.test(this.state.info?.gamma || '');
     const rate = s.settings.matchRate !== 'off';

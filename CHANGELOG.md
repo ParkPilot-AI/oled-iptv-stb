@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.7.0
+
+### New
+- **USB & Media: play films and shows from USB drives.** Plug in a USB stick or hard disk
+  and *USB & Media* appears in the side menu.
+  - Drives mount by themselves (exFAT, FAT32, NTFS, ext4 and more), and **Eject** makes
+    them safe to unplug.
+  - Folders and videos as posters, with artwork from TMDB and the title, year, episode and
+    quality (4K, HDR, 1080p) read from the file names, plus file size.
+  - OK opens a folder, Back goes up. OK on a video plays the folder from there; episode
+    files play on into the next one.
+  - Plays through mpv, the same as streams: **4K HDR**, HEVC/AV1, lossless audio,
+    subtitle files next to the video. With the Wayland session, HDR films switch the TV
+    into HDR; Match frame rate applies too.
+  - Resume points and Continue Watching work for files.
+
+### Box
+- New packages: udisks2, ntfs-3g (installed by "Finish installing the update").
+- A polkit rule lets only the TV user mount, unmount and power off drives.
+
 ## 1.6.4
 
 ### New

@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: 'movies', label: 'Movies', icon: 'movie' },
   { id: 'series', label: 'TV Shows', icon: 'series' },
   { id: 'games', label: 'Games', icon: 'gamepad', optional: 'showGames' },
+  { id: 'media', label: 'USB & Media', icon: 'usb', whenDrives: true },
   { id: 'favorites', label: 'Favourites', icon: 'star' },
   { id: 'search', label: 'Search', icon: 'search' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -21,6 +22,8 @@ export function NavRail({ section, onSelect }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const settings = useStore((s) => s.settings);
+  // "USB & Media" appears while a drive is connected (or while you're on it).
+  const hasDrives = useStore((s) => (s.drives || []).length > 0);
   return (
     <nav
       ref={ref}
@@ -35,7 +38,7 @@ export function NavRail({ section, onSelect }) {
         <Mark className="rail-mark" height="1.5rem" />
         <Wordmark className="rail-label" height="1.5rem" />
       </div>
-      {SECTIONS.filter((s) => !s.optional || settings?.[s.optional]).map((s) => (
+      {SECTIONS.filter((s) => (!s.optional || settings?.[s.optional]) && (!s.whenDrives || hasDrives || section === s.id)).map((s) => (
         <Focusable
           key={s.id}
           focusKey={`rail-${s.id}`}

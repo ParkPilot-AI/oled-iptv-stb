@@ -2520,3 +2520,28 @@ html.wl.has-hole #root {
   mask-repeat: no-repeat;
   mask-composite: exclude;
 }
+
+/* ---------- USB & Media ---------- */
+.media .lib-head .media-eject {
+  margin-left: auto;
+  align-self: center;
+}
+.media-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  color: var(--muted);
+}
+.media-q {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.3rem;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}

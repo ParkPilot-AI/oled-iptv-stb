@@ -399,6 +399,8 @@ install -Dm644 "$FILES/nm-stb.conf" "$MNT/etc/NetworkManager/conf.d/stb.conf"
 # Bluetooth game controllers (BlueZ has no drop-in dir, so this is main.conf).
 install -Dm644 "$FILES/bluetooth-main.conf" "$MNT/etc/bluetooth/main.conf"
 install -Dm644 "$FILES/zram-generator.conf" "$MNT/etc/systemd/zram-generator.conf"
+# USB & Media: the TV user may mount and eject USB drives (udisks2).
+install -Dm644 "$FILES/50-onyx-udisks.rules" "$MNT/etc/polkit-1/rules.d/50-onyx-udisks.rules"
 mkdir -p "$MNT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/*.nmconnection "$MNT/etc/NetworkManager/system-connections/" 2>/dev/null || true
 chmod 600 "$MNT"/etc/NetworkManager/system-connections/* 2>/dev/null || true

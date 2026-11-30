@@ -21,6 +21,7 @@ import { Favorites } from './views/Favorites.jsx';
 import { Search } from './views/Search.jsx';
 import { Settings } from './views/Settings.jsx';
 import { Games } from './views/Games.jsx';
+import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
 import { MovieDetail } from './views/MovieDetail.jsx';
 import { SeriesDetail } from './views/SeriesDetail.jsx';
@@ -343,7 +344,17 @@ function Shell() {
     { priority: -100 }
   );
 
-  const View = { home: Home, live: LiveTV, movies: Library, series: Library, favorites: Favorites, search: Search, settings: Settings, games: Games }[section];
+  const View = {
+    home: Home,
+    live: LiveTV,
+    movies: Library,
+    series: Library,
+    favorites: Favorites,
+    search: Search,
+    settings: Settings,
+    games: Games,
+    media: Media,
+  }[section];
 
   return (
     <div className="shell">

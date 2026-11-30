@@ -170,6 +170,21 @@ function schedule(id, from, to) {
 }
 const epgFor = (id, from = Date.now(), count = 8) => schedule(id, from, from + 48 * 3600e3).slice(0, count);
 
+// Minimal copy of electron/storage.js parseMediaName for the browser demo.
+const demoParse = (name) => {
+  const b = name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ');
+  const ep = /\bS(\d{2})E(\d{2})\b/i.exec(b);
+  const yr = [...b.matchAll(/(?:^|[\s(])((?:19|20)\d{2})(?=$|[\s)])/g)].at(-1);
+  const cut = Math.min(...[ep?.index, yr ? yr.index : undefined, /\b(2160p|1080p)\b/i.exec(b)?.index].filter((x) => x > 0), b.length);
+  return {
+    title: b.slice(0, cut).replace(/[(\s]+$/, ''),
+    year: yr ? yr[1] : '',
+    season: ep ? +ep[1] : null,
+    episode: ep ? +ep[2] : null,
+    quality: [/2160p/i.test(b) ? '4K' : /1080p/i.test(b) ? '1080p' : '', /HDR/.test(b) ? 'HDR' : ''].filter(Boolean).join(' '),
+  };
+};
+
 const ls = {
   get(k, d) {
     try {
@@ -592,6 +607,22 @@ export function createMockApi() {
       const hash = (n) => [...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
       return Object.fromEntries(names.map((n) => [n, list(hash(n), 37 + (hash(n) % 50))]));
     },
+    // USB & Media demo: one drive with films and a show.
+    'storage:drives': () => [{ dev: '/dev/sda1', name: 'FILMS', size: 2e12, fstype: 'exfat', mount: '/run/media/tv/FILMS' }],
+    'storage:list': async ({ path }) => {
+      await wait(120);
+      const v = (name, size = 18e9) => ({ name, path: `${path}/${name}`, type: 'video', size, subs: false, meta: demoParse(name) });
+      const d = (name) => ({ name, path: `${path}/${name}`, type: 'dir', meta: demoParse(name) });
+      if (path.endsWith('/The Bear')) return [1, 2, 3, 4, 5].map((e) => v(`The.Bear.S02E0${e}.1080p.WEB.mkv`, 2.1e9));
+      return [
+        d('The Bear'),
+        d('Home Videos'),
+        v('Dune.Part.Two.2024.2160p.UHD.BluRay.x265.HDR.mkv', 61e9),
+        v('Blade Runner 2049 (2017) 2160p HDR.mkv', 58e9),
+        v('Oppenheimer.2023.1080p.BluRay.mkv', 14e9),
+      ];
+    },
+    'storage:eject': async () => true,
     'discover:details': async ({ kind, tmdbId }) => {
       if (!settings.tmdbKey) return {};
       await wait(150);
