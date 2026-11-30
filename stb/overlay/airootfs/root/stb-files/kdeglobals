@@ -1,0 +1,3 @@
+# No window animations in the ONYX Wayland session.
+[KDE]
+AnimationDurationFactor=0

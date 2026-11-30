@@ -132,6 +132,10 @@ const OPTIONS = {
     ['films', 'Films and episodes'],
     ['off', 'Off'],
   ],
+  hdrOutput: [
+    ['auto', 'HDR films switch the TV to HDR'],
+    ['off', 'Off (convert to SDR)'],
+  ],
   audioLang: [
     ['auto', 'Stream default'],
     ['en', 'English'],
@@ -324,6 +328,34 @@ function SyncRow() {
   );
 }
 
+/** Display system (box): Classic (X11) or Wayland with HDR (experimental); restarts the box. */
+function DisplaySystemRow({ info }) {
+  const wl = info.session === 'wayland';
+  const change = async () => {
+    const to = wl ? 'x11' : 'wayland';
+    const ok = await confirmDialog({
+      title: wl ? 'Switch back to Classic?' : 'Try Wayland with HDR?',
+      message: wl
+        ? 'The box restarts with the classic display system (no HDR on the TV).'
+        : 'Experimental. The box restarts with the new display system: HDR films switch the TV into HDR. If the picture doesn’t come back, switch the box off and on at the wall (up to twice) and it returns to Classic by itself.',
+      confirmLabel: 'Restart now',
+    });
+    if (!ok) return;
+    try {
+      await api.invoke('system:session:set', { session: to });
+      await api.invoke('system:reboot');
+    } catch (e) {
+      toast(e.message || 'Couldn’t change the display system');
+    }
+  };
+  return (
+    <>
+      <Action label="Display system" value={wl ? 'Wayland · HDR (experimental)' : 'Classic (X11)'} onSelect={change} />
+      {info.sessionFellBack && !wl && <InfoRow label="" value="Wayland didn’t start, so the box went back to Classic." />}
+    </>
+  );
+}
+
 function Action({ label, value, onSelect, danger }) {
   return (
     <Focusable className={`setting-row ${danger ? 'is-danger' : ''}`} onSelect={onSelect}>
@@ -452,6 +484,7 @@ export function Settings() {
           {C('HDR to SDR', 'toneMapping')}
           {C('HDR brightness', 'hdrPeak')}
           {info?.updater && C('Match frame rate', 'matchRate')}
+          {info?.session === 'wayland' && C('HDR on the TV', 'hdrOutput')}
           {C('Deinterlacing', 'deinterlace')}
           {C('Hardware decoding', 'hwdec')}
         </div>
@@ -568,6 +601,7 @@ export function Settings() {
               <UpdateRow />
               <ProvisionRow />
               <HealthRow />
+              {info?.session && <DisplaySystemRow info={info} />}
             </>
           )}
           <h2>Power</h2>

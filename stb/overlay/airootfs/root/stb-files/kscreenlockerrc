@@ -1,0 +1,5 @@
+# Never lock the TV.
+[Daemon]
+Autolock=false
+LockOnResume=false
+Timeout=0

@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseKscreen, modeForRate, modeFor1080, filmArgs, restoreArgs, createKscreenDisplay } from '../electron/kscreen.js';
+import { holeFor, videoMargins, pipRect } from '../electron/pip.js';
+import { buildMpvArgs } from '../electron/mpv.js';
+
+const mode = (id, w, h, refreshRate) => ({ id: String(id), name: `${w}x${h}@${refreshRate}`, size: { width: w, height: h }, refreshRate });
+const KS = {
+  outputs: [
+    { id: 1, name: 'HDMI-A-1', connected: false, enabled: false, modes: [] },
+    {
+      id: 2,
+      name: 'HDMI-A-2',
+      connected: true,
+      enabled: true,
+      currentModeId: '1',
+      modes: [
+        mode(1, 3840, 2160, 60),
+        mode(2, 3840, 2160, 50),
+        mode(3, 3840, 2160, 24),
+        mode(4, 3840, 2160, 23.976),
+        mode(5, 1920, 1080, 60),
+        mode(6, 1920, 1080, 59.94),
+      ],
+    },
+  ],
+};
+
+test('kscreen-doctor JSON: the TV, its mode, film and Games modes', () => {
+  const info = parseKscreen(JSON.stringify(KS));
+  assert.equal(info.name, 'HDMI-A-2');
+  assert.deepEqual(info.current, { id: '1', w: 3840, h: 2160, rate: 60 });
+  assert.equal(modeForRate(info, 23.976).id, '4');
+  assert.equal(modeForRate(info, 25).id, '2'); // 50 Hz = 2 × 25
+  assert.equal(modeForRate(info, 60), null);
+  assert.equal(modeFor1080(info).id, '5');
+  assert.equal(parseKscreen('not json'), null);
+});
+
+test('one kscreen-doctor call per film: rate + HDR together, and back', () => {
+  assert.deepEqual(filmArgs('HDMI-A-2', { mode: { id: '4' }, hdr: true }), [
+    'output.HDMI-A-2.mode.4',
+    'output.HDMI-A-2.hdr.enable',
+    'output.HDMI-A-2.wcg.enable',
+  ]);
+  assert.deepEqual(filmArgs('HDMI-A-2', {}), []);
+  assert.deepEqual(restoreArgs({ name: 'HDMI-A-2', mode: { id: '1' }, hdr: true }), [
+    'output.HDMI-A-2.mode.1',
+    'output.HDMI-A-2.hdr.disable',
+    'output.HDMI-A-2.wcg.disable',
+  ]);
+  assert.deepEqual(restoreArgs({ name: 'HDMI-A-2', mode: null, hdr: false }), []);
+});
+
+test('kscreen display: adapt then restore issue the right commands', async () => {
+  const calls = [];
+  const exec = async (cmd, args) => {
+    calls.push(args.join(' '));
+    return args[0] === '-j' ? { code: 0, stdout: JSON.stringify(KS) } : { code: 0, stdout: '' };
+  };
+  const d = createKscreenDisplay({ exec, settle: async () => {} });
+  assert.equal(await d.adapt({ fps: 23.976, hdr: true }), true);
+  assert.equal(d.switched, true);
+  assert.equal(await d.restoreFilm(), true);
+  assert.deepEqual(calls, [
+    '-j',
+    'output.HDMI-A-2.mode.4 output.HDMI-A-2.hdr.enable output.HDMI-A-2.wcg.enable',
+    'output.HDMI-A-2.mode.1 output.HDMI-A-2.hdr.disable output.HDMI-A-2.wcg.disable',
+  ]);
+  // SDR film already at a fitting rate: nothing to do, nothing to undo.
+  calls.length = 0;
+  assert.equal(await d.adapt({ fps: 60, hdr: false }), false);
+  assert.equal(await d.restoreFilm(), false);
+  assert.deepEqual(calls, ['-j']);
+});
+
+test('mini-player on Wayland: a see-through hole + matching mpv margins', () => {
+  const display = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  assert.equal(holeFor('full', display), null);
+  const hole = holeFor('dock', display);
+  const r = pipRect('dock', display);
+  assert.equal(Math.round(hole.x * 1920), r.x);
+  assert.equal(Math.round(hole.w * 1920), r.width);
+  const m = videoMargins(hole);
+  assert.ok(Math.abs(m.left + hole.w + m.right - 1) < 0.001);
+  assert.ok(Math.abs(m.top + hole.h + m.bottom - 1) < 0.001);
+  assert.deepEqual(videoMargins(null), { left: 0, right: 0, top: 0, bottom: 0 });
+});
+
+test('mpv on Wayland: gpu-next, its own app id, HDR hint', () => {
+  const a = buildMpvArgs({ ipcPath: '/tmp/x', session: 'wayland' });
+  assert.ok(a.includes('--vo=gpu-next'));
+  assert.ok(a.includes('--wayland-app-id=onyx-mpv'));
+  assert.ok(a.includes('--target-colorspace-hint=auto'));
+  assert.ok(!a.includes('--vo=gpu'));
+  assert.ok(buildMpvArgs({ ipcPath: '/tmp/x' }).includes('--vo=gpu'));
+});

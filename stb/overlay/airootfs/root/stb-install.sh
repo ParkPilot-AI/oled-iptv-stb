@@ -326,6 +326,10 @@ install -Dm755 "$FILES/openbox-autostart" "$H/.config/openbox/autostart"
 install -Dm644 "$FILES/openbox-rc.xml" "$H/.config/openbox/rc.xml"
 install -Dm644 "$FILES/picom.conf" "$H/.config/picom/picom.conf"
 install -Dm755 "$FILES/stb-audio.sh" "$MNT/usr/local/bin/stb-audio"
+# Experimental Wayland session (off until chosen in Settings → System).
+install -Dm755 "$FILES/onyx-wayland-session" "$MNT/usr/local/bin/onyx-wayland-session"
+install -Dm755 "$FILES/onyx-wayland-apps" "$MNT/usr/local/bin/onyx-wayland-apps"
+for f in kwinrulesrc kwinrc kdeglobals kscreenlockerrc; do install -Dm644 "$FILES/$f" "$H/.config/$f"; done
 
 # One-button updater: root helper, a sudo rule that allows only it, and its config.
 install -Dm755 -o root -g root "$FILES/stb-update" "$MNT/usr/local/sbin/stb-update"

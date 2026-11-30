@@ -1,5 +1,20 @@
 # Start the TV session on the first console only; other consoles stay
 # normal logins for maintenance (Ctrl+Alt+F2).
-if [[ -z $DISPLAY && $(tty) == /dev/tty1 ]]; then
+if [[ -z $DISPLAY && -z $WAYLAND_DISPLAY && $(tty) == /dev/tty1 ]]; then
+  # Display system (Settings → System → Display system): /etc/stb/session holds
+  # "wayland" for the experimental Wayland session with HDR, else Classic (X11).
+  # Safety net: each Wayland start counts as a failure until ONYX sees a key press
+  # (it then clears the count). After 2 failed starts the box uses Classic and
+  # leaves a note that Settings shows.
+  state=$HOME/.local/state/onyx
+  mkdir -p "$state"
+  fails=$(cat "$state/wayland-fails" 2>/dev/null); [[ $fails =~ ^[0-9]+$ ]] || fails=0
+  if [[ $(cat /etc/stb/session 2>/dev/null) == wayland ]] && command -v kwin_wayland >/dev/null && [[ -x /usr/local/bin/onyx-wayland-session ]]; then
+    if (( fails < 2 )); then
+      echo $((fails + 1)) > "$state/wayland-fails"
+      exec /usr/local/bin/onyx-wayland-session >/tmp/wayland-session.log 2>&1
+    fi
+    touch "$state/wayland-fallback"
+  fi
   exec startx -- -nocursor -keeptty >/tmp/xsession.log 2>&1
 fi

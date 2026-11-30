@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.0
+
+### New
+- **Wayland with HDR (experimental)** — Settings → System → Display system. A second display
+  system for the box, alongside Classic (X11), so HDR10/HLG films can be shown in real HDR:
+  - HDR films switch the TV into HDR (and the right refresh rate) in one re-sync, and back
+    afterwards. Settings → Picture → **HDR on the TV**: on (default) or Off (convert to SDR).
+  - Everything else works as on Classic: overlay, mini-player and trailer previews (mpv stays
+    below the menus, which leave a see-through hole for the picture), Match frame rate,
+    1080p for Games, screen-off sleep.
+  - Safety net: if the new session doesn't come up twice, the box returns to Classic by itself
+    and Settings says so.
+  - Best on the Beelink EQ14 (N150). Intel HDR on Linux is still young, so colours may need
+    checking on your TV.
+
+### Box
+- New packages: kwin, libkscreen, xorg-xwayland (installed by the next update; Classic is
+  unchanged and stays the default).
+- New `stb-update session status|x11|wayland`.
+- The console login script (`~/.bash_profile`) is now kept current by updates.
+
 ## 1.5.2
 
 ### Fixed

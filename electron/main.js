@@ -22,7 +22,8 @@ import * as audio from './audio.js';
 import { userDataDir } from './paths.js';
 import * as adult from './adult.js';
 import { createBluetooth } from './bluetooth.js';
-import { pipRect, mpvGeometry } from './pip.js';
+import { pipRect, mpvGeometry, holeFor, videoMargins } from './pip.js';
+import { createKscreenDisplay } from './kscreen.js';
 import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
@@ -63,10 +64,17 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 // Set-top box (Intel graphics, X11): hardware video decoding in Chromium for
 // GeForce NOW's web player (otherwise 1080p/4K game streams decode on the CPU).
+// Display system on the box: 'x11' (Openbox + picom) or 'wayland' (KWin, with HDR),
+// chosen in Settings → System; the session script sets ONYX_SESSION.
+const WAYLAND = process.platform === 'linux' && process.env.ONYX_SESSION === 'wayland';
+if (WAYLAND) app.commandLine.appendSwitch('ozone-platform', 'wayland');
 if (process.platform === 'linux' && fs.existsSync('/usr/local/sbin/stb-update')) {
   app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks');
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
 }
+// The Wayland session falls back to X11 if it fails to start twice; the first key
+// press in ONYX proves the picture is up (see stb-files/bash_profile).
+const SESSION_STATE = path.join(os.homedir(), '.local/state/onyx');
 
 let mainWin = null;
 let osdWin = null;
@@ -103,8 +111,9 @@ async function createMainWindow() {
     width: 1920,
     height: 1080,
     show: false,
-    backgroundColor: '#000000',
-    fullscreen: settings.startFullscreen,
+    // Wayland: see-through where the mini-player's picture shows (mpv is below).
+    ...(WAYLAND ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: '#000000' }),
+    fullscreen: WAYLAND || settings.startFullscreen,
     autoHideMenuBar: true,
     title: 'ONYX',
     webPreferences,
@@ -124,6 +133,8 @@ async function createMainWindow() {
 function createOsdWindow() {
   osdWin = new BrowserWindow({
     show: false,
+    title: 'ONYX overlay', // KWin keeps this window above the video (kwinrulesrc)
+    fullscreen: WAYLAND,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -255,7 +266,7 @@ function sendMain(channel, data) {
 // window would otherwise be stacked above the always-on-top video.
 let mainWasFull = null;
 function mainWindowed(on) {
-  if (!mainWin || mainWin.isDestroyed()) return;
+  if (!mainWin || mainWin.isDestroyed() || WAYLAND) return;
   if (on) {
     if (mainWasFull == null) mainWasFull = mainWin.isFullScreen();
     if (mainWasFull) {
@@ -273,12 +284,17 @@ function mainWindowed(on) {
 const xrandrExec = (cmd, args) =>
   new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') })));
 const rates = createRateMatcher({ exec: xrandrExec });
+const kdisp = WAYLAND ? createKscreenDisplay({ exec: xrandrExec }) : null; // same exec helper, any command
 const boxDisplay = process.platform === 'linux' && hasUpdater();
+const displayOf = () => (mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay());
 
 const player = new Player({
   resourcesPath: process.resourcesPath,
-  matchRate: boxDisplay ? (fps) => rates.match(fps) : null,
-  restoreRate: async () => (rates.switched ? rates.restore() : false),
+  session: WAYLAND ? 'wayland' : 'x11',
+  // Films: refresh rate (and, on Wayland, HDR) — see Player._maybeMatchRate.
+  matchRate: boxDisplay ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }) : fps ? rates.match(fps) : Promise.resolve(false)) : null,
+  restoreRate: async () => (kdisp ? (kdisp.switched ? kdisp.restoreFilm() : false) : rates.switched ? rates.restore() : false),
+  videoMargins: (mode) => videoMargins(holeFor(mode, displayOf())),
   pipGeometry(mode) {
     const display = mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
     return mpvGeometry(pipRect(mode, display));
@@ -291,7 +307,7 @@ const player = new Player({
       mainWin.focus();
     }
     if (psbId == null) psbId = powerSaveBlocker.start('prevent-display-sleep');
-    sendMain('player:window', { mode, item });
+    sendMain('player:window', { mode, item, hole: WAYLAND ? holeFor(mode, displayOf()) : null });
   },
   showOsd() {
     mainWindowed(false);
@@ -334,6 +350,7 @@ catalog.setSyncTracker(sync);
 // ---------- sleep: stop playback and switch the picture off ----------
 const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 5000 }, (err) => resolve(!err)));
 async function sleepDisplay(on) {
+  if (kdisp) return kdisp.dpms(!on);
   if (process.platform !== 'linux' || !process.env.DISPLAY) return false;
   if (on) return run('xset', ['dpms', 'force', 'off']);
   await run('xset', ['dpms', 'force', 'on']);
@@ -395,7 +412,7 @@ let gfnWebWin = null;
 let gfnStarting = false;
 // The box can put the TV in 1080p while GeForce NOW runs (Settings → General →
 // Games resolution), and back to its usual mode afterwards.
-const resolution = createResolutionSwitcher({ exec: xrandrExec });
+const resolution = kdisp || createResolutionSwitcher({ exec: xrandrExec });
 async function launchGfnWeb() {
   if (gfnWebWin && !gfnWebWin.isDestroyed()) {
     gfnWebWin.focus();
@@ -461,6 +478,8 @@ const handlers = {
       updater: hasUpdater(),
       dataDir: store.dataDir(),
       hardware: process.platform === 'linux' ? readHardware() : null,
+      session: WAYLAND ? 'wayland' : process.platform === 'linux' ? 'x11' : null,
+      sessionFellBack: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')),
     };
   },
   'app:quit': () => app.quit(),
@@ -615,6 +634,19 @@ const handlers = {
     return { screenOff: await sleepDisplay(true) };
   },
   'system:wake': () => sleepDisplay(false),
+  // Display system (box): 'x11' or 'wayland' — takes effect after a restart.
+  'system:session:set': async ({ session: s }) => {
+    if (s !== 'x11' && s !== 'wayland') throw new Error('Unknown display system');
+    const r = await helperJson(['session', s]);
+    // A fresh try: forget earlier failed starts and the fallback notice.
+    for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
+    return r;
+  },
+  // First key press in the Wayland session: the picture works, so no fallback.
+  'session:alive': () => {
+    if (WAYLAND) fs.rmSync(path.join(SESSION_STATE, 'wayland-fails'), { force: true });
+    return true;
+  },
   'phonelogin:start': () => phoneLogin.start(),
   'phonelogin:stop': () => phoneLogin.stop(),
   'games:status': () => ({ available: true, running: !!(gfnWebWin && !gfnWebWin.isDestroyed()) }),

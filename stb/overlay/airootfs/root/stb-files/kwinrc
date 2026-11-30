@@ -1,0 +1,20 @@
+# ONYX Wayland session: an appliance, not a desktop.
+[Windows]
+FocusStealingPreventionLevel=0
+BorderlessMaximizedWindows=true
+
+[ElectricBorders]
+TopLeft=None
+TopRight=None
+BottomLeft=None
+BottomRight=None
+
+[Effect-overview]
+BorderActivate=9
+
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+slideEnabled=false
+fadingpopupsEnabled=false
+scaleEnabled=false
