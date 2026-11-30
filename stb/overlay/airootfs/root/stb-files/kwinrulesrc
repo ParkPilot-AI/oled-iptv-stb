@@ -1,0 +1,34 @@
+# ONYX Wayland session: window stacking. mpv's picture stays below the menus
+# (which leave a see-through hole for the mini-player) and never takes focus;
+# the player overlay stays above the video. Rule values: 2 = force.
+[General]
+count=2
+rules=onyx-mpv,onyx-overlay
+
+[onyx-mpv]
+Description=ONYX video (mpv) below the menus
+wmclass=onyx-mpv
+wmclassmatch=1
+below=true
+belowrule=2
+acceptfocus=false
+acceptfocusrule=2
+noborder=true
+noborderrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+skipswitcher=true
+skipswitcherrule=2
+
+[onyx-overlay]
+Description=ONYX player overlay above the video
+title=ONYX overlay
+titlematch=1
+above=true
+aboverule=2
+noborder=true
+noborderrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+skipswitcher=true
+skipswitcherrule=2

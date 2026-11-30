@@ -6,6 +6,7 @@
 #                      set up (Bluetooth, zram), remove what's been retired;
 #                      quick no-op when there's nothing to do
 #   stb-update reboot  → reboot the box
+#   stb-update session status|x11|wayland → JSON; display system for the next start
 #   stb-update bt status|scan [secs]|pair|connect|disconnect|forget <mac> → JSON
 #   stb-update wifi status|scan|connect <ssid>|forget <ssid>
 #                      → JSON; connect reads the passphrase from stdin
@@ -93,6 +94,12 @@ install_system_files() {
     return 0
   }
   user_put "$src/openbox-autostart" "$home/.config/openbox/autostart" 755 || true
+  # Display system: the console login picks Classic (X11) or the Wayland session.
+  user_put "$src/bash_profile" "$home/.bash_profile" 644 || true
+  put "$src/onyx-wayland-session" /usr/local/bin/onyx-wayland-session 755 || true
+  put "$src/onyx-wayland-apps" /usr/local/bin/onyx-wayland-apps 755 || true
+  local f
+  for f in kwinrulesrc kwinrc kdeglobals kscreenlockerrc; do user_put "$src/$f" "$home/.config/$f" 644 || true; done
   if put "$src/openbox-rc.xml" "$home/.config/openbox/rc.xml" 644; then
     chown -R "$KIOSK_USER:$KIOSK_USER" "$p$home/.config/openbox" 2>/dev/null || true
     runuser -u "$KIOSK_USER" -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1 || true
@@ -467,7 +474,21 @@ cmd_bt() {
   esac
 }
 
+# Display system for the next start: session status|x11|wayland (JSON out).
+cmd_session() {
+  local conf="${STB_ROOT:-}/etc/stb/session"
+  case ${1:-} in
+    status) jq -cn --arg s "$(cat "$conf" 2>/dev/null || echo x11)" '{session: $s}' ;;
+    x11|wayland)
+      install -d -m 755 "$(dirname "$conf")" || return 1
+      printf '%s\n' "$1" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" || return 1
+      jq -cn --arg s "$1" '{ok: true, session: $s}' ;;
+    *) jq -cn '{ok: false, error: "usage: session status|x11|wayland"}'; return 2 ;;
+  esac
+}
+
 case ${1:-} in
+  session) shift; cmd_session "$@" ;;
   wifi) shift; cmd_wifi "$@" ;;
   bt) shift; cmd_bt "$@" ;;
   check) cmd_check ;;
@@ -476,5 +497,5 @@ case ${1:-} in
   run) cmd_run ;;
   reboot) systemctl reboot ;;
   poweroff) systemctl poweroff ;;
-  *) echo "usage: stb-update check|run|provision|reboot|poweroff|wifi ...|bt ..." >&2; exit 2 ;;
+  *) echo "usage: stb-update check|run|provision|reboot|poweroff|session ...|wifi ...|bt ..." >&2; exit 2 ;;
 esac

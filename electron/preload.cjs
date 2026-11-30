@@ -41,6 +41,8 @@ const INVOKE = new Set([
   'health:check',
   'system:sleep',
   'system:wake',
+  'system:session:set',
+  'session:alive',
   'phonelogin:start',
   'phonelogin:stop',
   'bt:status',

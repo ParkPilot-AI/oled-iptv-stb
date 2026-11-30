@@ -60,6 +60,7 @@ export class Player {
         inputConf,
         hwdec: settings.hwdec,
         deinterlace: settings.deinterlace,
+        session: this.ui.session || 'x11',
         // Trailers fall back to mpv's ytdl hook; point it at the same yt-dlp.
         extra: mpvStartArgs(resolveTool('yt-dlp', { customPath: settings.ytdlpPath, resourcesPath: this.ui.resourcesPath })),
       }),
@@ -156,7 +157,12 @@ export class Player {
   async setWindow(mode) {
     const mpv = this.mpv;
     this.windowMode = mode;
-    if (mpv) {
+    if (mpv && this.ui.session === 'wayland') {
+      // Wayland: mpv stays full screen below the menus; the picture goes into the
+      // see-through rectangle the menus leave for it.
+      const m = this.ui.videoMargins(mode);
+      for (const [side, v] of Object.entries(m)) await mpv.set(`video-margin-ratio-${side}`, v).catch(() => {});
+    } else if (mpv) {
       if (mode === 'full') {
         await mpv.set('ontop', false).catch(() => {});
         await mpv.set('fullscreen', true).catch(() => {});
@@ -288,6 +294,7 @@ export class Player {
         break;
       case 'video-params':
         if (v) Object.assign(info, { width: v.w, height: v.h, pixfmt: v.pixelformat || v['hw-pixelformat'], colormatrix: v.colormatrix, gamma: v.gamma });
+        if (v && info.fps) this._maybeMatchRate(info.fps);
         break;
       case 'video-codec':
         info.vcodec = v;
@@ -303,7 +310,7 @@ export class Player {
         break;
       case 'container-fps':
         if (v && !info.fps) info.fps = v;
-        if (v) this._maybeMatchRate(v);
+        if (v && (info.gamma || this.ui.session !== 'wayland')) this._maybeMatchRate(v);
         break;
       case 'frame-drop-count':
         info.voDrops = v || 0;
@@ -529,12 +536,16 @@ export class Player {
   _maybeMatchRate(fps) {
     const s = this.session;
     const item = this.state?.item;
-    if (!s || !item || !this.ui.matchRate || s.settings.matchRate === 'off') return;
+    if (!s || !item || !this.ui.matchRate) return;
     if (this.windowMode !== 'full' || !['movie', 'episode'].includes(item.kind)) return;
+    // Wayland session: HDR10/HLG films also switch the TV into HDR (same re-sync).
+    const hdr = this.ui.session === 'wayland' && s.settings.hdrOutput !== 'off' && /^(pq|hlg)$/.test(this.state.info?.gamma || '');
+    const rate = s.settings.matchRate !== 'off';
+    if (!rate && !hdr) return;
     const key = `${item.kind}:${item.id}`;
     if (this._rateKey === key) return;
     this._rateKey = key;
-    this.ui.matchRate(fps).catch(() => {});
+    this.ui.matchRate({ fps: rate ? fps : null, hdr }).catch(() => {});
   }
 
   async stop({ reason = 'user' } = {}) {

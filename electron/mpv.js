@@ -55,7 +55,10 @@ export const INPUT_CONF = [
   .map(([k, v]) => `${k} script-message iptv-key "${v === ' ' ? 'Space' : v}"`)
   .join('\n');
 
-export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterlace = false, extra = [] }) {
+// session 'wayland': gpu-next (HDR via the compositor's colour management), an app id
+// the compositor's window rules match (keep mpv below the menus, never focused).
+export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterlace = false, extra = [], session = 'x11' }) {
+  const wl = session === 'wayland';
   return [
     '--no-config', // deterministic: ignore any user mpv.conf/scripts
     `--input-ipc-server=${ipcPath}`,
@@ -68,7 +71,7 @@ export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterl
     '--border=no',
     '--title=ONYX',
     `--hwdec=${hwdec}`,
-    '--vo=gpu',
+    ...(wl ? ['--vo=gpu-next', '--wayland-app-id=onyx-mpv', '--target-colorspace-hint=auto'] : ['--vo=gpu']),
     '--osc=no',
     '--osd-level=0',
     '--osd-bar=no',

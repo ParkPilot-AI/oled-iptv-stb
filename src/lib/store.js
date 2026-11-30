@@ -117,6 +117,11 @@ function applyHardwareTuning() {
     .then((i) => {
       const low = !!i?.hardware?.lowPower;
       document.documentElement.classList.toggle('lite', low);
+      if (i?.session === 'wayland') {
+        document.documentElement.classList.add('wl');
+        // The first key press shows the picture works: no fallback to X11 at next start.
+        window.addEventListener('keydown', () => api.invoke('session:alive').catch(() => {}), { once: true });
+      }
       setState({ lowPower: low });
     })
     .catch(() => {});
@@ -237,11 +242,22 @@ export async function reloadCatalog() {
 api.on('epg:progress', (p) => p.mb && setState({ epgStatus: `Loading guide… ${p.mb} MB` }));
 api.on('epg:updated', () => setState((s) => ({ epgVersion: s.epgVersion + 1 })));
 // Mini-player / trailer preview: the video floats above the menus.
-api.on('player:window', ({ mode, item } = {}) =>
-  setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero' })
-);
+/** Wayland session: the menus leave a see-through rectangle where mpv's picture is. */
+function setVideoHole(hole) {
+  const el = document.documentElement;
+  el.classList.toggle('has-hole', !!hole);
+  if (!hole) return;
+  for (const [k, v] of Object.entries({ x: hole.x * 100 + 'vw', y: hole.y * 100 + 'vh', w: hole.w * 100 + 'vw', h: hole.h * 100 + 'vh' }))
+    el.style.setProperty(`--hole-${k}`, v);
+}
+
+api.on('player:window', ({ mode, item, hole } = {}) => {
+  setVideoHole(mode === 'full' ? null : hole);
+  setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero' });
+});
 
 api.on('player:closed', async (summary) => {
+  setVideoHole(null);
   setState({ docked: null, heroPreview: false });
   if (summary?.reason === 'replaced') return;
   // Back from a trailer: return to its page with focus on the Trailer button.

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs inside KWin (see onyx-wayland-session); the session ends if this exits.
+
+# Route audio to the TV over HDMI (runs in background, waits for PipeWire).
+/usr/local/bin/stb-audio &
+
+# The app, restarted automatically if it ever exits or crashes.
+sleep 1
+while true; do
+  /opt/oled-iptv/oled-iptv-player >>/tmp/oled-iptv.log 2>&1
+  sleep 2
+done

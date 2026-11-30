@@ -99,6 +99,18 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 7. Box health
 
+## Wayland with HDR (experimental)
+
+**Settings → System → Display system** switches the box between *Classic (X11)* and *Wayland · HDR (experimental)*; the box restarts. The Wayland session runs KWin on its own (no desktop) with ONYX as its only app:
+
+- **HDR films switch the TV into HDR** (Settings → Picture → HDR on the TV) and back afterwards, in the same switch as Match frame rate, so the TV re-syncs once. SDR menus are mapped into HDR while it's on.
+- mpv uses `gpu-next` and tells KWin the film's colour space; KWin sends the HDR signal. KWin hides HDR on Intel graphics by default, so the session sets `KWIN_DRM_ALLOW_INTEL_COLORSPACE=1`.
+- Windows can't position themselves on Wayland, so mpv stays full screen *below* the menus (KWin window rules in `~/.config/kwinrulesrc`) and the mini-player / trailer preview picture is drawn into a see-through hole the menus leave for it.
+- Refresh rate, 1080p for Games, HDR and screen-off use `kscreen-doctor` instead of `xrandr`/`xset`.
+- **Safety net:** a Wayland start counts as failed until ONYX sees a key press. After two failed starts the box uses Classic again and Settings says so. If the picture doesn't come back, switch the box off and on at the wall (up to twice). From a maintenance console: `sudo stb-update session x11`.
+- Logs: `/tmp/wayland-session.log` (KWin), `/tmp/oled-iptv.log` (ONYX).
+- **The TV must accept HDR on that input.** On Panasonic TVs, check Menu → Setup → *HDMI HDR Setting* is **On** for the input the box uses.
+
 **Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`, including AV1), sound over HDMI, password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
 
 Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), package cache trimmed to the newest version.

@@ -1,0 +1,9 @@
+#!/bin/sh
+# ONYX on Wayland: KWin on its own (no Plasma desktop), ONYX as its only client.
+# Chosen in Settings → System → Display system; started by ~/.bash_profile.
+export XDG_SESSION_TYPE=wayland
+export ONYX_SESSION=wayland
+# KWin hides HDR on Intel graphics by default (i915 colour-space quirks); the box opts in.
+export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+exec dbus-run-session kwin_wayland --drm --xwayland --exit-with-session=/usr/local/bin/onyx-wayland-apps

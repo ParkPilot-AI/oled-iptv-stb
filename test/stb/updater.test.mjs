@@ -260,3 +260,17 @@ test('provision retires the GeForce NOW app: its files and the packages only it 
   assert.doesNotMatch(fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8'), /pacman -R/);
   assert.doesNotMatch(r.stdout, /Removing/);
 });
+
+test('session: chooses the display system for the next start (strict values only)', { skip }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stbsess-'));
+  const run = (...a) => spawnSync('bash', [SCRIPT, 'session', ...a], { env: { ...process.env, STB_ROOT: root }, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
+  assert.deepEqual(JSON.parse(run('wayland').stdout), { ok: true, session: 'wayland' });
+  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
+  assert.equal(fs.statSync(path.join(root, 'etc/stb/session')).mode & 0o777, 0o644); // the login shell reads it
+  const bad = run('wayland; reboot');
+  assert.equal(bad.status, 2);
+  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
+  run('x11');
+  assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
+});
