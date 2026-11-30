@@ -57,13 +57,21 @@ export function MovieDetail({ item }) {
   const m0 = { ...item, ...(info || {}), kind: 'movie', icon: info?.icon || item.icon };
   const m = { ...m0, icon: chooseArt(mode, m0.icon, art?.poster), backdrop: chooseArt(mode, m0.backdrop, art?.backdrop), plot: m0.plot || art?.overview || '' };
 
+  // De-duplicated film: its versions, best first (Settings → General → Duplicate titles).
+  const versions = [{ id: item.id, ext: item.ext, q: item.q || '' }, ...(item.alts || [])];
+  const [ver, setVer] = useState(0);
+  const vLabel = (v) => v.q || 'Standard';
+
   const loaded = !!info;
   useEffect(() => {
     requestAnimationFrame(() => focusFirst(ref.current));
   }, [loaded]);
 
   const start = async (fromStart) => {
-    const playItem = { kind: 'movie', id: m.id, name: m.name, ext: m.ext, icon: m.icon, duration: m.duration };
+    const v = versions[ver];
+    // The chosen version, with the others as fallbacks if it won't play.
+    const alts = versions.filter((_, i) => i !== ver).map(({ id, ext, q }) => ({ id, ext, q }));
+    const playItem = { kind: 'movie', id: v.id, name: m.name, ext: v.ext || m.ext, icon: m.icon, duration: m.duration, ...(alts.length ? { alts } : {}) };
     if (fromStart && prog) await clearProgress(`movie:${m.id}`);
     play([playItem]);
   };
@@ -76,7 +84,7 @@ export function MovieDetail({ item }) {
         <div className="detail-info">
           <h1>{m.name}</h1>
           <div className="meta">
-            {[m.year, humanDuration(m.duration), m.genre, m.rating ? `★ ${Number(m.rating).toFixed(1)}` : ''].filter(Boolean).join('  ·  ')}
+            {[m.year, humanDuration(m.duration), m.genre, m.rating ? `★ ${Number(m.rating).toFixed(1)}` : '', versions[ver].q].filter(Boolean).join('  ·  ')}
           </div>
           {!info && !error && <p className="muted">Loading details…</p>}
           {error && <p className="error-text">{error}</p>}
@@ -100,6 +108,12 @@ export function MovieDetail({ item }) {
             <Focusable className={`btn ${resumable ? '' : 'btn-primary'}`} autoFocus={!resumable} onSelect={() => start(true)}>
               <Icon name="play" /> {resumable ? 'Play from start' : 'Play'}
             </Focusable>
+            {versions.length > 1 && (
+              <Focusable className="btn" onSelect={() => setVer((i) => (i + 1) % versions.length)}>
+                Version: {vLabel(versions[ver])}
+                <span className="muted"> · {versions.length} available</span>
+              </Focusable>
+            )}
             <TrailerButton item={item} tmdbId={info?.tmdbId} title={m.name} />
             <Focusable className={`btn ${fav ? 'is-on' : ''}`} onSelect={() => toggleFavorite(item)}>
               <Icon name="star" /> {fav ? 'In Favourites' : 'Add to Favourites'}

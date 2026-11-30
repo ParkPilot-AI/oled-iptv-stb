@@ -1,4 +1,5 @@
 import { filterAdult, filterFavs } from './adult.js';
+import { dedupeSection } from './dedupe.js';
 import { applyTheme } from './theme.js';
 import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
 // Tiny global store (useSyncExternalStore) + catalog indexing, favorites,
@@ -46,20 +47,23 @@ export const normText = (s) =>
     .replace(/[̀-ͯ]/g, '');
 
 /** Strip renderer-only fields before sending items over IPC / to disk. */
-export const clean = ({ _s, ...it }) => it;
+export const clean = ({ _s, _cats, ...it }) => it;
 
 function indexSection(sec, sortFn) {
   const byCat = new Map();
   const items = sortFn ? [...sec.items].sort(sortFn) : sec.items;
   for (const it of items) {
     it._s = normText(it.name);
-    let a = byCat.get(it.cat);
-    if (!a) byCat.set(it.cat, (a = []));
-    a.push(it);
+    // A de-duplicated title is listed in every category any of its versions was in.
+    for (const c of it._cats || [it.cat]) {
+      let a = byCat.get(c);
+      if (!a) byCat.set(c, (a = []));
+      a.push(it);
+    }
   }
   const known = new Set(sec.categories.map((c) => c.id));
   const cats = sec.categories.filter((c) => byCat.has(c.id)).map((c) => ({ ...c, count: byCat.get(c.id).length }));
-  const orphans = items.filter((i) => !known.has(i.cat));
+  const orphans = items.filter((i) => !(i._cats || [i.cat]).some((c) => known.has(c)));
   if (orphans.length) {
     byCat.set('__other', orphans);
     cats.push({ id: '__other', name: 'Other', count: orphans.length });
@@ -91,12 +95,14 @@ export function refreshView() {
   if (state.catalogRaw) setState(view());
 }
 
-function indexCatalog(raw) {
+function indexCatalog(raw, dedupe = state.settings?.dedupe !== false) {
+  // Settings → General → Duplicate titles: each title once, in its best quality.
+  const d = dedupe ? dedupeSection : (sec) => sec;
   return {
     fetchedAt: raw.fetchedAt,
-    live: indexSection(raw.live, (a, b) => (a.num || 1e9) - (b.num || 1e9)),
-    vod: indexSection(raw.vod),
-    series: indexSection(raw.series),
+    live: indexSection(d(raw.live), (a, b) => (a.num || 1e9) - (b.num || 1e9)),
+    vod: indexSection(d(raw.vod)),
+    series: indexSection(d(raw.series)),
   };
 }
 
@@ -297,14 +303,21 @@ api.on('player:closed', async (summary) => {
 
 // ---------- favorites ----------
 export const favKind = (item) => (item.kind === 'live' ? 'live' : item.kind === 'series' ? 'series' : 'movie');
-export const isFavorite = (favs, item) => !!item && favs[favKind(item)]?.some((f) => f.id === item.id);
+// A de-duplicated title matches a favourite saved for any of its versions.
+const versionIds = (item) => new Set([item.id, ...(item.alts || []).map((a) => a.id)]);
+export const isFavorite = (favs, item) => {
+  if (!item) return false;
+  const ids = versionIds(item);
+  return !!favs[favKind(item)]?.some((f) => ids.has(f.id));
+};
 
 export function toggleFavorite(item) {
   if (!item || !['live', 'movie', 'series'].includes(item.kind)) return;
   const k = favKind(item);
   const favs = state.favoritesAll;
   const on = isFavorite(favs, item);
-  const next = { ...favs, [k]: on ? favs[k].filter((f) => f.id !== item.id) : [clean(item), ...favs[k]] };
+  const ids = versionIds(item);
+  const next = { ...favs, [k]: on ? favs[k].filter((f) => !ids.has(f.id)) : [clean(item), ...favs[k]] };
   setState(view(state.catalogRaw, next));
   api.invoke('doc:set', { profileId: state.profileId, name: 'favorites', data: next });
   toast(on ? `Removed “${item.name}” from Favourites` : `Added “${item.name}” to Favourites`);

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.4
+
+### New
+- **No more duplicate listings.** When your provider lists the same film, show or channel
+  several times ("Dune (2021) 4K", "Dune (2021) FHD", "Dune (2021)"; "UK: BBC One FHD / HD /
+  SD"), ONYX shows it once: the best quality (4K, then 1080p, HD, unmarked, SD; HDR and HEVC
+  break ties). It appears in every category any version was in, and Favourites saved for
+  any version still match.
+  - Language/region prefixes (EN -, FR |), years, +1 channels and regional variants stay
+    separate.
+  - **Automatic fallback:** if the best version won't play, the next best plays instead.
+  - **Choose a version** on a film's page (*Version: 4K · 3 available*); the quality also
+    shows next to the year.
+  - Settings → General → *Duplicate titles: best quality only* (on by default) turns it off.
+
 ## 1.6.3
 
 ### Installer

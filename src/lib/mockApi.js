@@ -114,6 +114,11 @@ function makeCatalog() {
     year: String(2000 + (i % 26)),
   }));
   vod.forEach((m, i) => (m.icon = posterArt(i, m.name)));
+  // Demo duplicates (Settings → General → Duplicate titles): a 4K and an SD copy of a few films.
+  for (const i of [0, 1, 2]) {
+    const m = vod[i];
+    vod.push({ ...m, id: 90000 + i, name: `${m.name} 4K`, cat: '107' }, { ...m, id: 91000 + i, name: `${m.name} SD` });
+  }
   live.forEach((c, i) => i < 2000 && (c.icon = channelLogo(i, c.name)));
   series.forEach((m, i) => (m.icon = posterArt(i + 11, m.name)));
   return {

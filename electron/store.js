@@ -163,6 +163,7 @@ export const DEFAULT_SETTINGS = {
   deband: false,
   toneMapping: 'auto', // auto | natural | bright (HDR → SDR)
   hdrPeak: 'fixed', // fixed | dynamic: measure each HDR frame (smoother off)
+  dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR
   // Sound
