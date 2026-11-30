@@ -4,13 +4,14 @@
 //    so choosing one switches the card profile and the default sink. mpv keeps
 //    audio-device=auto and follows the default.
 //  • Elsewhere: mpv's own device list (WASAPI, CoreAudio…), passed as --audio-device.
-// Setting values: 'auto' | 'pa:<card>|<profile>' | 'mpv:<device>'.
+//  • Intel N100/N150 boxes (e.g. Beelink EQ14) use the SOF audio driver with UCM:
+//    one "HiFi" profile with a sink per output (HDMI1/2/3, headphones), so there
+//    outputs are *sinks*; choosing one makes it the default sink.
+// Setting values: 'auto' | 'pa:<card>|<profile>' | 'sink:<name>' | 'mpv:<device>'.
 import { execFile } from 'node:child_process';
 
 const run = (bin, args, timeout = 8000) =>
-  new Promise((resolve, reject) =>
-    execFile(bin, args, { timeout, maxBuffer: 4 << 20 }, (err, stdout) => (err ? reject(err) : resolve(stdout)))
-  );
+  new Promise((resolve, reject) => execFile(bin, args, { timeout, maxBuffer: 4 << 20 }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
 
 const PACTL = process.env.STB_PACTL || 'pactl';
 
@@ -59,6 +60,53 @@ export function outputsFromCards(cards) {
   return out;
 }
 
+const sinkPrefix = (cardName) => `${String(cardName).replace(/^alsa_card\./, 'alsa_output.')}.`;
+const portOf = (s) => (s.ports || []).find((p) => p.name === s.active_port) || (s.ports || [])[0] || {};
+const unplugged = (s) => /^not available|^no$/i.test(String(portOf(s).availability ?? ''));
+
+/**
+ * UCM cards (SOF: no "output:…" profiles): one output per sink, from
+ * `pactl --format=json list sinks`. Unplugged HDMI ports are left out.
+ */
+export function outputsFromSinks(sinks, cards) {
+  const ucm = cards.filter((c) => !Object.keys(c.profiles || {}).some((p) => p.startsWith('output:')));
+  const out = [];
+  for (const c of ucm) {
+    const prefix = sinkPrefix(c.name);
+    for (const s of sinks.filter((x) => String(x.name).startsWith(prefix))) {
+      const port = portOf(s);
+      const text = `${s.name} ${port.name || ''} ${port.description || ''} ${s.description || ''}`;
+      const hdmi = /hdmi|displayport/i.test(text);
+      if (hdmi && unplugged(s)) continue;
+      const n = /HDMI\s*(\d+)|DisplayPort\s*(\d+)/i.exec(`${port.name || ''} ${port.description || ''} ${s.name}`);
+      const num = n ? Number(n[1] || n[2]) : 0;
+      const label = hdmi
+        ? `TV (HDMI${num > 1 ? ` ${num}` : ''})`
+        : /headphone|speaker|analog|lineout/i.test(text)
+          ? 'Headphone jack / speakers'
+          : (port.description || s.description || s.name).replace(/ Output$/, '');
+      out.push({
+        id: `sink:${s.name}`,
+        sink: s.name,
+        label,
+        hdmi,
+        available: /^available|^yes/i.test(String(port.availability ?? '')),
+        priority: port.priority || 0,
+      });
+    }
+  }
+  const seen = new Map();
+  for (const o of out) seen.set(o.label, (seen.get(o.label) || 0) + 1);
+  for (const o of out) if (seen.get(o.label) > 1) o.label = `${o.label} (${o.sink.split('.').pop()})`;
+  return out;
+}
+
+/** Best HDMI sink on a UCM card: the plugged-in one, else the lowest-numbered. */
+export function pickHdmiSink(outputs) {
+  const hdmi = outputs.filter((o) => o.sink && o.hdmi);
+  return hdmi.find((o) => o.available) || hdmi[0] || null;
+}
+
 /** Parse `mpv --audio-device=help`. */
 export function outputsFromMpvHelp(text) {
   const out = [];
@@ -89,7 +137,9 @@ export async function listOutputs({ mpvBinary } = {}) {
   const auto = { id: 'auto', label: 'Automatic (TV via HDMI)' };
   if (await hasPactl()) {
     try {
-      return { backend: 'pactl', outputs: [auto, ...outputsFromCards(await pactlJson('list', 'cards'))] };
+      const cards = await pactlJson('list', 'cards');
+      const sinks = await pactlJson('list', 'sinks').catch(() => []);
+      return { backend: 'pactl', outputs: [auto, ...outputsFromCards(cards), ...outputsFromSinks(sinks, cards)] };
     } catch {}
   }
   if (mpvBinary) {
@@ -113,10 +163,14 @@ async function activateProfile(card, profile) {
     if (!sink) await new Promise((r) => setTimeout(r, 300));
   }
   if (!sink) return;
-  await run(PACTL, ['set-default-sink', sink.name]);
-  // Move anything already playing (mpv) to the new output.
+  await routeToSink(sink.name);
+}
+
+/** Route all audio to a sink, moving anything already playing (mpv). */
+async function routeToSink(name) {
+  await run(PACTL, ['set-default-sink', name]);
   const inputs = await pactlJson('list', 'sink-inputs').catch(() => []);
-  for (const si of inputs) await run(PACTL, ['move-sink-input', String(si.index), sink.name]).catch(() => {});
+  for (const si of inputs) await run(PACTL, ['move-sink-input', String(si.index), name]).catch(() => {});
 }
 
 /**
@@ -131,10 +185,19 @@ export async function applyOutput(id = 'auto') {
     await activateProfile(card, profile);
     return 'auto';
   }
-  const outs = outputsFromCards(await pactlJson('list', 'cards').catch(() => []));
+  if (id.startsWith('sink:')) {
+    await routeToSink(id.slice(5));
+    return 'auto';
+  }
+  const cards = await pactlJson('list', 'cards').catch(() => []);
+  const outs = outputsFromCards(cards);
   const hdmi = outs.filter((o) => o.hdmi).sort((a, b) => b.priority - a.priority);
   const pick = hdmi.find((o) => /hdmi-stereo$/.test(o.profile)) || hdmi[0];
   if (pick) await activateProfile(pick.card, pick.profile);
+  else {
+    const sink = pickHdmiSink(outputsFromSinks(await pactlJson('list', 'sinks').catch(() => []), cards));
+    if (sink) await routeToSink(sink.sink);
+  }
   return 'auto';
 }
 

@@ -1,6 +1,6 @@
 # ONYX set-top box (Arch Linux auto-installer)
 
-This kit builds a USB installer. It erases the OptiPlex's internal disk and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen.
+This kit builds a USB installer. It erases the mini PC's internal disk (tested on a Dell OptiPlex micro with Intel UHD 630; tuned for the Beelink EQ14 with an Intel N150) and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen.
 
 **What the finished box runs**
 
@@ -9,8 +9,9 @@ This kit builds a USB installer. It erases the OptiPlex's internal disk and inst
 | Boot | UEFI + systemd-boot, `timeout 0`, quiet kernel, `i915.fastboot` | No menus or text, and no flicker when the display mode is set |
 | Login | getty auto-login on tty1 → `startx`, no display manager | Fastest path from power-on to the app |
 | Session | Xorg + Openbox (no decorations, menus or shortcuts) + picom | picom is needed so the see-through player overlay can sit above mpv |
-| Video | mpv + `intel-media-driver` (VA-API) + Mesa | Hardware decoding of HEVC and H.264, including 4K |
-| Audio | PipeWire, switched to HDMI automatically at login | Sound comes out of the TV, not the headphone jack |
+| Video | mpv + `intel-media-driver` (VA-API) + Mesa | Hardware decoding of HEVC and H.264 (and AV1 on N100/N150), including 4K |
+| Audio | PipeWire (+ `sof-firmware`/`alsa-ucm-conf` for N100/N150), switched to the plugged-in HDMI port at login | Sound comes out of the TV, not the headphone jack |
+| Low-power boxes | Detected from the processor (N100/N150, Celeron, Pentium Silver) | "High" upscaling uses Standard and menus drop blur, so 4K stays smooth |
 | Network | NetworkManager + wpa_supplicant (Wi-Fi and Ethernet), systemd-resolved | Works with Realtek USB dongles. Boot doesn't wait for the network |
 | App | `/opt/oled-iptv`, restarted automatically if it exits or crashes | Behaves like an appliance |
 
@@ -37,6 +38,8 @@ You can also use balenaEtcher.
 - **Secure Boot:** Disabled.
 - **SATA/NVMe operation:** AHCI (not RAID). Otherwise the installer can't see the disk.
 - *Optional:* Power Management → **AC Recovery: Power On**, so the box starts by itself when power returns.
+
+**Beelink EQ14 instead:** press **Del** at power-on for the BIOS (**F7** is the boot menu in step 3, instead of F12). Secure Boot is normally already off; check it under *Security*. *Optional:* *Chipset → PCH-IO Configuration → State After G3: S0 State* starts the box when power returns. Plug the TV into either HDMI port, and use Ethernet (either port) for GeForce NOW. The built-in Wi-Fi 6 (Intel AX101) and Bluetooth work without a dongle. Both HDMI ports are HDMI 2.0: 4K at 60 Hz, with 10-bit HDR at 24/30 Hz (films) rather than 60 Hz.
 
 ## 3. Install
 
@@ -96,7 +99,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 7. Box health
 
-**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`), password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
+**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`, including AV1), sound over HDMI, password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
 
 Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), package cache trimmed to the newest version.
 

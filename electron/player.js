@@ -1,6 +1,7 @@
 // Playback session: owns the mpv process for the duration of a viewing session,
 // the playlist (channel list for zapping / episode list for auto-advance),
 // progress persistence and state broadcasting to the transparent OSD window.
+import { readHardware } from './hardware.js';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -88,7 +89,7 @@ export class Player {
   async _applyOutputAndStyle(mpv, settings) {
     const dev = String(settings.audioDevice || 'auto');
     await mpv.set('audio-device', dev.startsWith('mpv:') ? dev.slice(4) : 'auto').catch(() => {});
-    const props = { ...subStyleProps(settings), ...videoProps(settings), ...audioProps(settings) };
+    const props = { ...subStyleProps(settings), ...videoProps(settings, readHardware()), ...audioProps(settings) };
     for (const [k, v] of Object.entries(props)) await mpv.set(k, v).catch((e) => console.warn(`mpv ${k}:`, e.message));
   }
 

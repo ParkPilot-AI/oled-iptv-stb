@@ -10,7 +10,9 @@ const LEVEL_AF = 'lavfi=[dynaudnorm=f=300:g=21:p=0.9]';
 
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
-export function videoProps(s = {}) {
+// hw.lowPower (electron/hardware.js): "High" upscaling drops frames at 4K on
+// N100/N150-class graphics, so it uses Standard there.
+export function videoProps(s = {}, hw = {}) {
   const aspect = s.aspect || 'auto';
   return {
     brightness: clampInt(s.brightness, -50, 50),
@@ -20,7 +22,7 @@ export function videoProps(s = {}) {
     'video-aspect-override': ASPECT[aspect] || '-1',
     keepaspect: aspect !== 'stretch',
     panscan: aspect === 'zoom' ? 1 : 0,
-    scale: SCALE[s.upscaling] || SCALE.standard,
+    scale: (hw.lowPower && s.upscaling === 'high' ? null : SCALE[s.upscaling]) || SCALE.standard,
     deband: !!s.deband,
     'tone-mapping': TONEMAP[s.toneMapping] || 'auto',
     deinterlace: s.deinterlace ? 'yes' : 'no',
@@ -39,8 +41,21 @@ export function audioProps(s = {}) {
 
 // Track language codes vary (en / eng / English); mpv matches any in the list.
 const ALIASES = {
-  en: 'en,eng', es: 'es,spa', fr: 'fr,fre,fra', de: 'de,ger,deu', it: 'it,ita', pt: 'pt,por', nl: 'nl,dut,nld',
-  pl: 'pl,pol', tr: 'tr,tur', ar: 'ar,ara', hi: 'hi,hin', ur: 'ur,urd', ro: 'ro,rum,ron', el: 'el,gre,ell', sv: 'sv,swe',
+  en: 'en,eng',
+  es: 'es,spa',
+  fr: 'fr,fre,fra',
+  de: 'de,ger,deu',
+  it: 'it,ita',
+  pt: 'pt,por',
+  nl: 'nl,dut,nld',
+  pl: 'pl,pol',
+  tr: 'tr,tur',
+  ar: 'ar,ara',
+  hi: 'hi,hin',
+  ur: 'ur,urd',
+  ro: 'ro,rum,ron',
+  el: 'el,gre,ell',
+  sv: 'sv,swe',
 };
 export const langList = (code) => ALIASES[code] || code;
 

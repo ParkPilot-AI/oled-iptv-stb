@@ -260,6 +260,7 @@ export function createMockApi() {
     'app:info': () => ({
       version: '1.0.0-web',
       platform: 'web',
+      hardware: { model: 'Beelink EQ14', cpu: 'Intel N150', threads: 4, memGb: 16, lowPower: true },
       mpvPath: null,
       ytdlpPath: '/usr/bin/yt-dlp',
       dataDir: '(browser)',

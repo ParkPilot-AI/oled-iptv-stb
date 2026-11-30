@@ -49,7 +49,8 @@ export async function runHealthChecks(d) {
   else if (va.code === 0 && has(va.stdout, /VAProfileH264|VAProfileHEVC/)) {
     const drv = /Driver version:\s*(.+)/.exec(va.stdout)?.[1]?.trim();
     const hevc = has(va.stdout, /VAProfileHEVCMain(?:10)?\s*:\s*VAEntrypointVLD/);
-    add('vaapi', 'Hardware video decoding', 'ok', `${drv || 'VA-API'}${hevc ? ' · H.264 + HEVC' : ' · H.264'}`);
+    const av1 = has(va.stdout, /VAProfileAV1Profile0\s*:\s*VAEntrypointVLD/); // N100/N150 and newer
+    add('vaapi', 'Hardware video decoding', 'ok', `${drv || 'VA-API'} · H.264${hevc ? ' + HEVC' : ''}${av1 ? ' + AV1' : ''}`);
   } else
     add(
       'vaapi',
@@ -58,6 +59,26 @@ export async function runHealthChecks(d) {
       'VA-API isn’t working: films and channels are decoded on the processor (hotter, can stutter at 4K).',
       'repair'
     );
+
+  // 5b. Sound to the TV. Intel N100/N150 boxes (e.g. Beelink EQ14) need the SOF
+  // firmware for any HDMI sound; without it PipeWire only has a dummy output.
+  const snd = await safe(() => d.exec('pactl', ['--format=json', 'list', 'sinks'], { timeout: 5000 }));
+  if (snd && snd.code === 0) {
+    let sinks = [];
+    try {
+      sinks = JSON.parse(snd.stdout || '[]');
+    } catch {}
+    const hdmi = sinks.filter((s) => /hdmi|displayport/i.test(`${s.name} ${s.description}`));
+    if (hdmi.length) add('sound', 'Sound over HDMI', 'ok', `${hdmi.length > 1 ? `${hdmi.length} HDMI outputs` : 'HDMI output'} ready.`);
+    else
+      add(
+        'sound',
+        'Sound over HDMI',
+        'fail',
+        sinks.length ? 'No HDMI sound output — only other outputs were found.' : 'No sound outputs at all (the audio driver’s firmware may be missing).',
+        'repair'
+      );
+  }
 
   // 6. Saved passwords encrypted (OS keyring).
   if (await safe(() => d.secureStorage())) add('keyring', 'Password storage', 'ok', 'Encrypted with the system keyring.');

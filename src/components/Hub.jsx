@@ -21,7 +21,10 @@ const QUALITY_TAGS = new Set(['4K', 'HDR', 'FHD', 'HD']);
 export const epBadge = (e) => `S${pad(e.season)} • E${pad(e.episode)}`;
 
 const slideHero = (it) => ({ kind: it.kind, item: it, title: it.name, badge: it.badge });
-const PREVIEW_DELAY = 2500; // muted trailer starts after the slide has been looked at this long
+// Muted trailer starts after the slide has been looked at this long (longer on
+// low-power boxes, where looking up a trailer costs more).
+const PREVIEW_DELAY = 2500;
+const PREVIEW_DELAY_LITE = 4000;
 
 function heroFor(row, it, epg) {
   if (row.type === 'cw') {
@@ -109,25 +112,29 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', previe
 
   // Movies spotlight: after a moment on a film, its trailer plays muted beside the text.
   const tmdbOn = useStore((s) => !!s.settings?.tmdbKey && s.settings?.trailers !== false);
+  const lowPower = useStore((s) => !!s.lowPower);
   useEffect(() => {
     if (!preview || !tmdbOn || !onSpot || cur?.kind !== 'movie') return;
     let cancelled = false;
     let started = false;
-    const t = setTimeout(() => {
-      if (getState().docked) return; // never interrupt the mini-player
-      started = true;
-      setPreviewing(true);
-      api
-        .invoke('trailer:play', {
-          profileId: getState().profileId,
-          item: { kind: cur.kind, id: cur.id, name: cur.name, year: cur.year, tmdbId: cur.tmdbId },
-          title: cur.name,
-          mode: 'hero',
-          muted: true,
-        })
-        .then(() => cancelled && api.invoke('player:command', { type: 'stop' }))
-        .catch(() => setPreviewing(false));
-    }, PREVIEW_DELAY);
+    const t = setTimeout(
+      () => {
+        if (getState().docked) return; // never interrupt the mini-player
+        started = true;
+        setPreviewing(true);
+        api
+          .invoke('trailer:play', {
+            profileId: getState().profileId,
+            item: { kind: cur.kind, id: cur.id, name: cur.name, year: cur.year, tmdbId: cur.tmdbId },
+            title: cur.name,
+            mode: 'hero',
+            muted: true,
+          })
+          .then(() => cancelled && api.invoke('player:command', { type: 'stop' }))
+          .catch(() => setPreviewing(false));
+      },
+      lowPower ? PREVIEW_DELAY_LITE : PREVIEW_DELAY
+    );
     return () => {
       cancelled = true;
       clearTimeout(t);
@@ -136,7 +143,7 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', previe
         if (getState().heroPreview) api.invoke('player:command', { type: 'stop' }).catch(() => {});
       }
     };
-  }, [preview, tmdbOn, onSpot, cur]);
+  }, [preview, tmdbOn, onSpot, cur, lowPower]);
   const heroPreview = useStore((s) => s.heroPreview);
   useEffect(() => {
     if (!heroPreview) setPreviewing(false);
