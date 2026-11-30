@@ -25,6 +25,9 @@ export function videoProps(s = {}, hw = {}) {
     scale: (hw.lowPower && s.upscaling === 'high' ? null : SCALE[s.upscaling]) || SCALE.standard,
     deband: !!s.deband,
     'tone-mapping': TONEMAP[s.toneMapping] || 'auto',
+    // Measuring every HDR frame's brightness is the heaviest part of HDR → SDR on
+    // Intel graphics and makes 4K HDR stutter; off unless asked for.
+    'hdr-compute-peak': s.hdrPeak === 'dynamic' ? 'auto' : 'no',
     deinterlace: s.deinterlace ? 'yes' : 'no',
   };
 }
@@ -69,5 +72,6 @@ export const PICTURE_DEFAULTS = {
   upscaling: 'standard',
   deband: false,
   toneMapping: 'auto',
+  hdrPeak: 'fixed',
   deinterlace: false,
 };

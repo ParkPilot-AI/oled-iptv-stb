@@ -127,6 +127,11 @@ export class Player {
       this.ui.onClosed({ reason: 'replaced', profileId: this.session.profileId, item: this.state?.item, index: this.session.index });
       this.state = null;
     }
+    // Live TV or a trailer after a film: the TV goes back to its usual refresh rate.
+    if (!['movie', 'episode'].includes(items[index]?.kind)) {
+      this._rateKey = null;
+      this.ui.restoreRate?.().catch(() => {});
+    }
     const creds = items.every((it) => it.kind === 'trailer') ? null : await getCredentials(profileId);
     const settings = await getSettings();
     const progress = await getDoc(profileId, 'progress');
@@ -161,8 +166,10 @@ export class Player {
         await mpv.set('ontop', true).catch(() => {});
       }
     }
-    if (mode === 'full') this.ui.showOsd();
-    else this.ui.windowed(mode, this.state?.item || this.session?.items[this.session.index]);
+    if (mode === 'full') {
+      this.ui.showOsd();
+      if (this.state?.info?.fps) this._maybeMatchRate(this.state.info.fps);
+    } else this.ui.windowed(mode, this.state?.item || this.session?.items[this.session.index]);
     if (this.state) {
       this.state.window = mode;
       this._broadcast(true);
@@ -296,6 +303,18 @@ export class Player {
         break;
       case 'container-fps':
         if (v && !info.fps) info.fps = v;
+        if (v) this._maybeMatchRate(v);
+        break;
+      case 'frame-drop-count':
+        info.voDrops = v || 0;
+        info.dropped = (info.voDrops || 0) + (info.decDrops || 0);
+        break;
+      case 'decoder-frame-drop-count':
+        info.decDrops = v || 0;
+        info.dropped = (info.voDrops || 0) + (info.decDrops || 0);
+        break;
+      case 'display-fps':
+        if (v) info.displayFps = v;
         break;
       case 'video-bitrate':
         info.vbitrate = v;
@@ -502,8 +521,26 @@ export class Player {
     }
   }
 
+  /**
+   * Match frame rate (Settings → Picture): films and episodes switch the TV to a
+   * refresh rate their frame rate divides into (23.976 fps → 23.98 Hz), once per
+   * title, only full screen. Put back when playback stops or live TV starts.
+   */
+  _maybeMatchRate(fps) {
+    const s = this.session;
+    const item = this.state?.item;
+    if (!s || !item || !this.ui.matchRate || s.settings.matchRate === 'off') return;
+    if (this.windowMode !== 'full' || !['movie', 'episode'].includes(item.kind)) return;
+    const key = `${item.kind}:${item.id}`;
+    if (this._rateKey === key) return;
+    this._rateKey = key;
+    this.ui.matchRate(fps).catch(() => {});
+  }
+
   async stop({ reason = 'user' } = {}) {
     if (!this.session) return;
+    this._rateKey = null;
+    this.ui.restoreRate?.().catch(() => {});
     this._saveProgress();
     // Finished an episode and stopped (e.g. during the credits): its next episode goes
     // to the front of Continue Watching.
@@ -524,6 +561,7 @@ export class Player {
 
   dispose() {
     this._saveProgress();
+    this.ui.restoreRate?.().catch(() => {});
     this.mpv?.kill();
   }
 }

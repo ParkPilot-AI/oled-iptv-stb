@@ -367,6 +367,8 @@ function StreamInfo({ st }) {
     ['Resolution', i.width ? `${i.width}×${i.height}` : '—'],
     ['Video', i.vcodec || '—'],
     ['Frame rate', i.fps ? `${Number(i.fps).toFixed(2)} fps` : '—'],
+    ['TV refresh', i.displayFps ? `${Number(i.displayFps).toFixed(2)} Hz` : '—'],
+    ['Dropped frames', i.dropped != null ? String(i.dropped) : '—'],
     ['Video bitrate', bitrate(i.vbitrate)],
     ['Audio', `${i.acodec || '—'}${i.channels ? ` · ${i.channels}` : ''}`],
     ['Audio bitrate', bitrate(i.abitrate)],
