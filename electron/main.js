@@ -24,6 +24,7 @@ import * as adult from './adult.js';
 import { createBluetooth } from './bluetooth.js';
 import { pipRect, mpvGeometry, holeFor, videoMargins } from './pip.js';
 import { createKscreenDisplay } from './kscreen.js';
+import { createStorage, driveName } from './storage.js';
 import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
@@ -371,6 +372,13 @@ const player = new Player({
   },
 });
 
+// ---------- USB drives and other external storage (Media section) ----------
+const driveView = (d) => ({ dev: d.dev, name: driveName(d), size: d.size, fstype: d.fstype, mount: d.mount });
+const storage = createStorage({
+  exec: xrandrExec,
+  onChange: (drives, added) => sendMain('storage:changed', { drives: drives.map(driveView), added: added.map(driveView) }),
+});
+
 // ---------- background sync status ("Updating TV guide…") ----------
 const sync = createSyncTracker((ch, data) => sendMain(ch, data));
 catalog.setSyncTracker(sync);
@@ -703,7 +711,17 @@ const handlers = {
   'doc:get': ({ profileId, name }) => store.getDoc(profileId, name),
   'doc:set': ({ profileId, name, data }) => store.setDoc(profileId, name, data),
 
-  'player:play': (args) => player.play(args),
+  'player:play': (args) => {
+    // Local files may only come from a connected drive.
+    if ((args?.items || []).some((it) => it.kind === 'file' && !storage.allowed(it.id))) throw new Error('That file isn’t on a connected drive');
+    return player.play(args);
+  },
+  'storage:drives': async () => (await storage.scan()).map(driveView),
+  'storage:list': ({ path: dir }) => storage.list(dir),
+  'storage:eject': async ({ dev }) => {
+    if (player.session?.items.some((it) => it.kind === 'file')) await player.stop({ reason: 'eject' });
+    return storage.eject(dev);
+  },
   'player:command': (cmd) => player.command(cmd),
   'player:playlist': () => player.session?.items ?? [],
 };
@@ -738,6 +756,7 @@ app.whenReady().then(async () => {
   handleImageProtocol();
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
+  storage.start();
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {

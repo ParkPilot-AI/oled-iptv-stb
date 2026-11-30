@@ -44,3 +44,7 @@ bluez bluez-utils
 
 # Compressed swap in RAM (/etc/systemd/zram-generator.conf).
 zram-generator
+
+# USB & Media: drives mount on their own (udisks2; polkit rule 50-onyx-udisks.rules
+# lets the TV user do it). exFAT/FAT/ext4 are in the kernel; ntfs-3g for NTFS disks.
+udisks2 ntfs-3g

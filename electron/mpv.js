@@ -88,6 +88,7 @@ export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterl
     '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5',
     `--deinterlace=${deinterlace ? 'yes' : 'no'}`,
     '--audio-channels=auto-safe', // pass-through-friendly AC3/EAC3 downmix when needed
+    '--sub-auto=fuzzy', // local files: pick up "Film.en.srt" next to "Film.mkv"
     ...extra,
   ];
 }

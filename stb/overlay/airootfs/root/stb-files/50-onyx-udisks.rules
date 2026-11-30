@@ -1,0 +1,12 @@
+// ONYX box: the TV user ('tv') may mount, unmount and power off USB drives
+// without a password (USB & Media in the app). Nothing else is allowed.
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "tv") return;
+  var id = action.id;
+  if (id.indexOf("org.freedesktop.udisks2.filesystem-mount") === 0 ||
+      id.indexOf("org.freedesktop.udisks2.filesystem-unmount-others") === 0 ||
+      id.indexOf("org.freedesktop.udisks2.eject-media") === 0 ||
+      id.indexOf("org.freedesktop.udisks2.power-off-drive") === 0) {
+    return polkit.Result.YES;
+  }
+});

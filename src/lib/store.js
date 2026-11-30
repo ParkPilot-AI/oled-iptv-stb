@@ -135,6 +135,7 @@ function applyHardwareTuning() {
 
 export async function boot() {
   applyHardwareTuning();
+  refreshDrives();
   const [profiles, settings, viewers] = await Promise.all([api.invoke('profiles:list'), api.invoke('settings:get'), api.invoke('viewers:list')]);
   applyTheme(settings.theme);
   applyScreenFit(settings.overscan);
@@ -407,7 +408,7 @@ export async function watchNow(item) {
 
 export async function resumeEntry(entry) {
   const it = entry.item;
-  if (it.kind === 'movie') return play([it]);
+  if (it.kind === 'movie' || it.kind === 'file') return play([it]);
   try {
     const series = { id: it.seriesId, name: it.seriesName, icon: it.seriesIcon };
     const info = await api.invoke('series:info', { profileId: state.profileId, item: series });
@@ -431,6 +432,18 @@ export async function wake() {
   await api.invoke('system:wake').catch(() => {});
 }
 api.on('sync:status', (sync) => setState({ sync }));
+// ---------- USB drives (USB & Media) ----------
+export async function refreshDrives() {
+  const drives = await api.invoke('storage:drives').catch(() => []);
+  setState({ drives });
+  return drives;
+}
+api.on('storage:changed', ({ drives, added } = {}) => {
+  setState({ drives: drives || [] });
+  const a = (added || [])[0];
+  if (a && state.boot === 'ready') toast(`“${a.name}” connected — open USB & Media in the menu`, 5000);
+});
+
 api.on('power:sleeping', () => setState({ sleeping: true, docked: null, playerFull: false }));
 
 // ---------- power ----------
