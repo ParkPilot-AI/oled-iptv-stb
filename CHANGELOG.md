@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.1
+
+### Fixed
+- **Clock screensaver behind a film.** The menus' idle timer kept running while a video
+  played (the remote talks to the player then), so after a long film Back showed the
+  screensaver and needed a second Back. No screensaver while a video plays full screen or
+  in the mini-player; the timer starts afresh when you return.
+- **"Finish installing the update" never went away.** It still looked for a package only the
+  old GeForce NOW app used. It now checks what the latest update actually needs (the
+  packages in its list that aren't installed, and Bluetooth), says what it will install,
+  and disappears once done.
+
 ## 1.6.0
 
 ### New

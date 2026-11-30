@@ -47,7 +47,10 @@ function MainApp() {
   useEffect(() => configureFeedback(fbSettings || {}), [fbSettings]);
   // While GeForce NOW has the screen, ONYX is hidden: no screensaver or pixel shift.
   const gamesRunning = useStore((s) => s.gamesRunning);
-  const [idle, setIdle] = useIdle(UI_SCREENSAVER_MS, !gamesRunning);
+  // Nor while a video plays (full screen or mini-player): the menus get no key presses
+  // then, so the idle timer would run out behind the film. It starts afresh afterwards.
+  const watching = useStore((s) => s.playerFull || !!s.docked);
+  const [idle, setIdle] = useIdle(UI_SCREENSAVER_MS, !gamesRunning && !watching);
   const idleRef = useRef(idle);
   idleRef.current = idle;
   usePixelShift(rootRef, 120000, !gamesRunning);

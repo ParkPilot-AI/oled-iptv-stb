@@ -253,12 +253,12 @@ function setVideoHole(hole) {
 
 api.on('player:window', ({ mode, item, hole } = {}) => {
   setVideoHole(mode === 'full' ? null : hole);
-  setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero' });
+  setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero', playerFull: mode === 'full' });
 });
 
 api.on('player:closed', async (summary) => {
   setVideoHole(null);
-  setState({ docked: null, heroPreview: false });
+  setState({ docked: null, heroPreview: false, playerFull: false });
   if (summary?.reason === 'replaced') return;
   // Back from a trailer: return to its page with focus on the Trailer button.
   if (summary?.item?.kind === 'trailer' && summary?.window === 'hero') return; // spotlight preview ended
@@ -418,7 +418,7 @@ export async function wake() {
   await api.invoke('system:wake').catch(() => {});
 }
 api.on('sync:status', (sync) => setState({ sync }));
-api.on('power:sleeping', () => setState({ sleeping: true, docked: null }));
+api.on('power:sleeping', () => setState({ sleeping: true, docked: null, playerFull: false }));
 
 // ---------- power ----------
 /** "Power Off": shuts the set-top box down (closes the app on a normal PC). */
