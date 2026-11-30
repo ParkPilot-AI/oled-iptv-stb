@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS = {
   tmdbKey: '', // free key from themoviedb.org (v3 key or v4 read token)
   artSource: 'prefer', // movies/series artwork: prefer (TMDB first) | missing (provider first) | off
   logoSource: 'prefer', // channel logos: prefer (official logos first) | missing (provider first) | off
-  audioDevice: 'auto', // auto | pa:<card>|<profile> (PipeWire) | mpv:<device>
+  audioDevice: 'auto', // auto | pa:<card>|<profile> | sink:<name> (PipeWire) | mpv:<device>
   subMode: 'off', // off | on
   // Picture (mpv video equalizer etc.)
   brightness: 0,

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.1
+
+### New
+- **Tuned for the Beelink EQ14 (Intel N150) and other N100/N150 mini PCs.**
+  - **Sound over HDMI** on these boxes: their audio chip needs `sof-firmware` and
+    `alsa-ucm-conf` (installed by the next update; restart once afterwards). The box picks
+    the HDMI port the TV is plugged into, and Settings → Audio output lists each HDMI port
+    and the headphone jack.
+  - **Low-power tuning**, detected from the processor (N100/N150, Celeron, Pentium Silver,
+    i3-N): "High" upscaling uses Standard so 4K doesn't drop frames, the menus skip the blur
+    effect, and the Movies trailer preview waits a little longer before it starts.
+  - Settings → System shows the box (model, processor, memory) and whether low-power
+    tuning is on.
+- **Box health** checks sound over HDMI and shows AV1 hardware decoding where the chip has
+  it (N100/N150 do; the OptiPlex's UHD 630 doesn't).
+
+### Docs
+- Beelink EQ14 setup: BIOS keys (Del / F7), power-on after a power cut, which ports to use,
+  and what its HDMI 2.0 ports can do.
+
 ## 1.5.0
 
 ### New

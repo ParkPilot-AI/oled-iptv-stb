@@ -112,7 +112,7 @@ const OPTIONS = {
   ],
   upscaling: [
     ['standard', 'Standard'],
-    ['high', 'High quality (more GPU)'],
+    ['high', 'High quality (more GPU; Standard on low-power boxes)'],
     ['fast', 'Fast (weak PCs)'],
   ],
   deband: [
@@ -566,6 +566,19 @@ export function Settings() {
         <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
           <h2>About ONYX</h2>
           <InfoRow label="Version" value={info ? `${info.version}${info.build ? ` · build ${info.build}` : ''} · ${info.platform}` : ''} />
+          {info?.hardware?.cpu && (
+            <InfoRow
+              label="This box"
+              value={[
+                info.hardware.model,
+                info.hardware.cpu,
+                info.hardware.memGb ? `${info.hardware.memGb} GB` : null,
+                info.hardware.lowPower ? 'low-power tuning on' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          )}
           <InfoRow label="mpv" value={info?.mpvPath || 'Not found — see README'} />
           <InfoRow label="yt-dlp (trailers)" value={info ? info.ytdlpPath || 'yt-dlp not found' : ''} />
           <InfoRow label="Credential storage" value={profiles.secureStorage ? 'OS keystore (encrypted)' : 'Obfuscated (no keystore)'} />

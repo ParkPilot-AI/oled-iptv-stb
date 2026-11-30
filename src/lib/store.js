@@ -110,7 +110,20 @@ export function toast(message, ms = 2600) {
 export const confirmDialog = (opts) => new Promise((resolve) => setState({ confirm: { ...opts, resolve } }));
 
 // ---------- boot / profiles ----------
+/** Low-power boxes (N100/N150 class): lighter menu effects, see html.lite in global.css. */
+function applyHardwareTuning() {
+  api
+    .invoke('app:info')
+    .then((i) => {
+      const low = !!i?.hardware?.lowPower;
+      document.documentElement.classList.toggle('lite', low);
+      setState({ lowPower: low });
+    })
+    .catch(() => {});
+}
+
 export async function boot() {
+  applyHardwareTuning();
   const [profiles, settings, viewers] = await Promise.all([api.invoke('profiles:list'), api.invoke('settings:get'), api.invoke('viewers:list')]);
   applyTheme(settings.theme);
   applyScreenFit(settings.overscan);

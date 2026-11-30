@@ -27,6 +27,7 @@ import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
+import { readHardware } from './hardware.js';
 import { createGfnWebWindow } from './gfnweb.js';
 import { createResolutionSwitcher } from './display.js';
 import os from 'node:os';
@@ -454,6 +455,7 @@ const handlers = {
       })(),
       updater: hasUpdater(),
       dataDir: store.dataDir(),
+      hardware: process.platform === 'linux' ? readHardware() : null,
     };
   },
   'app:quit': () => app.quit(),
@@ -674,7 +676,7 @@ app.whenReady().then(async () => {
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {
     const s = await store.getSettings();
-    if (String(s.audioDevice || '').startsWith('pa:')) await audio.applyOutput(s.audioDevice).catch(() => {});
+    if (/^(pa|sink):/.test(String(s.audioDevice || ''))) await audio.applyOutput(s.audioDevice).catch(() => {});
   };
   setTimeout(applySavedAudio, 4000);
   setTimeout(applySavedAudio, 25000);

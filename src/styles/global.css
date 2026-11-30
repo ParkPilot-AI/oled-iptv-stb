@@ -2492,3 +2492,12 @@ small {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* ---------- Low-power boxes (Intel N100/N150 class): lighter effects ---------- */
+html.lite .hint-bar {
+  backdrop-filter: none;
+  background: rgba(10, 10, 12, 0.94);
+}
+html.lite .spot-backdrop img {
+  transition-duration: 0.35s;
+}
