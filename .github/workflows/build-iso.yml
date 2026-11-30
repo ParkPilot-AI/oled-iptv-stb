@@ -52,6 +52,17 @@ jobs:
       - name: Checksums
         run: sudo chown -R "$USER" stb/out && cd stb/out && sha256sum *.iso oled-iptv-app.tar.zst | tee SHA256SUMS
 
+      - name: Check release file sizes
+        # GitHub rejects release files of 2 GiB or more (and a failed upload leaves no release).
+        run: |
+          ls -l stb/out
+          for f in stb/out/*.iso stb/out/oled-iptv-app.tar.zst; do
+            size=$(stat -c %s "$f")
+            echo "$f: $((size / 1048576)) MiB"
+            if (( size >= 2147483648 )); then echo "::error::$f is $((size / 1048576)) MiB — GitHub's limit is 2048 MiB. Move optional packages out of packages.txt."; exit 1; fi
+            if (( size >= 2040109465 )); then echo "::warning::$f is over 95% of GitHub's 2 GiB limit."; fi
+          done
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

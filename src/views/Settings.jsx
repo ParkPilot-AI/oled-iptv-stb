@@ -342,6 +342,7 @@ function DisplaySystemRow({ info }) {
     });
     if (!ok) return;
     try {
+      if (!wl) toast('Downloading the Wayland session — this can take a few minutes. The box restarts when it’s ready.');
       await api.invoke('system:session:set', { session: to });
       await api.invoke('system:reboot');
     } catch (e) {

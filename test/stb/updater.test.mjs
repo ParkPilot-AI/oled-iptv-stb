@@ -263,9 +263,31 @@ test('provision retires the GeForce NOW app: its files and the packages only it 
 
 test('session: chooses the display system for the next start (strict values only)', { skip }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stbsess-'));
-  const run = (...a) => spawnSync('bash', [SCRIPT, 'session', ...a], { env: { ...process.env, STB_ROOT: root }, encoding: 'utf8' });
+  // Wayland's packages come from the app's stb-system/packages-wayland.txt, via a fake pacman.
+  const app = path.join(root, 'app');
+  fs.mkdirSync(path.join(app, 'stb-system'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'stb-system', 'packages-wayland.txt'), '# x\nkwin libkscreen\n');
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, 'pacman'),
+    `#!/bin/sh\necho "pacman $*" >> "${root}/calls"\ncase "$1" in -T) shift; for p in "$@"; do grep -qx "$p" "${root}/installed" 2>/dev/null || echo "$p"; done ;; -Su) shift; for p in "$@"; do case "$p" in -*) ;; *) echo "$p" >> "${root}/installed" ;; esac; done ;; esac\n`,
+    { mode: 0o755 }
+  );
+  const env = {
+    ...process.env,
+    STB_ROOT: root,
+    STB_APP_DIR: app,
+    STB_PATH_PREFIX: bin,
+    STB_LOCK: path.join(root, 'lock'),
+    STB_UPDATE_LOG: path.join(root, 'log'),
+  };
+  const run = (...a) => spawnSync('bash', [SCRIPT, 'session', ...a], { env, encoding: 'utf8' });
   assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
   assert.deepEqual(JSON.parse(run('wayland').stdout), { ok: true, session: 'wayland' });
+  assert.match(fs.readFileSync(path.join(root, 'calls'), 'utf8'), /pacman -Su --needed --noconfirm kwin libkscreen/);
+  assert.deepEqual(JSON.parse(run('wayland').stdout), { ok: true, session: 'wayland' }); // already installed: no download
+  assert.equal(fs.readFileSync(path.join(root, 'calls'), 'utf8').match(/-Su /g).length, 1);
   assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
   assert.equal(fs.statSync(path.join(root, 'etc/stb/session')).mode & 0o777, 0o644); // the login shell reads it
   const bad = run('wayland; reboot');
