@@ -101,6 +101,33 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 7. Box health
 
+## Releases: where the installer is downloaded from
+
+GitHub release files must be under 2 GiB, and the installer ISO is close to that. Each release therefore puts the **ISO in Cloudflare R2** (bucket `onyx-tv`, free downloads) and keeps the **box update files on GitHub** (`oled-iptv-app.tar.zst`, `app-version.txt`, `SHA256SUMS` — "Update system" is unchanged). The release notes link to the ISO. Until R2 is configured, the ISO is still attached to the GitHub release as before.
+
+In the bucket, under `installers/`:
+
+- `onyx-installer-<date>-<time>.iso`: each build. The newest 2 are kept.
+- `onyx-installer-latest.iso`: always the newest, so its link never changes.
+- `latest.json`: version, file name, links, size and SHA-256 of the newest.
+
+**One-time setup** (GitHub → the repo → Settings → Secrets and variables → Actions):
+
+| Name | Kind | Value |
+|---|---|---|
+| `R2_ACCOUNT_ID` | Secret | Cloudflare account ID (R2 overview page, right-hand side) |
+| `R2_ACCESS_KEY_ID` | Secret | From an R2 API token with **Object Read & Write** on `onyx-tv` |
+| `R2_SECRET_ACCESS_KEY` | Secret | The same token's secret |
+| `R2_PUBLIC_URL` | Variable | The bucket's public address, e.g. `https://pub-….r2.dev` (or a custom domain) |
+
+**Website (Netlify):** one line in the site's `_redirects` file gives a link on your own domain that always serves the newest installer:
+
+```
+/download/onyx-installer.iso  https://pub-….r2.dev/installers/onyx-installer-latest.iso  302
+```
+
+The download page can read `…/installers/latest.json` for the version and size.
+
 ## Wayland with HDR (experimental)
 
 **Settings → System → Display system** switches the box between *Classic (X11)* and *Wayland · HDR (experimental)*; the box restarts. The first switch downloads the session's packages (`packages-wayland.txt`: KWin, libkscreen, Xwayland — a few minutes, needs internet); they aren't on the installer ISO, which must stay under GitHub's 2 GB limit for release files. The Wayland session runs KWin on its own (no desktop) with ONYX as its only app:
