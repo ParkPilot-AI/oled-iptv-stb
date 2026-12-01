@@ -36,7 +36,11 @@ s3() { aws s3 --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
 
 echo "Uploading $(basename "$iso") ($(( $(stat -c %s "$iso") / 1048576 )) MiB) as installers/$name"
 s3 cp "$iso" "s3://$BUCKET/installers/$name" --only-show-errors --content-type application/x-iso9660-image
-s3 cp "s3://$BUCKET/installers/$name" "s3://$BUCKET/installers/onyx-installer-latest.iso" --only-show-errors
+# Server-side copy. --copy-props none: for large (multipart) copies the CLI otherwise
+# asks for the object's tags, which R2 doesn't implement (GetObjectTagging).
+s3 cp "s3://$BUCKET/installers/$name" "s3://$BUCKET/installers/onyx-installer-latest.iso" --only-show-errors \
+  --copy-props none --content-type application/x-iso9660-image ||
+  echo "::warning::Couldn't update onyx-installer-latest.iso; the dated installer and latest.json are fine."
 
 jq -n \
   --arg version "$(cat stb/out/app-version.txt 2>/dev/null || echo "$tag")" \
