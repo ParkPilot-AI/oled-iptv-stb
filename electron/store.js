@@ -163,6 +163,11 @@ export const DEFAULT_SETTINGS = {
   deband: false,
   toneMapping: 'auto', // auto | natural | bright (HDR → SDR)
   hdrPeak: 'fixed', // fixed | dynamic: measure each HDR frame (smoother off)
+  // Remote (Settings → Remote buttons): what the logo button does, and the learned
+  // codes of a logo button that isn't recognised by default.
+  remoteLogo: 'search', // search | live | favorites | settings | sleep
+  remoteLogoCode: null, // Linux input code (electron/remote.js)
+  remoteLogoKey: null, // or the key name the window gets
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR

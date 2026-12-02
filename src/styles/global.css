@@ -2557,3 +2557,28 @@ html.wl.has-hole #root {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Settings → Remote buttons */
+.remote-buttons {
+  width: min(52rem, 90vw);
+}
+.remote-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1.2rem;
+}
+.remote-table th {
+  text-align: left;
+  white-space: nowrap;
+  padding: 0.45rem 1.5rem 0.45rem 0;
+  font-weight: 700;
+  vertical-align: top;
+}
+.remote-table td {
+  padding: 0.45rem 0;
+  color: var(--muted);
+}
+.remote-last {
+  margin-bottom: 1.2rem;
+  font-size: 1.1rem;
+}

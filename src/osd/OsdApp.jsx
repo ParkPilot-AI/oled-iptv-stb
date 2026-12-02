@@ -76,6 +76,8 @@ export default function OsdApp() {
   useEffect(() => applyTheme(st?.theme), [st?.theme]);
   const [visible, setVisible] = useState(true);
   const [showInfo, setShowInfo] = useState(false);
+  // Audio & subtitles menu (the remote's ≡ button): index of the highlighted row, or null.
+  const [menuAt, setMenuAt] = useState(null);
   const [digits, setDigits] = useState('');
   const [note, setNote] = useState(null);
   const [saver, setSaver] = useState(false);
@@ -181,6 +183,17 @@ export default function OsdApp() {
         setSaver(false);
         return;
       }
+      // Audio & subtitles menu: ▲▼ choose, OK picks, Back / ≡ close.
+      if (menuAt != null) {
+        const rows = trackRows(s);
+        if (action === 'up' || action === 'down') setMenuAt((i) => (i + (action === 'down' ? 1 : rows.length - 1)) % rows.length);
+        else if (action === 'enter') {
+          const r = rows[menuAt];
+          if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
+        } else if (action === 'back' || action === 'menu') setMenuAt(null);
+        e.preventDefault?.();
+        return;
+      }
       // Channel surf / glass guide take ▲▼◀ (and OK/Back while open).
       if (!digits && navRef.current.handle(action, e)) {
         clearTimeout(hideT.current);
@@ -281,6 +294,26 @@ export default function OsdApp() {
         case 'info':
           setShowInfo((v) => !v);
           break;
+        case 'menu': {
+          const rows = trackRows(s);
+          if (!rows.length) flash('No audio or subtitle choices for this stream');
+          else
+            setMenuAt(
+              Math.max(
+                0,
+                rows.findIndex((r) => r.selected)
+              )
+            );
+          break;
+        }
+        // Home / logo button: keep watching in the mini-player and open the menus there.
+        case 'home':
+        case 'logo':
+        case 'guide':
+          if (s.kind === 'trailer') cmd({ type: 'stop' });
+          else cmd({ type: 'dock' });
+          api.invoke('ui:navigate', { to: action }).catch(() => {});
+          break;
         case 'audio':
           cmd({ type: 'cycle-audio' }).then((r) => flash(r?.message || 'Audio track changed'));
           break;
@@ -295,7 +328,7 @@ export default function OsdApp() {
       }
       e.preventDefault?.();
     },
-    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff]
+    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt]
   );
 
   // Controller buttons arrive as key events (A = OK, B = Back, D-pad = arrows).
@@ -347,6 +380,7 @@ export default function OsdApp() {
       {digits && <ChannelBadge digits={digits} playlist={liveNav.playlist} />}
       {note && <div className="osd-note">{note}</div>}
       {showInfo && <StreamInfo st={st} />}
+      {menuAt != null && <TrackMenu rows={trackRows(st)} at={menuAt} />}
       {visible && <div className="osd-clock">{clock(now)}</div>}
       {liveNav.surf != null && <SurfBanner nav={liveNav} current={it} />}
       {liveNav.guide != null && <GlassGuide nav={liveNav} currentIndex={st.index} />}
@@ -357,6 +391,41 @@ export default function OsdApp() {
           <Icon name="pause" size="3rem" />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Rows of the audio & subtitles menu: audio tracks, then "Off" and the subtitle tracks. */
+function trackRows(st) {
+  const t = st?.tracks || { audio: [], sub: [] };
+  const label = (x, n) =>
+    [x.title || (x.lang ? x.lang.toUpperCase() : `Track ${n}`), x.lang && x.title ? x.lang.toUpperCase() : '', x.codec].filter(Boolean).join(' · ');
+  const audio = t.audio.length > 1 ? t.audio.map((x, n) => ({ type: 'audio', id: x.id, label: label(x, n + 1), selected: x.selected })) : [];
+  const sub = t.sub.length
+    ? [
+        { type: 'sub', id: null, label: 'Off', selected: !t.sub.some((x) => x.selected) },
+        ...t.sub.map((x, n) => ({ type: 'sub', id: x.id, label: label(x, n + 1), selected: x.selected })),
+      ]
+    : [];
+  return [...audio, ...sub];
+}
+
+function TrackMenu({ rows, at }) {
+  let last = null;
+  return (
+    <div className="osd-tracks">
+      {rows.map((r, i) => {
+        const head = r.type !== last ? <h3 key={`h-${r.type}`}>{r.type === 'audio' ? 'Audio' : 'Subtitles'}</h3> : null;
+        last = r.type;
+        return [
+          head,
+          <div key={`${r.type}-${r.id}`} className={`osd-track ${i === at ? 'is-at' : ''} ${r.selected ? 'is-on' : ''}`}>
+            <span className="osd-track-tick">{r.selected ? '✓' : ''}</span>
+            {r.label}
+          </div>,
+        ];
+      })}
+      <p className="osd-tracks-hint">▲▼ choose · OK select · Back close</p>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { createBluetooth } from './bluetooth.js';
 import { pipRect, mpvGeometry, holeFor, videoMargins } from './pip.js';
 import { createKscreenDisplay } from './kscreen.js';
 import { createStorage, driveName } from './storage.js';
+import { startRemote } from './remote.js';
 import { createPhoneLogin } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
@@ -389,6 +390,23 @@ const player = new Player({
   },
 });
 
+// ---------- TV remote buttons the display system can't pass on (electron/remote.js) ----------
+// Full-screen playback: to the player overlay (like mpv's own keys). Otherwise: to
+// the menus. Not while GeForce NOW has the screen.
+let remote = null;
+function startRemoteBridge(logoCode) {
+  remote = startRemote({
+    logoCode,
+    onKey: (ev) => {
+      if (gfnWebWin && !gfnWebWin.isDestroyed()) return;
+      if (osdWin && !osdWin.isDestroyed() && osdWin.isVisible() && player.windowMode === 'full') {
+        if (ev.type === 'keydown') osdWin.webContents.send('player:key', ev.key);
+      } else sendMain('remote:key', ev);
+    },
+    onRaw: (ev) => sendMain('remote:raw', ev),
+  });
+}
+
 // ---------- USB drives and other external storage (Media section) ----------
 const driveView = (d) => ({ dev: d.dev, name: driveName(d), size: d.size, fstype: d.fstype, mount: d.mount });
 const storage = createStorage({
@@ -599,6 +617,7 @@ const handlers = {
     patch = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => !adult.PROTECTED_KEYS.includes(k)));
     if ('audioDevice' in patch) await audio.applyOutput(patch.audioDevice);
     const s = await store.updateSettings(patch);
+    if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
     if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
     if ('theme' in patch) {
       // Each household profile keeps its own theme.
@@ -714,6 +733,11 @@ const handlers = {
     for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
     return runHelper(['session-run', s]);
   },
+  // The player overlay's Home / logo buttons: the menus go there (player docked).
+  'ui:navigate': ({ to } = {}) => {
+    if (['home', 'guide', 'logo'].includes(to)) sendMain('ui:navigate', { to });
+    return true;
+  },
   // First key press in the Wayland session: the picture works, so no fallback.
   'session:alive': () => {
     if (WAYLAND) fs.rmSync(path.join(SESSION_STATE, 'wayland-fails'), { force: true });
@@ -792,6 +816,7 @@ app.whenReady().then(async () => {
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();
+  store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode));
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {

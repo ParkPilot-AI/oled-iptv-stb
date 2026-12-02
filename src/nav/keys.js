@@ -3,7 +3,14 @@ import { useEffect, useRef } from 'react';
 import { move } from './spatial.js';
 import { feedback } from '../lib/feedback.js';
 
+// Keys learned in Settings → Remote buttons (e.g. the remote's logo button): key → action.
+let overrides = {};
+export function setKeyOverrides(map) {
+  overrides = map && typeof map === 'object' ? { ...map } : {};
+}
+
 export function keyAction(e) {
+  if (e.key && overrides[e.key]) return overrides[e.key];
   switch (e.key) {
     case 'ArrowUp':
       return 'up';
@@ -57,9 +64,28 @@ export function keyAction(e) {
       return 'mute';
     case 'f':
     case 'F':
+    case 'BrowserFavorites':
       return 'fav';
+    // TV-remote buttons (some arrive through electron/remote.js).
+    case 'BrowserHome':
+    case 'GoHome':
+    case 'HomePage':
+      return 'home';
+    case 'ContextMenu':
+    case 'Menu':
+      return 'menu';
+    case 'OnyxLogo':
+    case 'BrowserSearch':
+      return 'logo';
+    case 'Guide':
+      return 'guide';
+    case 'Subtitle':
+      return 'subs';
+    case 'AudioTrack':
+      return 'audio';
     case 'i':
     case 'I':
+    case 'Info':
       return 'info';
     case 'a':
     case 'A':

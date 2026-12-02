@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.5
+
+- **TV remote support: every button does something.** Home opens the Home screen (a playing video moves to the mini-player). ≡ jumps between the side menu and the page, and while watching opens an audio & subtitle menu. ▷‖ on a poster or channel plays it. ■ stops. i shows stream info / trailer preview. The logo button opens Search by default — choose Live TV, Favourites, Settings or Sleep in Settings → General.
+- Buttons X11 never delivers (Info, Guide, the logo key, codes above 247) are read directly from the remote's input device and de-duplicated against the window's own key events.
+- Settings → General → **Remote buttons**: what each button does, a live "last button pressed" tester, and learning of an unrecognised logo button.
+
 ## 1.7.4
 
 ### Removed
