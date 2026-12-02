@@ -49,7 +49,7 @@ for v in "${ladder[@]}"; do
   # KWin 6.8.3 crashes picking a screen mode on TVs that offer interlaced and
   # progressive modes (KDE bug 529143, fixed in 6.8.4). Every setup hits it.
   if grep -q 'chooseMode' <<<"$trace"; then
-    echo "==== known KWin $(kwin_wayland --version 2>/dev/null | awk '{print $2}') bug with this TV (KDE bug 529143): fixed in KWin 6.8.4. Run Update system once it is out, then try Wayland again."
+    echo "==== known KWin $(kwin_wayland --version 2>/dev/null | awk '{print $2}') bug with this TV (KDE bug 529143): fixed in KWin 6.8.4. Switch Display system to Wayland again: it installs the fix."
     break
   fi
 done

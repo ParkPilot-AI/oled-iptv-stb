@@ -1,0 +1,39 @@
+# Builds Arch's kwin with the fix for KDE bug 529143 and attaches it to the
+# "kwin-hotfix" release (never marked latest, so app updates ignore it).
+# The box installs it from there when switching to Wayland (stb-update kwin_hotfix).
+name: KWin hotfix package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['stb/kwin-hotfix/**', '.github/workflows/kwin-hotfix.yml']
+  pull_request:
+    paths: ['stb/kwin-hotfix/**', '.github/workflows/kwin-hotfix.yml']
+permissions:
+  contents: write
+concurrency:
+  group: kwin-hotfix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build kwin with the patch
+        run: bash stb/kwin-hotfix/build.sh
+      - name: Publish to the kwin-hotfix release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pacman -S --noconfirm --needed github-cli >/dev/null
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          f=$(ls stb/kwin-hotfix/out/kwin-*.pkg.tar.zst | grep -v debug | head -n1)
+          gh release view kwin-hotfix >/dev/null 2>&1 ||
+            gh release create kwin-hotfix --prerelease --latest=false --title "KWin hotfix (KDE bug 529143)" \
+              --notes "Arch's kwin 6.8.3-3 plus the upstream fix for KDE bug 529143. Installed by the box only while Arch ships 6.8.3-3."
+          gh release upload kwin-hotfix "$f" --clobber
+          # Name the box looks for, whatever the exact build file name is.
+          cp "$f" kwin-hotfix.pkg.tar.zst && gh release upload kwin-hotfix kwin-hotfix.pkg.tar.zst --clobber
