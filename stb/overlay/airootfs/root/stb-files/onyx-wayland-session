@@ -6,4 +6,5 @@ export ONYX_SESSION=wayland
 # KWin hides HDR on Intel graphics by default (i915 colour-space quirks); the box opts in.
 export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1
 export ELECTRON_OZONE_PLATFORM_HINT=wayland
+echo "==== $(date -u) Wayland session start (kwin $(kwin_wayland --version 2>/dev/null | head -n1))"
 exec dbus-run-session kwin_wayland --drm --xwayland --exit-with-session=/usr/local/bin/onyx-wayland-apps

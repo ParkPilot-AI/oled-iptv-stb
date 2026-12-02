@@ -339,6 +339,7 @@ function DisplaySystemRow({ info }) {
       <Action label="Display system" value={wl ? 'Wayland · HDR (experimental)' : 'Classic (X11)'} onSelect={() => setOpen(true)} />
       {open && <JobModal job={wl ? 'session-x11' : 'session-wayland'} onClose={() => setOpen(false)} />}
       {info.sessionFellBack && !wl && <InfoRow label="" value="Wayland didn’t start, so the box went back to Classic." />}
+      {info.sessionFellBack && !wl && info.sessionLog?.length > 0 && <pre className="session-log">{info.sessionLog.join('\n')}</pre>}
     </>
   );
 }

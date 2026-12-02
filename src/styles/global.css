@@ -2545,3 +2545,15 @@ html.wl.has-hole #root {
   font-size: 0.8rem;
   font-weight: 700;
 }
+
+/* Settings → System: why the Wayland session didn't start */
+.session-log {
+  margin: 0.2rem 0 0.8rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
