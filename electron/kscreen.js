@@ -28,7 +28,9 @@ export function parseKscreen(json) {
     rate: Number(m.refreshRate ?? m.refresh_rate) || 0,
   }));
   const current = modes.find((m) => m.id === String(o.currentModeId)) || null;
-  return { name: o.name, current, modes, scale: Number(o.scale) || 1 };
+  // kscreen-doctor lists "hdr" only when KWin can drive this TV in HDR (the TV's EDID
+  // offers HDR10 and BT.2020, and the driver has the connector properties for it).
+  return { name: o.name, current, modes, scale: Number(o.scale) || 1, hdrCapable: 'hdr' in o, hdr: !!o.hdr };
 }
 
 /** The mode at the current resolution whose rate best suits `fps` (null: stay). */
@@ -105,6 +107,8 @@ export function restoreArgs(saved) {
 export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let film = null; // { name, mode, hdr } as it was before the film
   let games = null;
+  // What happened to the last HDR film's request: on | tv (TV doesn't offer HDR) | failed.
+  let hdrStatus = null;
   let busy = Promise.resolve();
   const queue = (fn) => (busy = busy.then(fn, fn));
   const query = async () => {
@@ -122,10 +126,19 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
         const info = await query();
         if (!info) return false;
         const mode = modeForRate(info, fps);
-        const wantHdr = !!hdr && !film?.hdr;
-        const args = filmArgs(info.name, { mode, hdr: wantHdr });
-        if (!(await apply(args))) return false;
-        film = { name: info.name, mode: film?.mode || (mode ? info.current : null), hdr: film?.hdr || wantHdr };
+        if (hdr && !info.hdrCapable) hdrStatus = 'tv';
+        const wantHdr = !!hdr && info.hdrCapable && !info.hdr && !film?.hdr;
+        let args = filmArgs(info.name, { mode, hdr: wantHdr });
+        let hdrDone = wantHdr;
+        if (!(await apply(args))) {
+          // HDR refused: still switch the refresh rate on its own.
+          if (!wantHdr) return false;
+          hdrStatus = 'failed';
+          hdrDone = false;
+          args = filmArgs(info.name, { mode });
+          if (!(await apply(args))) return false;
+        } else if (hdr && info.hdrCapable) hdrStatus = 'on';
+        film = { name: info.name, mode: film?.mode || (mode ? info.current : null), hdr: film?.hdr || hdrDone };
         await settle(1500); // the TV re-syncs
         return true;
       }),
@@ -133,10 +146,15 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
       queue(async () => {
         const args = restoreArgs(film);
         film = null;
+        hdrStatus = null;
         return apply(args);
       }),
     get switched() {
       return !!film;
+    },
+    /** The last HDR film's outcome: 'on' | 'tv' | 'failed' | null. */
+    get hdrStatus() {
+      return hdrStatus;
     },
     to1080: () =>
       queue(async () => {

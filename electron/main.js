@@ -343,7 +343,10 @@ const player = new Player({
   resourcesPath: process.resourcesPath,
   session: WAYLAND ? 'wayland' : 'x11',
   // Films: refresh rate (and, on Wayland, HDR) — see Player._maybeMatchRate.
-  matchRate: boxDisplay ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }) : fps ? rates.match(fps) : Promise.resolve(false)) : null,
+  // Resolves to { hdr: 'on' | 'tv' | 'failed' } on Wayland, for Stream info.
+  matchRate: boxDisplay
+    ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }).then(() => ({ hdr: hdr ? kdisp.hdrStatus : null })) : fps ? rates.match(fps) : Promise.resolve(false))
+    : null,
   restoreRate: async () => (kdisp ? (kdisp.switched ? kdisp.restoreFilm() : false) : rates.switched ? rates.restore() : false),
   videoMargins: (mode) => videoMargins(holeFor(mode, displayOf())),
   pipGeometry(mode) {

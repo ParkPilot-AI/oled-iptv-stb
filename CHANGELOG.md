@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.4
+
+- Stream info shows **HDR to the TV** for HDR films: On, or why not: the TV isn't offering HDR on this HDMI input, the TV refused the switch, the setting is off, or the box is on Classic (X11).
+- If HDR can't be switched on, the refresh rate still changes on its own (it used to be skipped along with HDR).
+
 ## 1.8.3
 
 - GeForce NOW: **Home** on the remote goes back to ONYX, whichever name the remote gives its Home key, and even if the game page swallows the key (it's also read straight from the remote).
