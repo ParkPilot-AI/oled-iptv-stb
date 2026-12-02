@@ -336,7 +336,17 @@ function DisplaySystemRow({ info }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Action label="Display system" value={wl ? 'Wayland · HDR (experimental)' : 'Classic (X11)'} onSelect={() => setOpen(true)} />
+      <Action
+        label="Display system"
+        value={
+          !wl
+            ? 'Classic (X11)'
+            : ['plain', 'defaults'].includes(info.sessionVariant)
+              ? 'Wayland · no HDR on this box (experimental)'
+              : 'Wayland · HDR (experimental)'
+        }
+        onSelect={() => setOpen(true)}
+      />
       {open && <JobModal job={wl ? 'session-x11' : 'session-wayland'} onClose={() => setOpen(false)} />}
       {info.sessionFellBack && !wl && <InfoRow label="" value="Wayland didn’t start, so the box went back to Classic." />}
       {info.sessionFellBack && !wl && info.sessionLog?.length > 0 && <pre className="session-log">{info.sessionLog.join('\n')}</pre>}

@@ -87,8 +87,9 @@ function sessionLogTail() {
         .map((l) => l.trim())
         .filter(Boolean);
       if (lines.length < 2) continue;
-      const bad = lines.filter((l) => /error|fail|fatal|cannot|could not|couldn't|abort|denied|not found|no such/i.test(l));
-      return (bad.length ? bad : lines).slice(-4).map((l) => l.slice(0, 200));
+      // Each setup's outcome and the top of its crash's stack trace (onyx-wayland-session).
+      const key = lines.filter((l) => /^==== .*(exited|every setup)|^#[0-4] |error|fatal|cannot|could not|denied|no such/i.test(l));
+      return (key.length ? key : lines).slice(-12).map((l) => l.slice(0, 160));
     } catch {}
   }
   return null;
@@ -533,6 +534,17 @@ const handlers = {
       session: WAYLAND ? 'wayland' : process.platform === 'linux' ? 'x11' : null,
       sessionFellBack: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')),
       sessionLog: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')) ? sessionLogTail() : null,
+      // Which setup the Wayland session runs with (onyx-wayland-session): full / hdr = HDR on
+      // Intel allowed; plain / defaults = it only ran without it.
+      sessionVariant: WAYLAND
+        ? (() => {
+            try {
+              return fs.readFileSync(path.join(SESSION_STATE, 'wayland-variant'), 'utf8').trim() || null;
+            } catch {
+              return null;
+            }
+          })()
+        : null,
     };
   },
   'app:quit': () => app.quit(),
