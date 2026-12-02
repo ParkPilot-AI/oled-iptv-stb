@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.3
+
+### Fixed
+- **Wayland crashed at start on the box** (KWin 6.8.3 stopped within a second, every time).
+  The Wayland start now tries safer setups one after another and remembers the first that
+  runs: with Xwayland and HDR, then HDR without Xwayland (ONYX doesn't need it), then
+  without HDR, then with KDE's default settings. Each crash's stack trace goes into the log,
+  and Settings → System shows the outcome. If it only runs without HDR, Display system says
+  "no HDR on this box".
+
 ## 1.7.2
 
 ### Changed

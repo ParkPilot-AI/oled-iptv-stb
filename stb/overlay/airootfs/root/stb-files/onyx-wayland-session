@@ -1,10 +1,51 @@
-#!/bin/sh
+#!/bin/bash
 # ONYX on Wayland: KWin on its own (no Plasma desktop), ONYX as its only client.
-# Chosen in Settings → System → Display system; started by ~/.bash_profile.
-export XDG_SESSION_TYPE=wayland
-export ONYX_SESSION=wayland
-# KWin hides HDR on Intel graphics by default (i915 colour-space quirks); the box opts in.
-export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1
-export ELECTRON_OZONE_PLATFORM_HINT=wayland
-echo "==== $(date -u) Wayland session start (kwin $(kwin_wayland --version 2>/dev/null | head -n1))"
-exec dbus-run-session kwin_wayland --drm --xwayland --exit-with-session=/usr/local/bin/onyx-wayland-apps
+# Chosen in Settings → System → Display system; started by ~/.bash_profile, which
+# sends this script's output to ~/.local/state/onyx/wayland-session.log.
+#
+# KWin can crash at start-up on some Intel boxes. Rather than give up, this tries
+# a ladder of setups, from full to safest, and remembers the first that runs:
+#   full      Xwayland + HDR on Intel (KWIN_DRM_ALLOW_INTEL_COLORSPACE)
+#   hdr       HDR on Intel, no Xwayland (ONYX doesn't need X11)
+#   plain     neither (no HDR on Intel graphics)
+#   defaults  as plain, with KDE's default settings instead of ONYX's KWin config
+#             (diagnostic: if only this runs, ONYX's config is the trigger)
+# Each crash's stack trace (from systemd-coredump) goes into the log.
+state=$HOME/.local/state/onyx
+mkdir -p "$state"
+export XDG_SESSION_TYPE=wayland ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+# Which stage KWin reached before a crash.
+export QT_LOGGING_RULES="kwin_core.debug=true;kwin_wayland_drm.debug=true;kwin_xwl.debug=true"
+
+ladder=(full hdr plain defaults)
+saved=$(cat "$state/wayland-variant" 2>/dev/null)
+[[ " ${ladder[*]} " == *" $saved "* ]] && ladder=("$saved" "${ladder[@]/$saved/}")
+
+echo "==== $(date -u) Wayland session start ($(kwin_wayland --version 2>/dev/null | head -n1))"
+for v in "${ladder[@]}"; do
+  [[ -n $v ]] || continue
+  args=(--drm)
+  unset KWIN_DRM_ALLOW_INTEL_COLORSPACE XDG_CONFIG_HOME
+  case $v in
+    full) args+=(--xwayland); export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1 ;;
+    hdr) export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1 ;;
+    defaults) mkdir -p "$state/kwin-defaults"; export XDG_CONFIG_HOME=$state/kwin-defaults ;;
+  esac
+  echo "==== try: $v (kwin_wayland ${args[*]})"
+  start=$(date +%s)
+  dbus-run-session kwin_wayland "${args[@]}" --exit-with-session=/usr/local/bin/onyx-wayland-apps
+  rc=$? dur=$(($(date +%s) - start))
+  echo "==== $v: kwin exited with status $rc after ${dur}s"
+  if ((dur >= ${ONYX_WL_MIN_RUN:-30})); then
+    # It ran: this setup works here. (A later exit is a normal end or a crash
+    # during use — the console login starts things again either way.)
+    echo "$v" > "$state/wayland-variant"
+    exit "$rc"
+  fi
+  sleep 1
+  coredumpctl info --no-pager -1 kwin_wayland 2>/dev/null | sed -n '/Stack trace of thread/,/^$/p' | head -n 25 | sed 's/^/    /'
+  sleep 1
+done
+echo "==== every setup crashed; the box goes back to Classic"
+rm -f "$state/wayland-variant"
+exit 1
