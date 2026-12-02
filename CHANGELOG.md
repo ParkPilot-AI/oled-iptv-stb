@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.6
+
+- Wayland: KWin 6.8.3 crashes on start with TVs that offer interlaced modes (KDE bug 529143, fixed in KWin 6.8.4). The session now recognises this crash, stops retrying setups that can't help, and Settings says plainly that KWin 6.8.4 fixes it — run Update system once Arch ships it, then switch to Wayland again.
+
 ## 1.7.5
 
 - **TV remote support: every button does something.** Home opens the Home screen (a playing video moves to the mini-player). ≡ jumps between the side menu and the page, and while watching opens an audio & subtitle menu. ▷‖ on a poster or channel plays it. ■ stops. i shows stream info / trailer preview. The logo button opens Search by default — choose Live TV, Favourites, Settings or Sleep in Settings → General.

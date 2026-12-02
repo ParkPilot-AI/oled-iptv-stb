@@ -89,6 +89,9 @@ function sessionLogTail() {
         .filter(Boolean);
       if (lines.length < 2) continue;
       // Each setup's outcome and the top of its crash's stack trace (onyx-wayland-session).
+      // A known bug the ladder recognised says it all.
+      const known = lines.filter((l) => /^==== known /.test(l));
+      if (known.length) return known.slice(-1).map((l) => l.replace(/^==== /, ''));
       const key = lines.filter((l) => /^==== .*(exited|every setup)|^#[0-4] |error|fatal|cannot|could not|denied|no such/i.test(l));
       return (key.length ? key : lines).slice(-12).map((l) => l.slice(0, 160));
     } catch {}
