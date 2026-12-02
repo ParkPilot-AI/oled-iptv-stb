@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.3
+
+- GeForce NOW: **Home** on the remote goes back to ONYX, whichever name the remote gives its Home key, and even if the game page swallows the key (it's also read straight from the remote).
+- Removed the "Remote logo button" setting and the logo-learning option: the logo on this remote is printed, not a button.
+
 ## 1.8.2
 
 - Settings → Picture → Screen fit now goes in 2.5% steps (2.5%, 5%, 7.5%, 10%, 12.5%, 15%).

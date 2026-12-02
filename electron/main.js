@@ -33,7 +33,7 @@ import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { readHardware } from './hardware.js';
 import { packagesFrom, provisionSummary } from './provision.js';
-import { createGfnWebWindow } from './gfnweb.js';
+import { createGfnWebWindow, REMOTE_HOME_CODES } from './gfnweb.js';
 import { createResolutionSwitcher, createRateMatcher } from './display.js';
 import os from 'node:os';
 import dns from 'node:dns';
@@ -407,7 +407,14 @@ function startRemoteBridge(logoCode) {
         if (ev.type === 'keydown') osdWin.webContents.send('player:key', ev.key);
       } else sendMain('remote:key', ev);
     },
-    onRaw: (ev) => sendMain('remote:raw', ev),
+    onRaw: (ev) => {
+      // Home on the remote leaves GeForce NOW even if the page swallowed the key.
+      if (gfnWebWin && !gfnWebWin.isDestroyed()) {
+        if (REMOTE_HOME_CODES.has(ev.code)) gfnWebWin.close();
+        return;
+      }
+      sendMain('remote:raw', ev);
+    },
   });
 }
 

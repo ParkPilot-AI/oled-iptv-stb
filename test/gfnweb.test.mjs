@@ -17,6 +17,9 @@ test('the GeForce NOW window only loads NVIDIA pages over https', () => {
 test('Ctrl+Alt+Home or a remote Home key returns to ONYX; plain Home does not', () => {
   assert.ok(isExitKey({ type: 'keyDown', key: 'Home', control: true, alt: true }));
   assert.ok(isExitKey({ type: 'keyDown', key: 'BrowserHome' }));
+  assert.ok(isExitKey({ type: 'keyDown', key: 'GoHome' }));
+  assert.ok(isExitKey({ type: 'keyDown', key: 'HomePage' }));
+  assert.ok(!isExitKey({ type: 'keyDown', key: 'Home' })); // a keyboard's Home stays in the game
   assert.ok(!isExitKey({ type: 'keyDown', key: 'Home' }));
   assert.ok(!isExitKey({ type: 'keyUp', key: 'BrowserHome' }));
 });

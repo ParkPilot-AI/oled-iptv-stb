@@ -5,8 +5,12 @@
 /** "…Chrome/140… Electron/45… oled-iptv-player/1.4" → a plain Chrome user agent (NVIDIA checks the browser). */
 export const plainUserAgent = (ua) => String(ua).replace(/\s(Electron|oled-iptv-player|ONYX)\/\S+/g, '');
 
-/** Keys that close GeForce NOW and return to ONYX: Ctrl+Alt+Home, or Home on a remote. */
-export const isExitKey = (input) => input.type === 'keyDown' && (input.key === 'BrowserHome' || (input.key === 'Home' && input.control && input.alt));
+/** Home on a TV remote, by any of its key names (same as src/nav/keys.js → 'home'). */
+const REMOTE_HOME = new Set(['BrowserHome', 'GoHome', 'HomePage']);
+/** Keys that close GeForce NOW and return to ONYX: Home on a remote, or Ctrl+Alt+Home. */
+export const isExitKey = (input) => input.type === 'keyDown' && (REMOTE_HOME.has(input.key) || (input.key === 'Home' && input.control && input.alt));
+/** Linux input codes of a remote's Home button (KEY_HOMEPAGE), read from the remote itself. */
+export const REMOTE_HOME_CODES = new Set([172]);
 
 export const GFN_WEB_URL = 'https://play.geforcenow.com/';
 export const GFN_WEB_TITLE = 'ONYX GeForce NOW';
