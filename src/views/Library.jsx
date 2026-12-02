@@ -157,7 +157,6 @@ export function Library({ section }) {
           rows={hubRows}
           slides={hubSlides}
           rowsKey={`${section}-${tab}`}
-          preview={isVod}
           empty={
             <p className="empty big">
               {genreId ? `Finding ${genreLabel} ${noun.toLowerCase()} on your service…` : `Finding trending ${noun.toLowerCase()} on your service…`}

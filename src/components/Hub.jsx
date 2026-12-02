@@ -5,7 +5,7 @@
 //  • While a card in the rows has focus, the spotlight shows that card.
 import { useEffect, useRef, useState } from 'react';
 import { api, imgUrl } from '../lib/api.js';
-import { useStore, resumeEntry, openItem, getState, toggleFavorite, isFavorite, watchNow, resumeFor } from '../lib/store.js';
+import { useStore, resumeEntry, openItem, toggleFavorite, isFavorite, watchNow, resumeFor } from '../lib/store.js';
 import { episodeLabel } from '../lib/layout.js';
 import { useNowNext } from '../lib/epg.js';
 import { PosterCard, LandscapeCard, ChannelTile, Carousel, useRowLock, qualityTags } from './Cards.jsx';
@@ -21,10 +21,6 @@ const QUALITY_TAGS = new Set(['4K', 'HDR', 'FHD', 'HD']);
 export const epBadge = (e) => `S${pad(e.season)} • E${pad(e.episode)}`;
 
 const slideHero = (it) => ({ kind: it.kind, item: it, title: it.name, badge: it.badge });
-// Muted trailer starts after the slide has been looked at this long (longer on
-// low-power boxes, where looking up a trailer costs more).
-const PREVIEW_DELAY = 2500;
-const PREVIEW_DELAY_LITE = 4000;
 
 function heroFor(row, it, epg) {
   if (row.type === 'cw') {
@@ -47,14 +43,13 @@ function heroFor(row, it, epg) {
  * slides: provider items for the spotlight carousel (optional)
  * tabs: element drawn over the spotlight (pill tabs)
  */
-export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', preview = false }) {
+export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
   const [hero, setHero] = useState(null);
   const [slide, setSlide] = useState(0);
   const [onSpot, setOnSpot] = useState(false);
   const heroTimer = useRef(null);
   const ctaRef = useRef(null);
   const listRef = useRef(null);
-  const [previewing, setPreviewing] = useState(false);
   const rowLock = useRowLock();
   const liveRow = rows.find((r) => r.type === 'live');
   const epg = useNowNext(liveRow ? liveRow.items : []);
@@ -77,13 +72,12 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', previe
     if (!a || a === document.body || hostRef.current?.contains(a)) ctaRef.current.focus();
   }, [hasSlides]);
   useEffect(() => setSlide(0), [slides]);
-  // Auto-advance while the carousel has focus (or nothing below has been chosen yet),
-  // but not while its trailer preview is playing.
+  // Auto-advance while the carousel has focus (or nothing below has been chosen yet).
   useEffect(() => {
-    if (!hasSlides || (!onSpot && hero) || previewing) return;
+    if (!hasSlides || (!onSpot && hero)) return;
     const t = setInterval(() => setSlide((i) => (i + 1) % slides.length), SLIDE_MS);
     return () => clearInterval(t);
-  }, [hasSlides, onSpot, hero, slides, slide, previewing]);
+  }, [hasSlides, onSpot, hero, slides, slide]);
 
   // Spotlight buttons: [Resume / Watch now] [My List]. ◀ past the first button shows the
   // previous slide (or goes to the side menu on the first slide), ▶ past My List the next.
@@ -110,44 +104,6 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '', previe
     { priority: 25 }
   );
 
-  // Movies spotlight: after a moment on a film, its trailer plays muted beside the text.
-  const tmdbOn = useStore((s) => !!s.settings?.tmdbKey && s.settings?.trailers !== false);
-  const lowPower = useStore((s) => !!s.lowPower);
-  useEffect(() => {
-    if (!preview || !tmdbOn || !onSpot || cur?.kind !== 'movie') return;
-    let cancelled = false;
-    let started = false;
-    const t = setTimeout(
-      () => {
-        if (getState().docked) return; // never interrupt the mini-player
-        started = true;
-        setPreviewing(true);
-        api
-          .invoke('trailer:play', {
-            profileId: getState().profileId,
-            item: { kind: cur.kind, id: cur.id, name: cur.name, year: cur.year, tmdbId: cur.tmdbId },
-            title: cur.name,
-            mode: 'hero',
-            muted: true,
-          })
-          .then(() => cancelled && api.invoke('player:command', { type: 'stop' }))
-          .catch(() => setPreviewing(false));
-      },
-      lowPower ? PREVIEW_DELAY_LITE : PREVIEW_DELAY
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-      if (started) {
-        setPreviewing(false);
-        if (getState().heroPreview) api.invoke('player:command', { type: 'stop' }).catch(() => {});
-      }
-    };
-  }, [preview, tmdbOn, onSpot, cur, lowPower]);
-  const heroPreview = useStore((s) => s.heroPreview);
-  useEffect(() => {
-    if (!heroPreview) setPreviewing(false);
-  }, [heroPreview]);
   const isFav = useStore((s) => (cur ? isFavorite(s.favorites, cur) : false));
   const progress = useStore((s) => s.progress);
   const canResume = !!(cur && resumeFor(progress, cur));
