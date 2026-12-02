@@ -9,6 +9,10 @@
   - **Picked For You:** a Home row of picks based on what you've watched and favourited, refreshed twice a day.
 - Without a key, nothing changes. Titles you watch and favourite are sent to Anthropic, and only to make picks.
 
+## 1.7.8
+
+- **Wayland: 4K picture.** KWin starts the TV at the mode its EDID marks "preferred", which on Panasonic TVs is 1080p, so 4K films played at 1080p (only the refresh rate was matched). ONYX now switches the TV to its biggest resolution at 60 Hz when it starts, with the interface scaled 2× so it looks the same, just sharper; films then switch to 4K at 24 Hz. Games still drop to 1080p at 1:1 and come back to 4K afterwards.
+
 ## 1.7.7
 
 - **Wayland works on TVs hit by KDE bug 529143.** Until Arch ships KWin 6.8.4, switching to Wayland installs Arch's KWin 6.8.3-3 with the upstream fix applied (built by a new GitHub workflow, `kwin-hotfix`, from Arch's own PKGBUILD). Its version (6.8.3-3.1) is just above Arch's, so KWin 6.8.4 replaces it in a normal Update system.
