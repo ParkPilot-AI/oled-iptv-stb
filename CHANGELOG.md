@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.4
+
+### Removed
+- **Trailer autoplay in the Movies spotlight.** Trailers no longer start by themselves
+  when you rest on a film in the spotlight. Trailers are still one press away: Info (Y on a
+  controller) on a poster, or the Trailer button on a film's page.
+
 ## 1.7.3
 
 ### Fixed
