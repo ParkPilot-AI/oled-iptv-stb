@@ -25,7 +25,7 @@ import { Focusable } from '../components/Focusable.jsx';
 import { TextField } from '../components/VirtualKeyboard.jsx';
 import { UpdateRow } from '../components/SystemUpdate.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
-import { ProvisionRow } from '../components/SystemUpdate.jsx';
+import { ProvisionRow, JobModal } from '../components/SystemUpdate.jsx';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
 import { useKeyHandler } from '../nav/keys.js';
 import { focusFirst } from '../nav/spatial.js';
@@ -332,27 +332,12 @@ function SyncRow() {
 /** Display system (box): Classic (X11) or Wayland with HDR (experimental); restarts the box. */
 function DisplaySystemRow({ info }) {
   const wl = info.session === 'wayland';
-  const change = async () => {
-    const to = wl ? 'x11' : 'wayland';
-    const ok = await confirmDialog({
-      title: wl ? 'Switch back to Classic?' : 'Try Wayland with HDR?',
-      message: wl
-        ? 'The box restarts with the classic display system (no HDR on the TV).'
-        : 'Experimental. The box restarts with the new display system: HDR films switch the TV into HDR. If the picture doesn’t come back, switch the box off and on at the wall (up to twice) and it returns to Classic by itself.',
-      confirmLabel: 'Restart now',
-    });
-    if (!ok) return;
-    try {
-      if (!wl) toast('Downloading the Wayland session — this can take a few minutes. The box restarts when it’s ready.');
-      await api.invoke('system:session:set', { session: to });
-      await api.invoke('system:reboot');
-    } catch (e) {
-      toast(e.message || 'Couldn’t change the display system');
-    }
-  };
+  // Same progress dialog as "Finish installing": download (first time), save, restart.
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <Action label="Display system" value={wl ? 'Wayland · HDR (experimental)' : 'Classic (X11)'} onSelect={change} />
+      <Action label="Display system" value={wl ? 'Wayland · HDR (experimental)' : 'Classic (X11)'} onSelect={() => setOpen(true)} />
+      {open && <JobModal job={wl ? 'session-x11' : 'session-wayland'} onClose={() => setOpen(false)} />}
       {info.sessionFellBack && !wl && <InfoRow label="" value="Wayland didn’t start, so the box went back to Classic." />}
     </>
   );

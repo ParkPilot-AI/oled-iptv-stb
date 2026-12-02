@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1
+
+### Fixed
+- **Settings → System → Display system seemed to do nothing.** Choosing Wayland first
+  downloads the new display system (about 400 MB), and the only sign of that was a toast
+  that disappeared after a few seconds, so the box looked idle for minutes, and an error
+  went unseen. It now opens the same progress window as "Finish installing the update":
+  what it's doing, the download as it happens, any error, and **Restart box now** when it's
+  ready.
+
 ## 1.7.0
 
 ### New

@@ -45,6 +45,7 @@ const INVOKE = new Set([
   'storage:list',
   'storage:eject',
   'system:session:set',
+  'system:session:run',
   'session:alive',
   'phonelogin:start',
   'phonelogin:stop',
