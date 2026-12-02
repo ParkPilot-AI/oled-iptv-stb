@@ -1,0 +1,56 @@
+commit 4747f9664b12b2d0c033ca77544c464f98234642
+Author: Vlad Zahorodnii <vlad.zahorodnii@kde.org>
+Date:   Thu Nov 26 10:14:25 2026 +0000
+
+    outputconfigurationstore: store the native size mode
+    
+    The iterator gets invalidated when erasing (non)-interlaced modes from the list
+    
+    BUG: 529143
+    
+    
+    (cherry picked from commit 96ed683af80f896472671fbab7a804c722a1dea0)
+    
+    Co-authored-by: Xaver Hugl <xaver.hugl@kde.org>
+
+diff --git a/src/outputconfigurationstore.cpp b/src/outputconfigurationstore.cpp
+index 9f625f9..1300303 100644
+--- a/src/outputconfigurationstore.cpp
++++ b/src/outputconfigurationstore.cpp
+@@ -814,12 +814,13 @@ std::shared_ptr<OutputMode> OutputConfigurationStore::chooseMode(BackendOutput *
+         return (mode->flags() & OutputModeline::Flag::Preferred);
+     });
+     const auto nativeSizeIt = std::ranges::max_element(preferredOnly, findBiggestFastest);
++    const std::shared_ptr<OutputMode> nativeSize = nativeSizeIt == preferredOnly.end() ? nullptr : *nativeSizeIt;
+ 
+     // match progressive vs. interlaced with the preferred mode,
+     // since interlaced might not actually work
+-    const bool interlace = nativeSizeIt != preferredOnly.end()
+-        && (*nativeSizeIt)->modeline().cvt()
+-        && ((*nativeSizeIt)->modeline().cvt()->flags & DRM_MODE_FLAG_INTERLACE);
++    const bool interlace = nativeSize
++        && nativeSize->modeline().cvt()
++        && (nativeSize->modeline().cvt()->flags & DRM_MODE_FLAG_INTERLACE);
+     erase_if(notPotentiallyBroken, [&](const auto &mode) {
+         const auto modeCvt = mode->modeline().cvt();
+         if (!modeCvt) {
+@@ -833,7 +834,7 @@ std::shared_ptr<OutputMode> OutputConfigurationStore::chooseMode(BackendOutput *
+         return aspectRatio > 31 / 9.0 && aspectRatio < 33 / 9.0;
+     };
+ 
+-    if (nativeSizeIt == preferredOnly.end() || is32by9(*nativeSizeIt)) {
++    if (!nativeSize || is32by9(nativeSize)) {
+         // 32:9 displays often advertise a lower resolution mode as preferred, special case them
+         auto only32by9 = notPotentiallyBroken | std::ranges::views::filter(is32by9);
+         const auto best32By9 = std::ranges::max_element(only32by9, findBiggestFastest);
+@@ -845,8 +846,8 @@ std::shared_ptr<OutputMode> OutputConfigurationStore::chooseMode(BackendOutput *
+     // Non-default modes have a decent chance of not working on VGA,
+     // so avoid doing anything out of the ordinary there
+     const bool isVGA = output->name().contains("VGA");
+-    if (!isVGA && (nativeSizeIt != preferredOnly.end() || output->edid().likelyNativeResolution())) {
+-        const auto size = nativeSizeIt != preferredOnly.end() ? (*nativeSizeIt)->size() : *output->edid().likelyNativeResolution();
++    if (!isVGA && (nativeSize || output->edid().likelyNativeResolution())) {
++        const auto size = nativeSize ? nativeSize->size() : *output->edid().likelyNativeResolution();
+         auto correctSize = notPotentiallyBroken | std::ranges::views::filter([size](const auto &mode) {
+             return mode->size() == size;
+         });

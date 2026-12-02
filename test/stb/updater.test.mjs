@@ -306,3 +306,55 @@ test('session: chooses the display system for the next start (strict values only
   assert.equal(live('x11').status, 0);
   assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'x11\n');
 });
+
+test('session-run wayland: installs the KWin fix while Arch ships kwin 6.8.3-3', { skip }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stbkwin-'));
+  const app = path.join(root, 'app');
+  fs.mkdirSync(path.join(app, 'stb-system'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'stb-system', 'packages-wayland.txt'), 'kwin\n');
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  const sh = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  // kwin is installed (nothing to download) at the version given in $root/kwin.
+  sh('pacman', `echo "pacman $*" >> "${root}/calls"\ncase "$1" in -Q) echo "kwin $(cat ${root}/kwin)" ;; -U) echo 6.8.3-3.1 > ${root}/kwin ;; esac`);
+  // GitHub: the release JSON, then the asset; fails when $root/offline exists.
+  sh(
+    'curl',
+    `[ -e ${root}/offline ] && exit 22\necho "curl $*" >> "${root}/calls"\nout=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\nif [ -n "$out" ]; then echo pkg > "$out"; else echo '{"assets":[{"name":"kwin-hotfix.pkg.tar.zst","id":7}]}'; fi`
+  );
+  sh('bsdtar', 'printf "pkgname = kwin\\npkgver = 6.8.3-3.1\\n"');
+  const env = {
+    ...process.env,
+    STB_ROOT: root,
+    STB_APP_DIR: app,
+    STB_PATH_PREFIX: bin,
+    STB_LOCK: path.join(root, 'lock'),
+    STB_UPDATE_LOG: path.join(root, 'log'),
+  };
+  fs.mkdirSync(path.join(root, 'etc/stb'), { recursive: true });
+  const live = () => spawnSync('bash', [SCRIPT, 'session-run', 'wayland'], { env, encoding: 'utf8' });
+  const calls = () => fs.readFileSync(path.join(root, 'calls'), 'utf8');
+
+  // Offline: refuse to switch (Wayland would only crash).
+  fs.writeFileSync(path.join(root, 'kwin'), '6.8.3-3');
+  fs.writeFileSync(path.join(root, 'offline'), '');
+  let r = live();
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /@@ ERROR Couldn't install the KWin fix/);
+  assert.ok(!fs.existsSync(path.join(root, 'etc/stb/session')));
+
+  // Online: download, check, install, switch.
+  fs.rmSync(path.join(root, 'offline'));
+  r = live();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /@@ STEP Installing the KWin fix/);
+  assert.match(calls(), /releases\/tags\/kwin-hotfix/);
+  assert.match(calls(), /pacman -U --noconfirm .*kwin-hotfix\.pkg\.tar\.zst/);
+  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
+
+  // Already fixed (or Arch's 6.8.4): nothing to do.
+  fs.writeFileSync(path.join(root, 'calls'), '');
+  r = live();
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(calls(), /pacman -U|curl/);
+});

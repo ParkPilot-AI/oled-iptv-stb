@@ -232,6 +232,8 @@ cmd_run() {
   pacman -Su --noconfirm || fail "System update failed — see $LOG"
   # Remove cached packages except the newest version to keep the disk tidy.
   paccache -rk1 >/dev/null 2>&1 || true
+  # A system update could reinstall Arch's 6.8.3-3 over the fixed KWin.
+  [[ $(cat "${STB_ROOT:-}/etc/stb/session" 2>/dev/null) == wayland ]] && { kwin_hotfix || echo "KWin fix not installed"; }
 
   update_app
 
@@ -505,6 +507,29 @@ cmd_session() {
   esac
 }
 
+# KWin 6.8.3 crashes at start on TVs that offer interlaced modes (KDE bug 529143,
+# fixed in 6.8.4). While Arch ships exactly that build, install the same package
+# with the upstream fix (built by .github/workflows/kwin-hotfix.yml). Its pkgrel
+# (6.8.3-3.1) is higher, so Arch's 6.8.4 replaces it in a normal update.
+KWIN_HOTFIX_BASE=6.8.3-3
+kwin_hotfix() {
+  local have rel tmp
+  have=$(pacman -Q kwin 2>/dev/null | awk '{print $2}')
+  [[ $have == "$KWIN_HOTFIX_BASE" ]] || return 0
+  say "STEP Installing the KWin fix for this TV (KDE bug 529143)"
+  rel=$(gh_curl -H "Accept: application/vnd.github+json" "$API/repos/$REPO/releases/tags/kwin-hotfix" 2>/dev/null) ||
+    { echo "kwin-hotfix release not found"; return 1; }
+  tmp=$(mktemp -d)
+  if download_asset "$rel" kwin-hotfix.pkg.tar.zst "$tmp/kwin-hotfix.pkg.tar.zst" &&
+    [[ $(bsdtar -xOf "$tmp/kwin-hotfix.pkg.tar.zst" .PKGINFO 2>/dev/null | sed -n 's/^pkgver = //p') == "$KWIN_HOTFIX_BASE.1" ]] &&
+    pacman -U --noconfirm "$tmp/kwin-hotfix.pkg.tar.zst"; then
+    rm -rf "$tmp"
+    return 0
+  fi
+  rm -rf "$tmp"
+  return 1
+}
+
 # Display system switch with live progress for the app's progress dialog
 # (@@ STEP lines, pacman output, @@ REBOOT_REQUIRED). session-run x11|wayland
 cmd_session_run() {
@@ -528,6 +553,10 @@ cmd_session_run() {
         exit 1
       fi
     fi
+  fi
+  if [[ $to == wayland ]] && ! kwin_hotfix; then
+    say "ERROR Couldn't install the KWin fix this TV needs — try again later"
+    exit 1
   fi
   say "STEP Switching to $([[ $to == wayland ]] && echo 'Wayland with HDR' || echo 'Classic (X11)')"
   install -d -m 755 "$(dirname "$conf")" && printf '%s\n' "$to" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" ||

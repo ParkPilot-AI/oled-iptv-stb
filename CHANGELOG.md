@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.7
+
+- **Wayland works on TVs hit by KDE bug 529143.** Until Arch ships KWin 6.8.4, switching to Wayland installs Arch's KWin 6.8.3-3 with the upstream fix applied (built by a new GitHub workflow, `kwin-hotfix`, from Arch's own PKGBUILD). Its version (6.8.3-3.1) is just above Arch's, so KWin 6.8.4 replaces it in a normal Update system.
+
 ## 1.7.6
 
 - Wayland: KWin 6.8.3 crashes on start with TVs that offer interlaced modes (KDE bug 529143, fixed in KWin 6.8.4). The session now recognises this crash, stops retrying setups that can't help, and Settings says plainly that KWin 6.8.4 fixes it — run Update system once Arch ships it, then switch to Wayland again.
