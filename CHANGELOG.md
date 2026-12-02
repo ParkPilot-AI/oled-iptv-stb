@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2
+
+- Settings → Picture → Screen fit now goes in 2.5% steps (2.5%, 5%, 7.5%, 10%, 12.5%, 15%).
+
 ## 1.8.1
 
 - Wayland: no mouse pointer flashing in the middle of the screen while ONYX starts. The Wayland session now uses an invisible pointer theme. Classic (X11) already started X without a cursor.

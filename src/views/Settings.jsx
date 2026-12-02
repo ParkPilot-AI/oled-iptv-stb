@@ -78,8 +78,11 @@ const OPTIONS = {
   ],
   overscan: [
     [0, 'Full screen'],
+    [0.0125, 'Shrink 2.5%'],
     [0.025, 'Shrink 5%'],
+    [0.0375, 'Shrink 7.5%'],
     [0.05, 'Shrink 10%'],
+    [0.0625, 'Shrink 12.5%'],
     [0.075, 'Shrink 15%'],
   ],
   theme: Object.entries(THEMES).map(([id, t]) => [id, t.name]),
