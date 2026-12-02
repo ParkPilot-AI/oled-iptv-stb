@@ -430,6 +430,15 @@ function TrackMenu({ rows, at }) {
   );
 }
 
+const HDR_OUT = {
+  on: 'On',
+  pending: 'Switching…',
+  tv: 'Off: TV not offering HDR on this input (TV setting: HDMI HDR)',
+  failed: 'Off: the TV refused the switch',
+  setting: 'Off (Settings → Picture → HDR on the TV)',
+  x11: 'Off: Classic (X11) is SDR only (Display system → Wayland)',
+};
+
 function StreamInfo({ st }) {
   const i = st.info || {};
   const rows = [
@@ -443,6 +452,7 @@ function StreamInfo({ st }) {
     ['Audio bitrate', bitrate(i.abitrate)],
     ['HW decoding', i.hwdec || '—'],
     ['Pixel format', [i.pixfmt, i.gamma].filter(Boolean).join(' · ') || '—'],
+    ...(i.hdrOut ? [['HDR to the TV', HDR_OUT[i.hdrOut] || i.hdrOut]] : []),
     ['Buffer', `${(st.cacheSecs || 0).toFixed(1)} s`],
   ];
   return (

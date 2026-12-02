@@ -568,7 +568,19 @@ export class Player {
     const key = `${item.kind}:${item.id}`;
     if (this._rateKey === key) return;
     this._rateKey = key;
-    this.ui.matchRate({ fps: rate ? fps : null, hdr }).catch(() => {});
+    if (/^(pq|hlg)$/.test(this.state.info?.gamma || '')) {
+      // Stream info: whether the TV went into HDR (and why not).
+      this.state.info.hdrOut = this.ui.session !== 'wayland' ? 'x11' : s.settings.hdrOutput === 'off' ? 'setting' : 'pending';
+    }
+    this.ui
+      .matchRate({ fps: rate ? fps : null, hdr })
+      .then((r) => {
+        if (r?.hdr && this.state?.info && this._rateKey === key) {
+          this.state.info.hdrOut = r.hdr;
+          this._broadcast(true);
+        }
+      })
+      .catch(() => {});
   }
 
   async stop({ reason = 'user' } = {}) {

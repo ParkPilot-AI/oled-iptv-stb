@@ -14,6 +14,7 @@ const KS = {
       connected: true,
       enabled: true,
       currentModeId: '1',
+      hdr: false, // listed: the TV can do HDR
       modes: [
         mode(1, 3840, 2160, 60),
         mode(2, 3840, 2160, 50),
@@ -116,4 +117,30 @@ test("Wayland start: the TV's biggest resolution, UI scaled to match", async () 
   await d.to1080();
   await d.restore();
   assert.deepEqual(calls.slice(1), ['output.HDMI-A-2.mode.5 output.HDMI-A-2.scale.1', 'output.HDMI-A-2.mode.1 output.HDMI-A-2.scale.2']);
+});
+
+test('HDR film: TV without HDR, or HDR refused — the refresh rate still switches', async () => {
+  const run = async (outputs, failHdr) => {
+    const calls = [];
+    const exec = async (cmd, args) => {
+      calls.push(args.join(' '));
+      if (args[0] === '-j') return { code: 0, stdout: JSON.stringify({ outputs }) };
+      return { code: failHdr && args.some((a) => a.includes('.hdr.')) ? 1 : 0, stdout: '' };
+    };
+    const d = createKscreenDisplay({ exec, settle: async () => {} });
+    const ok = await d.adapt({ fps: 23.976, hdr: true });
+    return { ok, calls: calls.slice(1), status: d.hdrStatus };
+  };
+  const tv = KS.outputs[1];
+  const { hdr: _h, ...noHdr } = tv;
+  let r = await run([noHdr], false);
+  assert.deepEqual(r, { ok: true, calls: ['output.HDMI-A-2.mode.4'], status: 'tv' });
+  r = await run([tv], true);
+  assert.deepEqual(r, {
+    ok: true,
+    calls: ['output.HDMI-A-2.mode.4 output.HDMI-A-2.hdr.enable output.HDMI-A-2.wcg.enable', 'output.HDMI-A-2.mode.4'],
+    status: 'failed',
+  });
+  r = await run([tv], false);
+  assert.equal(r.status, 'on');
 });
