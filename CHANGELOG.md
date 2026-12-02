@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Wayland: no mouse pointer flashing in the middle of the screen while ONYX starts. The Wayland session now uses an invisible pointer theme. Classic (X11) already started X without a cursor.
+
 ## 1.8.0
 
 - **AI (Claude), with your own Anthropic API key**: Settings → Library → AI (Claude).

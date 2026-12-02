@@ -14,6 +14,9 @@
 state=$HOME/.local/state/onyx
 mkdir -p "$state"
 export XDG_SESSION_TYPE=wayland ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+# No mouse pointer: KWin draws one in the middle of the screen until ONYX is up
+# (an invisible theme, ~/.local/share/icons/onyx-blank, installed with this script).
+[[ -d $HOME/.local/share/icons/onyx-blank ]] && export XCURSOR_THEME=onyx-blank XCURSOR_SIZE=24
 # Which stage KWin reached before a crash.
 export QT_LOGGING_RULES="kwin_core.debug=true;kwin_wayland_drm.debug=true;kwin_xwl.debug=true"
 
