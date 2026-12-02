@@ -1,19 +1,10 @@
 // Settings → General → Remote buttons: what each button on a TV remote does, a live
-// test ("press any button"), and learning the logo button if it isn't recognised.
+// test ("press any button").
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
-import { useKeyHandler, keyAction } from '../nav/keys.js';
+import { useKeyHandler } from '../nav/keys.js';
 import { Modal } from './Modal.jsx';
 import { Focusable } from './Focusable.jsx';
-import { useStore, setState, toast } from '../lib/store.js';
-
-export const LOGO_TARGETS = [
-  ['search', 'Search'],
-  ['live', 'Live TV'],
-  ['favorites', 'Favourites'],
-  ['settings', 'Settings'],
-  ['sleep', 'Sleep (screen off)'],
-];
 
 const NAMES = {
   up: 'Up',
@@ -30,7 +21,6 @@ const NAMES = {
   volUp: 'Volume +',
   volDown: 'Volume −',
   mute: 'Mute',
-  logo: 'Logo button',
   guide: 'Guide',
   fav: 'Favourite',
   audio: 'Audio',
@@ -43,8 +33,6 @@ const NAMES = {
 };
 
 export function RemoteButtons({ onClose }) {
-  const settings = useStore((s) => s.settings) || {};
-  const logoTo = LOGO_TARGETS.find(([k]) => k === (settings.remoteLogo || 'search'))?.[1] || 'Search';
   const [last, setLast] = useState(null); // { action, key, code }
 
   // Show every press; only keys that would leave this screen are held back.
@@ -68,23 +56,8 @@ export function RemoteButtons({ onClose }) {
     []
   );
 
-  const learn = async () => {
-    if (!last) return;
-    // The window got a named key nobody uses: remember the name. Otherwise the code.
-    const patch =
-      last.key && last.key !== 'Unidentified' && !keyAction({ key: last.key })
-        ? { remoteLogoKey: last.key, remoteLogoCode: null }
-        : last.code != null
-          ? { remoteLogoCode: last.code, remoteLogoKey: null }
-          : null;
-    if (!patch) return toast('That button is already in use — press the logo button, then choose this again');
-    const s = await api.invoke('settings:update', patch);
-    setState({ settings: s });
-    toast('Logo button learned');
-  };
-
   const rows = [
-    ['Home', 'Home screen (during a video: keeps playing in the corner)'],
+    ['Home', 'Home screen (during a video: keeps playing in the corner). In GeForce NOW: back to ONYX'],
     ['i', 'Info: stream details while watching; trailer preview on a poster'],
     ['▲ ▼ ◀ ▶ · OK', 'Move and select. While watching: seek or change channel; OK pauses'],
     ['Back', 'Back (hold OK on a poster for Favourites)'],
@@ -92,7 +65,6 @@ export function RemoteButtons({ onClose }) {
     ['▷||', 'Play / pause. On a poster or channel: play it'],
     ['□', 'Stop'],
     ['Volume − / +', 'Volume'],
-    ['Logo button', logoTo],
   ];
   const lastText = last
     ? last.action
@@ -117,9 +89,6 @@ export function RemoteButtons({ onClose }) {
         <span className="muted">Last button:</span> <b>{lastText}</b>
       </div>
       <div className="row-buttons">
-        <Focusable className="btn" onSelect={learn}>
-          Use last button as the logo button
-        </Focusable>
         <Focusable className="btn btn-primary" autoFocus onSelect={onClose}>
           Done
         </Focusable>
