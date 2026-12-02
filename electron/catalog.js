@@ -8,6 +8,7 @@ import { profileDir, readJson, writeJson, getCredentials, getSettings } from './
 import { classifyChannel, homeCountryOf } from './artmatch.js';
 import { apiUrl, fetchJson, normVodInfo, normSeriesInfo, normShortEpg } from './xtream.js';
 import { nowNext, range } from './xmltv.js';
+import { englishNameMap, translateNames, applyEnglishNames } from './ai.js';
 
 // Background work is reported for the "Updating…" pill (see sync.js).
 let track = (label, p) => p;
@@ -60,8 +61,38 @@ const LOGO_TTL = 7 * 864e5;
 const memLogos = new Map();
 const logoJobs = new Map();
 
-/** Apply matched iptv-org logos to live channels according to the logo setting. */
+/**
+ * The catalogue as the menus get it: channel logos applied, and film and series
+ * names in English when the AI setting is on (Settings → Library → Claude).
+ */
 async function withLogos(pid, cat) {
+  const names = await englishNameMap().catch(() => null);
+  return applyEnglishNames(await withChannelLogos(pid, cat), names);
+}
+
+/** English names for titles not done yet, in the background; the menus update as it goes. */
+export function refreshEnglish(pid, notify) {
+  const cat = memCatalog.get(pid);
+  if (!cat) return null;
+  const push = async () => notify?.('catalog:updated', { profileId: pid, catalog: await withLogos(pid, memCatalog.get(pid)), silent: true });
+  return track(
+    'Translating titles into English',
+    translateNames(cat, () => push())
+  )
+    .then((changed) => changed && push())
+    .catch((e) => console.warn('[ai] titles:', e.message));
+}
+
+/** After the AI setting changes: refresh the names in every loaded catalogue. */
+export async function reapplyEnglish(notify) {
+  for (const pid of memCatalog.keys()) {
+    notify?.('catalog:updated', { profileId: pid, catalog: await withLogos(pid, memCatalog.get(pid)), silent: true });
+    refreshEnglish(pid, notify);
+  }
+}
+
+/** Apply matched iptv-org logos to live channels according to the logo setting. */
+async function withChannelLogos(pid, cat) {
   const mode = (await getSettings()).logoSource || 'missing';
   const lg = memLogos.get(pid) || (await readJson(logosFile(pid), null));
   if (lg) memLogos.set(pid, lg);
@@ -129,6 +160,7 @@ async function fetchCatalog(pid, notify) {
 export async function loadCatalog(pid, opts = {}, notify) {
   const cat = await loadCatalogRaw(pid, opts, notify);
   setTimeout(() => refreshLogos(pid, notify), 3000);
+  setTimeout(() => refreshEnglish(pid, notify), 5000);
   return withLogos(pid, cat);
 }
 
@@ -140,7 +172,10 @@ async function loadCatalogRaw(pid, { force = false } = {}, notify) {
     memCatalog.set(pid, cat);
     if (Date.now() - cat.fetchedAt > ttl) {
       track('Updating playlist', fetchCatalog(pid, notify))
-        .then(async (fresh) => notify?.('catalog:updated', { profileId: pid, catalog: await withLogos(pid, fresh) }))
+        .then(async (fresh) => {
+          notify?.('catalog:updated', { profileId: pid, catalog: await withLogos(pid, fresh) });
+          refreshEnglish(pid, notify); // names new since last time
+        })
         .catch((e) => console.warn('[catalog] background refresh failed:', e.message));
     }
     return cat;

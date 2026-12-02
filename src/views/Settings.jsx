@@ -436,6 +436,16 @@ export function Settings() {
       toast(e.message || 'That key did not work', 5000);
     }
   };
+  const saveAiKey = async (key) => {
+    if (!key) return update({ aiKey: '' });
+    try {
+      await api.invoke('ai:testKey', key);
+      await update({ aiKey: key, ai: true });
+      toast('Claude key saved — titles are being put into English in the background', 4000);
+    } catch (e) {
+      toast(e.message || 'That key did not work', 5000);
+    }
+  };
   const profile = profiles.list.find((p) => p.id === pid);
   const job = useJob();
   const C = (label, k) => <Cycle label={label} k={k} settings={settings} update={update} />;
@@ -601,6 +611,13 @@ export function Settings() {
               })
             }
           />
+          <h2>AI (Claude)</h2>
+          <TextField label="Anthropic API key" value={settings.aiKey || ''} mask onChange={saveAiKey} placeholder="console.anthropic.com → API keys" />
+          {settings.aiKey && <Toggle label="English titles, AI search & picks" on={settings.ai !== false} onChange={(v) => update({ ai: v })} />}
+          <p className="credits-note">
+            Film and series names and descriptions in British English, search suggestions as you type, and a “Picked For You” row on Home. Uses your own
+            Anthropic API key (pay-as-you-go; results are cached). Titles you watch and favourite are sent to Anthropic to make picks.
+          </p>
           <p className="credits-note">
             Movie and TV artwork from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Channel logos from tv-logo/tv-logos
             (github.com/tv-logo/tv-logos, for personal use) and the iptv-org open database.

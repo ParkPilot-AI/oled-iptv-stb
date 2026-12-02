@@ -149,6 +149,8 @@ export const DEFAULT_SETTINGS = {
   adultPinHash: '',
   overscan: 0, // per-edge safe margin for TVs that crop the picture
   tmdbKey: '', // free key from themoviedb.org (v3 key or v4 read token)
+  aiKey: '', // Anthropic API key: English titles/descriptions, AI search and picks (electron/ai.js)
+  ai: true, // AI features on when a key is set
   artSource: 'prefer', // movies/series artwork: prefer (TMDB first) | missing (provider first) | off
   logoSource: 'prefer', // channel logos: prefer (official logos first) | missing (provider first) | off
   audioDevice: 'auto', // auto | pa:<card>|<profile> | sink:<name> (PipeWire) | mpv:<device>

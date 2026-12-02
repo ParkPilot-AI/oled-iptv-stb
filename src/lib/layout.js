@@ -7,7 +7,8 @@
 //              1 Continue Watching (new viewer: Most Popular)
 //              2 Top 10 Today (films and shows, numbered)
 //              3 Because You Watched … (new viewer: Staff Picks)
-//              4 New & Noteworthy (added in the last 14 days; else Live Now)
+//              4 Picked For You (Claude's picks, when the AI setting is on)
+//              5 New & Noteworthy (added in the last 14 days; else Live Now)
 //   Movies     spotlight: biggest new film additions (muted trailer preview)
 //              1 Trending Movies (Continue Watching Movies when there are some)
 //              2 Critically Acclaimed · 3 a mood shelf · 4 Hidden Gems
@@ -127,7 +128,7 @@ const notIn = (keys) => (p) => !keys.has(keyOf(p.item?.kind === 'episode' ? { ki
  * Home. m / t: matched TMDB lists for films / shows ({ trending, trending_day,
  * popular, top_rated }). cw: Continue Watching entries. byw: [{ source, items }].
  */
-export function homeLayout({ catalog, progress, cw = [], m = {}, t = {}, byw = [], liveNow = [], now = Date.now() }) {
+export function homeLayout({ catalog, progress, cw = [], m = {}, t = {}, byw = [], picks = [], liveNow = [], now = Date.now() }) {
   const newEps = newEpisodeShows(progress, catalog?.series?.items);
   const blockbusters = newestFirst(m.trending || [], now);
   const slides = unique([...newEps.slice(0, 2), ...interleave(blockbusters, t.trending)]).slice(0, 5);
@@ -140,6 +141,7 @@ export function homeLayout({ catalog, progress, cw = [], m = {}, t = {}, byw = [
   const rec = byw[0];
   if (returning && rec?.items?.length) rows.push(row('byw', `Because You Watched ${rec.source.name}`, 'poster', unique(rec.items)));
   else rows.push(row('staff', 'Staff Picks', 'poster', unique(interleave(m.top_rated, t.top_rated))));
+  if (picks.length) rows.push(row('picks', 'Picked For You', 'poster', unique(picks)));
   const noteworthy = newAndNoteworthy(catalog, now);
   if (noteworthy.length) rows.push(row('new', 'New & Noteworthy', 'poster', noteworthy));
   else if (liveNow.length) rows.push(row('live', 'On Live Now', 'live', liveNow));

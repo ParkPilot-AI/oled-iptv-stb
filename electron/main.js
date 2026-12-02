@@ -15,6 +15,7 @@ import * as catalog from './catalog.js';
 import { authenticate, normalizeServer } from './xtream.js';
 import { registerImageScheme, handleImageProtocol, pruneImageCache, clearImageCache } from './imageCache.js';
 import { Player } from './player.js';
+import * as ai from './ai.js';
 import { getArtwork, testTmdbKey, clearArtworkCache, tmdb, artCacheGet, artCachePut } from './artwork.js';
 import { createTrailers, trailerLoad } from './trailers.js';
 import { resolveMpvBinary, resolveTool } from './mpv.js';
@@ -621,6 +622,7 @@ const handlers = {
     if ('audioDevice' in patch) await audio.applyOutput(patch.audioDevice);
     const s = await store.updateSettings(patch);
     if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
+    if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
     if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
     if ('theme' in patch) {
       // Each household profile keeps its own theme.
@@ -705,10 +707,16 @@ const handlers = {
     await catalog.clearCaches(profileId);
     await clearImageCache();
     await clearArtworkCache();
+    await ai.clearAiCache();
   },
 
   'art:get': (q) => getArtwork(q),
   'art:testKey': (key) => testTmdbKey(key),
+  // Claude (Settings → Library): English text, search suggestions, picks.
+  'ai:testKey': (key) => ai.testAiKey(key),
+  'ai:english': ({ text }) => ai.englishText(text),
+  'ai:suggest': ({ query }) => ai.suggest(query),
+  'ai:recommend': (q) => ai.recommend(q),
   'discover:lists': ({ kind, names }) => discover.getLists(kind, names),
   'sync:status': () => ({ tasks: sync.list() }),
   'health:check': async () => {

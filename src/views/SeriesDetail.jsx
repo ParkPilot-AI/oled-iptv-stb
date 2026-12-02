@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAiOn, useEnglish, pickPlot } from '../lib/english.js';
 import { useStore, play, toggleFavorite, isFavorite, episodePlaylist } from '../lib/store.js';
 import { Focusable } from '../components/Focusable.jsx';
 import { LazyImg } from '../components/Cards.jsx';
@@ -20,6 +21,7 @@ export function SeriesDetail({ item }) {
 
   const mode = useArtSettings();
   const art = useArt(info ? { ...item, tmdbId: info.tmdbId } : item, !!info || !!error);
+  const plot = useEnglish(pickPlot(info?.plot, art?.overview, useAiOn()));
   const backdrop = info?.backdrop || art?.backdrop ? artChoices(mode, info?.backdrop, art?.backdrop) : null;
   const poster = artChoices(mode, info?.icon || item.icon, art?.poster);
 
@@ -67,7 +69,7 @@ export function SeriesDetail({ item }) {
           <div className="meta">{[info?.year || item.year, info?.genre, item.rating ? `★ ${Number(item.rating).toFixed(1)}` : ''].filter(Boolean).join('  ·  ')}</div>
           {!info && !error && <p className="muted">Loading episodes…</p>}
           {error && <p className="error-text">{error}</p>}
-          {(info?.plot || art?.overview) && <p className="plot clamp">{info?.plot || art.overview}</p>}
+          {plot && <p className="plot clamp">{plot}</p>}
           <div className="col-buttons" data-focus-group="series-actions" data-focus-trap="up,down">
             {/* Right always goes to the season column (not straight to episodes). */}
             {resume && (

@@ -66,10 +66,14 @@ export function matchList(results, matcher, { limit = 30, exclude } = {}) {
   const out = [];
   const seen = new Set();
   for (const r of results) {
-    let it = matcher.byTmdb.get(r.id);
+    let it = r.id != null ? matcher.byTmdb.get(r.id) : null;
     if (!it) {
-      const cands = [...(matcher.byTitle.get(norm(r.title)) || []), ...(r.original && r.original !== r.title ? matcher.byTitle.get(norm(r.original)) || [] : [])].filter(
-        (c) => !rejected.has(rkey(c.it.id, r.id)) && (!c.it.tmdbId || Number(c.it.tmdbId) === r.id) // provider says it's another title
+      const cands = [
+        ...(matcher.byTitle.get(norm(r.title)) || []),
+        ...(r.original && r.original !== r.title ? matcher.byTitle.get(norm(r.original)) || [] : []),
+      ].filter(
+        // (AI suggestions TMDB doesn't know have no id: title and year decide.)
+        (c) => r.id == null || (!rejected.has(rkey(c.it.id, r.id)) && (!c.it.tmdbId || Number(c.it.tmdbId) === r.id)) // provider says it's another title
       );
       // Years must agree when both are known; a yearless title only matches if it's the only one by that name.
       const dated = cands.filter((c) => c.year && r.year && Math.abs(Number(c.year) - Number(r.year)) <= 1);
@@ -79,7 +83,7 @@ export function matchList(results, matcher, { limit = 30, exclude } = {}) {
     }
     if (!it || seen.has(it.id) || exclude?.has(it.id)) continue;
     seen.add(it.id);
-    out.push({ ...it, tmdbId: r.id, tmdb: r });
+    out.push(r.id != null ? { ...it, tmdbId: r.id, tmdb: r } : it);
     if (out.length >= limit) break;
   }
   return out;
@@ -186,4 +190,89 @@ export function useBecauseYouWatched(max = 2) {
         .filter((r) => r.items.length),
     [sources, recs, matchers]
   );
+}
+
+// ---------- AI (Claude): search suggestions and picks ----------
+
+/** AI results (films and series mixed, each with kind 'movie' | 'tv') → catalogue items, in order. */
+export function matchMixed(results, catalog, { limit = 30, exclude } = {}) {
+  if (!results?.length || !catalog) return [];
+  const mv = matcherFor(catalog.vod);
+  const tv = matcherFor(catalog.series);
+  const out = [];
+  const seen = new Set(exclude || []);
+  for (const r of results) {
+    const [it] = matchList([r], r.kind === 'tv' ? tv : mv, { limit: 1 });
+    const k = it && `${it.kind}:${it.id}`;
+    if (!it || seen.has(k)) continue;
+    seen.add(k);
+    out.push(r.reason ? { ...it, reason: r.reason } : it);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+const aiOnSel = (s) => !!s.settings?.aiKey && s.settings?.ai !== false;
+
+/** Titles the viewer probably means by `query` (typos, plot, actor…), from the catalogue. */
+export function useAiSuggestions(query, delay = 700) {
+  const on = useStore(aiOnSel);
+  const catalog = useStore((s) => s.catalog);
+  const q = String(query || '').trim();
+  const [raw, setRaw] = useState({ q: '', results: [] });
+  useEffect(() => {
+    if (!on || q.length < 3) return setRaw({ q: '', results: [] });
+    let alive = true;
+    const t = setTimeout(() => {
+      api
+        .invoke('ai:suggest', { query: q })
+        .then((r) => alive && setRaw({ q, results: r?.results || [] }))
+        .catch(() => {});
+    }, delay);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [q, on, delay]);
+  return useMemo(() => (raw.q === q ? matchMixed(raw.results, catalog, { limit: 20 }) : []), [raw, q, catalog]);
+}
+
+let picksCache = null; // { sig, promise }
+
+/** "Picked For You": Claude's picks from what this viewer watched and favourited. */
+export function usePickedForYou() {
+  const on = useStore(aiOnSel);
+  const progress = useStore((s) => s.progress);
+  const favs = useStore((s) => s.favorites);
+  const catalog = useStore((s) => s.catalog);
+  const req = useMemo(() => {
+    const desc = (it) => ({ title: it.name, year: it.year || '', kind: it.kind === 'series' ? 'series' : 'movie' });
+    const seen = new Set();
+    const history = [];
+    for (const p of Object.values(progress).sort((a, b) => b.updatedAt - a.updatedAt)) {
+      const e = p.item;
+      if (!e || (p.pos < 120 && !p.watched)) continue;
+      const src = e.kind === 'episode' ? { kind: 'series', id: e.seriesId, name: e.seriesName, year: '' } : e.kind === 'movie' ? e : null;
+      if (!src?.name || seen.has(`${src.kind}:${src.id}`)) continue;
+      seen.add(`${src.kind}:${src.id}`);
+      history.push(desc(src));
+      if (history.length >= 25) break;
+    }
+    const favourites = [...(favs.movie || []), ...(favs.series || [])].slice(0, 25).map(desc);
+    return { history, favourites, seen };
+  }, [progress, favs]);
+  const sig = JSON.stringify([req.history, req.favourites]);
+  const [results, setResults] = useState([]);
+  useEffect(() => {
+    if (!on || (!req.history.length && !req.favourites.length)) return setResults([]);
+    if (picksCache?.sig !== sig)
+      picksCache = { sig, promise: api.invoke('ai:recommend', { history: req.history, favourites: req.favourites }).catch(() => ({ results: [] })) };
+    let alive = true;
+    picksCache.promise.then((r) => alive && setResults(r?.results || []));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, on]);
+  return useMemo(() => matchMixed(results, catalog, { limit: 24, exclude: req.seen }), [results, catalog, req]);
 }

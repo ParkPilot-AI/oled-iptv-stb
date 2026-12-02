@@ -3,7 +3,7 @@ import { useStore, openItem, getState } from '../lib/store.js';
 import { api } from '../lib/api.js';
 import { searchCatalog } from '../lib/search.js';
 import { useNowNext } from '../lib/epg.js';
-import { useDiscover } from '../lib/discover.js';
+import { useDiscover, useAiSuggestions } from '../lib/discover.js';
 import { CHIPS, sportsChannels, uhdMovies, recentlyAdded, addRecent } from '../lib/searchChips.js';
 import { VirtualKeyboard } from '../components/VirtualKeyboard.jsx';
 import { PosterCard, ChannelCard, Carousel } from '../components/Cards.jsx';
@@ -39,6 +39,8 @@ export function Search() {
   const dq = useDeferredValue(q);
   const res = useMemo(() => (dq.trim() ? searchCatalog(catalog, dq) : null), [catalog, dq]);
   const epg = useNowNext(res?.live.slice(0, 20) || []);
+  // Claude: what they probably mean (typos, half a title, the plot, an actor).
+  const suggested = useAiSuggestions(dq);
   const [recent, remember] = useRecentSearches();
   useEffect(() => {
     memory.q = q;
@@ -84,9 +86,16 @@ export function Search() {
             {chip ? <ChipResults id={chip} catalog={catalog} /> : <p className="empty big">Channels, movies and series appear here as you type.</p>}
           </>
         )}
-        {res && !total && <p className="empty big">No results for “{dq}”</p>}
+        {res && !total && !suggested.length && <p className="empty big">No results for “{dq}”</p>}
         {res && (
           <>
+            {suggested.length > 0 && (
+              <Carousel title="Suggested" group="s-ai" count={suggested.length}>
+                {suggested.map((m) => (
+                  <PosterCard key={`${m.kind}:${m.id}`} item={m} caption subtitle={m.year} onSelect={() => open(m)} />
+                ))}
+              </Carousel>
+            )}
             <Carousel title={`Channels · ${res.live.length}`} group="s-live" count={res.live.length}>
               {res.live.map((c) => (
                 <ChannelCard key={c.id} item={c} nowTitle={epg[c.epg]?.now?.title} onSelect={() => open(c, res.live)} />

@@ -4,6 +4,7 @@
 //    focusable, ◀ ▶ change slide, it advances by itself every few seconds.
 //  • While a card in the rows has focus, the spotlight shows that card.
 import { useEffect, useRef, useState } from 'react';
+import { useAiOn, useEnglish, pickPlot } from '../lib/english.js';
 import { api, imgUrl } from '../lib/api.js';
 import { useStore, resumeEntry, openItem, toggleFavorite, isFavorite, watchNow, resumeFor } from '../lib/store.js';
 import { episodeLabel } from '../lib/layout.js';
@@ -294,6 +295,7 @@ function Backdrop({ src, poster }) {
 }
 
 function Spotlight({ hero, carousel }) {
+  const aiOn = useAiOn();
   const info = useDetails(hero);
   const mode = useArtSettings();
   const raw = hero?.item;
@@ -307,6 +309,8 @@ function Spotlight({ hero, carousel }) {
   const tid = info?.tmdbId || it0?.tmdbId;
   const art = useArt(it0 ? { ...it0, tmdbId: tid } : it0, !!hero && hero.kind !== 'live');
   const extras = useTmdbExtras(hero?.kind, tid);
+  // Films and series: the description in English (TMDB en-GB, else translated).
+  const englishSynopsis = useEnglish(hero && hero.kind !== 'live' ? pickPlot(info?.plot || it0?.plot, art?.overview || it0?.tmdb?.overview, aiOn) : '');
   if (!hero) return <section className="spotlight" />;
   const it = it0;
   const live = hero.kind === 'live';
@@ -327,9 +331,7 @@ function Spotlight({ hero, carousel }) {
         info?.genre?.split(/[,/]/)[0]?.trim(),
         hero.left > 0 ? `${humanDuration(hero.left)} left` : null,
       ];
-  const synopsis = live
-    ? hero.now?.desc || (hero.next ? `Next: ${clock(hero.next.start)} ${hero.next.title}` : '')
-    : info?.plot || it.plot || art?.overview || it.tmdb?.overview || '';
+  const synopsis = live ? hero.now?.desc || (hero.next ? `Next: ${clock(hero.next.start)} ${hero.next.title}` : '') : englishSynopsis;
 
   return (
     <section className="spotlight">
