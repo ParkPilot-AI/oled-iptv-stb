@@ -7,6 +7,7 @@
 # The app, restarted automatically if it ever exits or crashes.
 sleep 1
 while true; do
-  /opt/oled-iptv/oled-iptv-player >>/tmp/oled-iptv.log 2>&1
+  # Its messages also go to the session log (Settings shows the end if it fails).
+  /opt/oled-iptv/oled-iptv-player 2>&1 | tee -a /tmp/oled-iptv.log | tail -n 200
   sleep 2
 done

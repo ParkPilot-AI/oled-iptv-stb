@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.2
+
+### Changed
+- **Why didn't Wayland start?** The Wayland session's log is now kept in the TV user's
+  home folder, where it survives a power cycle (the previous attempt is kept too).
+  When the box falls back to Classic, Settings → System shows the last error lines under
+  "Wayland didn't start".
+
 ## 1.7.1
 
 ### Fixed

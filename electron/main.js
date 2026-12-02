@@ -77,6 +77,22 @@ if (process.platform === 'linux' && fs.existsSync('/usr/local/sbin/stb-update'))
 // The Wayland session falls back to X11 if it fails to start twice; the first key
 // press in ONYX proves the picture is up (see stb-files/bash_profile).
 const SESSION_STATE = path.join(os.homedir(), '.local/state/onyx');
+/** The end of the last failed Wayland start's log, for Settings (errors first). */
+function sessionLogTail() {
+  for (const f of ['wayland-session.log', 'wayland-session.log.1']) {
+    try {
+      const lines = fs
+        .readFileSync(path.join(SESSION_STATE, f), 'utf8')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) continue;
+      const bad = lines.filter((l) => /error|fail|fatal|cannot|could not|couldn't|abort|denied|not found|no such/i.test(l));
+      return (bad.length ? bad : lines).slice(-4).map((l) => l.slice(0, 200));
+    } catch {}
+  }
+  return null;
+}
 
 let mainWin = null;
 let osdWin = null;
@@ -516,6 +532,7 @@ const handlers = {
       hardware: process.platform === 'linux' ? readHardware() : null,
       session: WAYLAND ? 'wayland' : process.platform === 'linux' ? 'x11' : null,
       sessionFellBack: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')),
+      sessionLog: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')) ? sessionLogTail() : null,
     };
   },
   'app:quit': () => app.quit(),

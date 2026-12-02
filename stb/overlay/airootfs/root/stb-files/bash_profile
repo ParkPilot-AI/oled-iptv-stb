@@ -12,7 +12,10 @@ if [[ -z $DISPLAY && -z $WAYLAND_DISPLAY && $(tty) == /dev/tty1 ]]; then
   if [[ $(cat /etc/stb/session 2>/dev/null) == wayland ]] && command -v kwin_wayland >/dev/null && [[ -x /usr/local/bin/onyx-wayland-session ]]; then
     if (( fails < 2 )); then
       echo $((fails + 1)) > "$state/wayland-fails"
-      exec /usr/local/bin/onyx-wayland-session >/tmp/wayland-session.log 2>&1
+      # Kept in the home folder (not /tmp), so it survives a power cycle and
+      # Settings can show why a start failed. The previous try is kept as .1.
+      [[ -f $state/wayland-session.log ]] && mv -f "$state/wayland-session.log" "$state/wayland-session.log.1"
+      exec /usr/local/bin/onyx-wayland-session >"$state/wayland-session.log" 2>&1
     fi
     touch "$state/wayland-fallback"
   fi
