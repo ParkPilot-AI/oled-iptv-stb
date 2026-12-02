@@ -286,6 +286,7 @@ export function createMockApi() {
       dataDir: '(browser)',
       build: '2026.11.27-a0acc2f',
       updater: true,
+      session: 'x11',
     }),
     'app:quit': () => emit('mock:quit'),
     'system:poweroff': () => emit('mock:quit'),
@@ -570,6 +571,19 @@ export function createMockApi() {
       needed: localStorage.getItem('mock:provision') === 'needed',
       missing: ['bluez-utils', 'flatpak', 'bluetooth.service'],
     }),
+    'system:session:run': ({ session }) => {
+      const steps = [
+        [300, { type: 'step', text: "Checking the Wayland session's packages" }],
+        [800, { type: 'step', text: 'Downloading the Wayland session (3 packages and what they need) — a few minutes' }],
+        [1500, { type: 'line', text: 'kwin-6.5.2-1-x86_64 downloading...' }],
+        [2200, { type: 'line', text: '(212/212) installing kwin                    [####################] 100%' }],
+        [2700, { type: 'step', text: `Switching to ${session === 'wayland' ? 'Wayland with HDR' : 'Classic (X11)'}` }],
+        [3000, { type: 'reboot' }],
+        [3100, { type: 'exit', code: 0 }],
+      ];
+      for (const [ms, ev] of steps) setTimeout(() => emit('system:update:progress', ev), ms);
+      return { started: true };
+    },
     'system:provision:run': () => {
       const steps = [
         [300, { type: 'step', text: 'Checking Bluetooth and Games support' }],

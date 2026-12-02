@@ -679,6 +679,12 @@ const handlers = {
     for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
     return r;
   },
+  // The same, as a job with live progress (Settings → Display system dialog).
+  'system:session:run': ({ session: s } = {}) => {
+    if (s !== 'x11' && s !== 'wayland') throw new Error('Unknown display system');
+    for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
+    return runHelper(['session-run', s]);
+  },
   // First key press in the Wayland session: the picture works, so no fallback.
   'session:alive': () => {
     if (WAYLAND) fs.rmSync(path.join(SESSION_STATE, 'wayland-fails'), { force: true });

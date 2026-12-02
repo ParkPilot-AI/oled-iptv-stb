@@ -7,6 +7,7 @@
 #                      quick no-op when there's nothing to do
 #   stb-update reboot  → reboot the box
 #   stb-update session status|x11|wayland → JSON; display system for the next start
+#   stb-update session-run x11|wayland → the same with live progress (Settings dialog)
 #   stb-update bt status|scan [secs]|pair|connect|disconnect|forget <mac> → JSON
 #   stb-update wifi status|scan|connect <ssid>|forget <ssid>
 #                      → JSON; connect reads the passphrase from stdin
@@ -504,8 +505,40 @@ cmd_session() {
   esac
 }
 
+# Display system switch with live progress for the app's progress dialog
+# (@@ STEP lines, pacman output, @@ REBOOT_REQUIRED). session-run x11|wayland
+cmd_session_run() {
+  local to=${1:-} conf="${STB_ROOT:-}/etc/stb/session"
+  [[ $to == x11 || $to == wayland ]] || { say "ERROR usage: session-run x11|wayland"; exit 2; }
+  exec 9>"$LOCK"
+  flock -n 9 || { say "ERROR An update is running — try again when it has finished"; exit 1; }
+  exec > >(tee -a "$LOG") 2>&1
+  echo "==== $(date -u) session-run $to"
+  if [[ $to == wayland ]]; then
+    say "STEP Checking the Wayland session's packages"
+    local pk missing=()
+    mapfile -t pk < <(list_packages "$APP/stb-system/packages-wayland.txt")
+    ((${#pk[@]})) || { say "ERROR This update doesn't include the Wayland session yet — run Update system first"; exit 1; }
+    mapfile -t missing < <(pacman -T "${pk[@]}" 2>/dev/null)
+    if ((${#missing[@]})); then
+      say "STEP Downloading the Wayland session (${#missing[@]} packages and what they need) — a few minutes"
+      # Never a partial upgrade (-Sy alone): refresh the keyring, then -Su with the new packages.
+      if ! { pacman -Sy --noconfirm --needed archlinux-keyring && pacman -Su --needed --noconfirm "${missing[@]}"; }; then
+        say "ERROR Couldn't download the Wayland session (check the internet connection)"
+        exit 1
+      fi
+    fi
+  fi
+  say "STEP Switching to $([[ $to == wayland ]] && echo 'Wayland with HDR' || echo 'Classic (X11)')"
+  install -d -m 755 "$(dirname "$conf")" && printf '%s\n' "$to" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" ||
+    { say "ERROR Couldn't save the display system"; exit 1; }
+  say "REBOOT_REQUIRED"
+  say "DONE"
+}
+
 case ${1:-} in
   session) shift; cmd_session "$@" ;;
+  session-run) shift; cmd_session_run "$@" ;;
   wifi) shift; cmd_wifi "$@" ;;
   bt) shift; cmd_bt "$@" ;;
   check) cmd_check ;;
@@ -514,5 +547,5 @@ case ${1:-} in
   run) cmd_run ;;
   reboot) systemctl reboot ;;
   poweroff) systemctl poweroff ;;
-  *) echo "usage: stb-update check|run|provision|reboot|poweroff|session ...|wifi ...|bt ..." >&2; exit 2 ;;
+  *) echo "usage: stb-update check|run|provision|reboot|poweroff|session ...|session-run ...|wifi ...|bt ..." >&2; exit 2 ;;
 esac

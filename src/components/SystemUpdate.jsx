@@ -76,6 +76,30 @@ const JOBS = {
   },
 };
 
+// Settings → System → Display system: switching downloads (first time) and saves,
+// then the box restarts.
+JOBS['session-wayland'] = {
+  invoke: 'system:session:run',
+  args: { session: 'wayland' },
+  title: 'Try Wayland with HDR?',
+  intro:
+    'Experimental: HDR films switch the TV into HDR. The first time, this downloads the new display system (about 400 MB, a few minutes), then the box restarts. If the picture doesn’t come back, switch the box off and on at the wall (up to twice) and it returns to Classic by itself.',
+  confirm: 'Download and switch',
+  running: 'Switching to Wayland…',
+  done: 'Ready — restart to use Wayland',
+  failed: 'Couldn’t switch to Wayland',
+};
+JOBS['session-x11'] = {
+  invoke: 'system:session:run',
+  args: { session: 'x11' },
+  title: 'Switch back to Classic?',
+  intro: 'The box restarts with the classic display system (no HDR on the TV).',
+  confirm: 'Switch',
+  running: 'Switching to Classic…',
+  done: 'Ready — restart to use Classic',
+  failed: 'Couldn’t switch',
+};
+
 /** Exit code 2 from a non-update job = the box's updater predates that command. */
 export function exitMessage(code, job) {
   if (code === 2 && job !== 'update')
@@ -135,7 +159,7 @@ function UpdateModal({ st, onClose, onFinished, job = 'update' }) {
   const start = async () => {
     setPhase('running');
     try {
-      const r = await api.invoke(J.invoke);
+      const r = await api.invoke(J.invoke, J.args);
       if (r && r.started === false) setStep('An update is already running…');
     } catch (e) {
       setResult((x) => ({ ...x, error: e.message }));

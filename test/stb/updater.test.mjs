@@ -295,4 +295,14 @@ test('session: chooses the display system for the next start (strict values only
   assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
   run('x11');
   assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
+  // session-run: the same switch with progress lines for the Settings dialog.
+  const live = (...a) => spawnSync('bash', [SCRIPT, 'session-run', ...a], { env, encoding: 'utf8' });
+  const r = live('wayland');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /@@ STEP Switching to Wayland with HDR/);
+  assert.match(r.stdout, /@@ REBOOT_REQUIRED/);
+  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
+  assert.equal(live('bogus').status, 2);
+  assert.equal(live('x11').status, 0);
+  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'x11\n');
 });
