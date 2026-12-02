@@ -102,6 +102,9 @@ install_system_files() {
   put "$src/onyx-wayland-apps" /usr/local/bin/onyx-wayland-apps 755 || true
   local f
   for f in kwinrulesrc kwinrc kdeglobals kscreenlockerrc; do user_put "$src/$f" "$home/.config/$f" 644 || true; done
+  # Invisible pointer for the Wayland session (KWin shows one until ONYX starts).
+  user_put "$src/blank-cursor.theme" "$home/.local/share/icons/onyx-blank/index.theme" 644 || true
+  for f in default left_ptr arrow pointer hand2 text xterm wait watch progress left_ptr_watch crosshair; do user_put "$src/blank-cursor" "$home/.local/share/icons/onyx-blank/cursors/$f" 644 || true; done
   if put "$src/openbox-rc.xml" "$home/.config/openbox/rc.xml" 644; then
     chown -R "$KIOSK_USER:$KIOSK_USER" "$p$home/.config/openbox" 2>/dev/null || true
     runuser -u "$KIOSK_USER" -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1 || true

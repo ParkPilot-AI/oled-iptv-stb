@@ -462,6 +462,9 @@ install -Dm755 "$FILES/stb-audio.sh" "$MNT/usr/local/bin/stb-audio"
 install -Dm755 "$FILES/onyx-wayland-session" "$MNT/usr/local/bin/onyx-wayland-session"
 install -Dm755 "$FILES/onyx-wayland-apps" "$MNT/usr/local/bin/onyx-wayland-apps"
 for f in kwinrulesrc kwinrc kdeglobals kscreenlockerrc; do install -Dm644 "$FILES/$f" "$H/.config/$f"; done
+# Invisible pointer for the Wayland session (KWin shows one until ONYX starts).
+install -Dm644 "$FILES/blank-cursor.theme" "$H/.local/share/icons/onyx-blank/index.theme"
+for f in default left_ptr arrow pointer hand2 text xterm wait watch progress left_ptr_watch crosshair; do install -Dm644 "$FILES/blank-cursor" "$H/.local/share/icons/onyx-blank/cursors/$f"; done
 
 # One-button updater: root helper, a sudo rule that allows only it, and its config.
 install -Dm755 -o root -g root "$FILES/stb-update" "$MNT/usr/local/sbin/stb-update"
