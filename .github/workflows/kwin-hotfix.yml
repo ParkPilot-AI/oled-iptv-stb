@@ -27,12 +27,13 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          # The container has no git, so checkout fetched files without .git: name the repo.
+          GH_REPO: ${{ github.repository }}
         run: |
           pacman -S --noconfirm --needed github-cli >/dev/null
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           f=$(ls stb/kwin-hotfix/out/kwin-*.pkg.tar.zst | grep -v debug | head -n1)
           gh release view kwin-hotfix >/dev/null 2>&1 ||
-            gh release create kwin-hotfix --prerelease --latest=false --title "KWin hotfix (KDE bug 529143)" \
+            gh release create kwin-hotfix --target "$GITHUB_SHA" --prerelease --latest=false --title "KWin hotfix (KDE bug 529143)" \
               --notes "Arch's kwin 6.8.3-3 plus the upstream fix for KDE bug 529143. Installed by the box only while Arch ships 6.8.3-3."
           gh release upload kwin-hotfix "$f" --clobber
           # Name the box looks for, whatever the exact build file name is.
