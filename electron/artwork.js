@@ -29,6 +29,11 @@ async function loadCache() {
       for (const k of Object.keys(cache)) if (cache[k]?.miss) delete cache[k];
       cache.__v = 2;
     }
+    // v3: British English overviews (language=en-GB) — fetch title details again.
+    if (cache.__v3 !== 1) {
+      for (const k of Object.keys(cache)) if (/^(movie|series):/.test(k)) delete cache[k];
+      cache.__v3 = 1;
+    }
   }
   return cache;
 }
@@ -114,7 +119,7 @@ export async function getArtwork({ kind, id, name, year, tmdbId }) {
         cache[cacheKey] = { at: Date.now(), miss: true };
         return null;
       }
-      const d = await tmdb(kind === 'series' ? `/tv/${tid}` : `/movie/${tid}`, { append_to_response: 'images', include_image_language: 'en,null' }, key);
+      const d = await tmdb(kind === 'series' ? `/tv/${tid}` : `/movie/${tid}`, { language: 'en-GB', append_to_response: 'images', include_image_language: 'en,null' }, key);
       const logo = pickTmdbLogo(d.images?.logos);
       const art = {
         tmdbId: tid,
@@ -122,6 +127,7 @@ export async function getArtwork({ kind, id, name, year, tmdbId }) {
         backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null,
         logo: logo ? `${IMG}/w500${logo}` : null,
         overview: d.overview || null,
+        title: d.title || d.name || null,
       };
       cache[cacheKey] = { at: Date.now(), art };
       return art;

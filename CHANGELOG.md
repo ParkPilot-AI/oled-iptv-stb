@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- **AI (Claude), with your own Anthropic API key**: Settings → Library → AI (Claude).
+  - **English titles:** film and series names from the provider are shown in British English, using the official UK title where there is one and keeping language and quality tags. Each name is translated once in the background and cached, so afterwards only new additions cost anything.
+  - **English descriptions:** TMDB's British English overview is used first (now fetched as en-GB). A provider description that isn't English is translated when you open it.
+  - **Search suggestions:** a "Suggested" row appears as you type. It handles typos, half a title, the plot, an actor or a director, and shows only titles your playlist has.
+  - **Picked For You:** a Home row of picks based on what you've watched and favourited, refreshed twice a day.
+- Without a key, nothing changes. Titles you watch and favourite are sent to Anthropic, and only to make picks.
+
 ## 1.7.8
 
 - **Wayland: 4K picture.** KWin starts the TV at the mode its EDID marks "preferred", which on Panasonic TVs is 1080p, so 4K films played at 1080p (only the refresh rate was matched). ONYX now switches the TV to its biggest resolution at 60 Hz when it starts, with the interface scaled 2× so it looks the same, just sharper; films then switch to 4K at 24 Hz. Games still drop to 1080p at 1:1 and come back to 4K afterwards.

@@ -210,6 +210,8 @@ export function createMockApi() {
   let settings = {
     overscan: 0,
     tmdbKey: '',
+    aiKey: '',
+    ai: true,
     logoSource: 'missing',
     liveFormat: 'ts',
     hwdec: 'auto-safe',
@@ -661,6 +663,27 @@ export function createMockApi() {
         };
       });
       return { source: 1, results };
+    },
+    // Claude (demo): a few catalogue titles as suggestions and picks.
+    'ai:testKey': async (key) => {
+      await wait(300);
+      if (!key || !key.startsWith('sk-ant-')) throw new Error('Anthropic rejected the API key');
+      return true;
+    },
+    'ai:english': async ({ text }) => ({ text, translated: false }),
+    'ai:suggest': async ({ query }) => {
+      await wait(400);
+      if (!settings.aiKey || !catalog) return { results: [] };
+      const q = String(query || '').toLowerCase();
+      const hits = catalog.vod.items.filter((m) => m.name.toLowerCase().includes(q.slice(0, 3))).slice(0, 8);
+      return { results: hits.map((m) => ({ id: null, title: m.name.replace(/ \(\d{4}\)$/, ''), year: String(m.name.match(/\((\d{4})\)/)?.[1] || ''), kind: 'movie' })) };
+    },
+    'ai:recommend': async () => {
+      await wait(600);
+      if (!settings.aiKey || !catalog) return { results: [] };
+      return {
+        results: catalog.series.items.slice(10, 30).map((m) => ({ id: null, title: m.name, year: '', kind: 'tv', reason: 'Because you like crime dramas' })),
+      };
     },
     'art:testKey': async (key) => {
       await wait(300);

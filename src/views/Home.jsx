@@ -7,7 +7,7 @@ import { useStore, continueWatching } from '../lib/store.js';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
 import { Hub } from '../components/Hub.jsx';
 import { focusFirst } from '../nav/spatial.js';
-import { useDiscover, useBecauseYouWatched } from '../lib/discover.js';
+import { useDiscover, useBecauseYouWatched, usePickedForYou } from '../lib/discover.js';
 import { homeLayout } from '../lib/layout.js';
 
 const HOME_LISTS = ['trending', 'trending_day', 'popular', 'top_rated'];
@@ -30,6 +30,7 @@ export function Home() {
   const movies = useDiscover('movie', HOME_LISTS);
   const shows = useDiscover('tv', HOME_LISTS);
   const byw = useBecauseYouWatched(1);
+  const picks = usePickedForYou();
 
   const cw = useMemo(() => continueWatching(progress).slice(0, N), [progress]);
 
@@ -41,8 +42,9 @@ export function Home() {
   useTabCycle(TABS, tab, changeTab, focusRows);
 
   const featured = useMemo(
-    () => homeLayout({ catalog, progress, cw, m: movies, t: shows, byw, liveNow: (favs.live.length ? favs.live : catalog.live?.items || []).slice(0, N) }),
-    [catalog, progress, cw, movies, shows, byw, favs.live]
+    () =>
+      homeLayout({ catalog, progress, cw, m: movies, t: shows, byw, picks, liveNow: (favs.live.length ? favs.live : catalog.live?.items || []).slice(0, N) }),
+    [catalog, progress, cw, movies, shows, byw, picks, favs.live]
   );
 
   const rows = useMemo(() => {

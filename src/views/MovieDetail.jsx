@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAiOn, useEnglish, pickPlot } from '../lib/english.js';
 import { api } from '../lib/api.js';
 import { useStore, setState, getState, play, toggleFavorite, isFavorite } from '../lib/store.js';
 import { Focusable } from '../components/Focusable.jsx';
@@ -54,8 +55,11 @@ export function MovieDetail({ item }) {
   const resumable = prog && !prog.watched && prog.pos > 30;
   const mode = useArtSettings();
   const art = useArt(info ? { ...item, tmdbId: info.tmdbId } : item, !!info || !!error);
-  const m0 = { ...item, ...(info || {}), kind: 'movie', icon: info?.icon || item.icon };
-  const m = { ...m0, icon: chooseArt(mode, m0.icon, art?.poster), backdrop: chooseArt(mode, m0.backdrop, art?.backdrop), plot: m0.plot || art?.overview || '' };
+  const aiOn = useAiOn();
+  // The catalogue's (English) name wins over the provider's details.
+  const m0 = { ...item, ...(info || {}), name: item.name, kind: 'movie', icon: info?.icon || item.icon };
+  const plot = useEnglish(pickPlot(m0.plot, art?.overview, aiOn));
+  const m = { ...m0, icon: chooseArt(mode, m0.icon, art?.poster), backdrop: chooseArt(mode, m0.backdrop, art?.backdrop), plot };
 
   // De-duplicated film: its versions, best first (Settings → General → Duplicate titles).
   const versions = [{ id: item.id, ext: item.ext, q: item.q || '' }, ...(item.alts || [])];
