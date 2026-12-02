@@ -4,7 +4,9 @@
 //   • films: refresh rate to suit the frame rate (same rules as display.js) and,
 //     for HDR10/HLG films, the TV's HDR mode on;
 //   • Games: 1920×1080 @ 60 Hz while GeForce NOW runs;
-//   • afterwards: back to the mode (and SDR) it had before.
+//   • afterwards: back to the mode (and SDR) it had before;
+//   • at start: the TV's biggest resolution (KWin may pick the EDID's "preferred"
+//     1080p), with the UI scaled to match (2× at 4K) so it looks the same, only sharper.
 // Pure helpers are unit-tested (test/wayland.test.mjs).
 import { rateMismatch } from './display.js';
 
@@ -26,7 +28,7 @@ export function parseKscreen(json) {
     rate: Number(m.refreshRate ?? m.refresh_rate) || 0,
   }));
   const current = modes.find((m) => m.id === String(o.currentModeId)) || null;
-  return { name: o.name, current, modes };
+  return { name: o.name, current, modes, scale: Number(o.scale) || 1 };
 }
 
 /** The mode at the current resolution whose rate best suits `fps` (null: stay). */
@@ -50,6 +52,33 @@ export function modeFor1080(info) {
   return fhd.sort((a, b) => Math.abs(a.rate - 60) - Math.abs(b.rate - 60))[0] || null;
 }
 
+/** The UI scale for a screen height: 1080p layout everywhere (2× at 4K). */
+export const scaleFor = (h) => Math.max(1, Math.round(h / 1080));
+
+/**
+ * The everyday mode: the biggest resolution the TV offers, at the rate closest to
+ * 60 Hz (never above 61). null when the current mode already is that size.
+ */
+export function modeForDesktop(info) {
+  if (!info?.current || !info.modes.length) return null;
+  const area = (m) => m.w * m.h;
+  const biggest = Math.max(...info.modes.map(area));
+  if (area(info.current) >= biggest) return null;
+  const pick = info.modes.filter((m) => area(m) === biggest && m.rate <= 61).sort((a, b) => Math.abs(a.rate - 60) - Math.abs(b.rate - 60))[0];
+  return pick || null;
+}
+
+/** kscreen-doctor arguments for the everyday mode and its UI scale ([] when right already). */
+export function desktopArgs(info) {
+  if (!info?.current) return [];
+  const mode = modeForDesktop(info);
+  const scale = scaleFor((mode || info.current).h);
+  const a = [];
+  if (mode) a.push(`output.${info.name}.mode.${mode.id}`);
+  if (scale !== info.scale) a.push(`output.${info.name}.scale.${scale}`);
+  return a;
+}
+
 /** kscreen-doctor arguments for a film: { mode?, hdr? } → [] when nothing to change. */
 export function filmArgs(name, { mode = null, hdr = false } = {}) {
   const args = [];
@@ -63,6 +92,7 @@ export function restoreArgs(saved) {
   if (!saved) return [];
   const a = [];
   if (saved.mode) a.push(`output.${saved.name}.mode.${saved.mode.id}`);
+  if (saved.scale) a.push(`output.${saved.name}.scale.${saved.scale}`);
   if (saved.hdr) a.push(`output.${saved.name}.hdr.disable`, `output.${saved.name}.wcg.disable`);
   return a;
 }
@@ -112,8 +142,11 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
       queue(async () => {
         const info = await query();
         const mode = modeFor1080(info);
-        if (!mode || !(await apply([`output.${info.name}.mode.${mode.id}`]))) return false;
-        games = { name: info.name, mode: info.current };
+        if (!mode) return false;
+        const args = [`output.${info.name}.mode.${mode.id}`];
+        if (info.scale !== 1) args.push(`output.${info.name}.scale.1`); // GeForce NOW at 1:1
+        if (!(await apply(args))) return false;
+        games = { name: info.name, mode: info.current, scale: info.scale !== 1 ? info.scale : null };
         await settle(1500);
         return true;
       }),
@@ -123,6 +156,16 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
         games = null;
         const ok = await apply(args);
         if (ok) await settle(1000);
+        return ok;
+      }),
+    /** At start: the TV's biggest resolution and the matching UI scale. */
+    desktop: () =>
+      queue(async () => {
+        const info = await query();
+        const args = desktopArgs(info);
+        if (!args.length) return false;
+        const ok = await apply(args);
+        if (ok) await settle(1500);
         return ok;
       }),
     dpms: (on) => apply(['--dpms', on ? 'on' : 'off']),

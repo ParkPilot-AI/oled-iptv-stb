@@ -820,6 +820,8 @@ app.whenReady().then(async () => {
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();
   store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode));
+  // Wayland: KWin may start the TV at its "preferred" 1080p; use 4K (UI scaled 2×).
+  if (kdisp && hasUpdater()) kdisp.desktop().catch(() => {});
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {
