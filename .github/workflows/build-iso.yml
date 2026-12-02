@@ -10,9 +10,11 @@ on:
 permissions:
   contents: write
 
+# Pull requests: a newer push cancels the older check. main: release builds queue
+# instead — cancelling them meant merges in quick succession published nothing.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Installed boxes update from the "latest" release, so nothing is published
