@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- **AI (Claude), with your own Anthropic API key**: Settings → Library → AI (Claude).
+  - **English titles:** film and series names from the provider are shown in British English, using the official UK title where there is one and keeping language and quality tags. Each name is translated once in the background and cached, so afterwards only new additions cost anything.
+  - **English descriptions:** TMDB's British English overview is used first (now fetched as en-GB). A provider description that isn't English is translated when you open it.
+  - **Search suggestions:** a "Suggested" row appears as you type. It handles typos, half a title, the plot, an actor or a director, and shows only titles your playlist has.
+  - **Picked For You:** a Home row of picks based on what you've watched and favourited, refreshed twice a day.
+- Without a key, nothing changes. Titles you watch and favourite are sent to Anthropic, and only to make picks.
+
 ## 1.7.7
 
 - **Wayland works on TVs hit by KDE bug 529143.** Until Arch ships KWin 6.8.4, switching to Wayland installs Arch's KWin 6.8.3-3 with the upstream fix applied (built by a new GitHub workflow, `kwin-hotfix`, from Arch's own PKGBUILD). Its version (6.8.3-3.1) is just above Arch's, so KWin 6.8.4 replaces it in a normal Update system.
