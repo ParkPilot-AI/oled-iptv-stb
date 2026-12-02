@@ -95,3 +95,25 @@ test('mpv on Wayland: gpu-next, its own app id, HDR hint', () => {
   assert.ok(!a.includes('--vo=gpu'));
   assert.ok(buildMpvArgs({ ipcPath: '/tmp/x' }).includes('--vo=gpu'));
 });
+
+test("Wayland start: the TV's biggest resolution, UI scaled to match", async () => {
+  const { desktopArgs, modeForDesktop, scaleFor } = await import('../electron/kscreen.js');
+  const at1080 = parseKscreen({ outputs: [{ ...KS.outputs[1], currentModeId: '5', scale: 1 }] });
+  assert.equal(modeForDesktop(at1080).id, '1'); // 3840×2160 @ 60
+  assert.deepEqual(desktopArgs(at1080), ['output.HDMI-A-2.mode.1', 'output.HDMI-A-2.scale.2']);
+  const at4k = parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 2 }] });
+  assert.deepEqual(desktopArgs(at4k), []); // already right
+  assert.deepEqual(desktopArgs(parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 1 }] })), ['output.HDMI-A-2.scale.2']);
+  assert.equal(scaleFor(1080), 1);
+  assert.equal(scaleFor(2160), 2);
+  // Games: 1080p at 1:1, then back to 4K at 2×.
+  const calls = [];
+  const exec = async (cmd, args) => {
+    calls.push(args.join(' '));
+    return args[0] === '-j' ? { code: 0, stdout: JSON.stringify({ outputs: [{ ...KS.outputs[1], scale: 2 }] }) } : { code: 0, stdout: '' };
+  };
+  const d = createKscreenDisplay({ exec, settle: async () => {} });
+  await d.to1080();
+  await d.restore();
+  assert.deepEqual(calls.slice(1), ['output.HDMI-A-2.mode.5 output.HDMI-A-2.scale.1', 'output.HDMI-A-2.mode.1 output.HDMI-A-2.scale.2']);
+});
