@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useStore, setState, boot, toggleFavorite, favRegistry, activateProfile, getState, powerOff, toast, sleep, wake } from './lib/store.js';
-import { dispatchKey, dispatchKeyUp, setLongPressHandler, useBack, useKeyHandler, keyAction } from './nav/keys.js';
+import { useStore, setState, boot, toggleFavorite, favRegistry, activateProfile, getState, powerOff, toast, sleep, wake, watchNow, play } from './lib/store.js';
+import { dispatchKey, dispatchKeyUp, setLongPressHandler, useBack, useKeyHandler, keyAction, setKeyOverrides } from './nav/keys.js';
 import { VolumeHud, changeVolume } from './components/VolumeHud.jsx';
 import { JobModal, useProvision } from './components/SystemUpdate.jsx';
 import { startControllerWatch, btJustConnected } from './lib/controllers.js';
@@ -86,8 +86,33 @@ function MainApp() {
     boot().catch((e) => setState({ boot: 'login', catalogStatus: { error: e.message } }));
   }, []);
 
+  // Remote buttons read straight from the remote (electron/remote.js) arrive as key
+  // names; turn them into key events like the controller does.
   useEffect(() => {
+    return api.on('remote:key', ({ key, type, repeat } = {}) => {
+      const ev = new KeyboardEvent(type === 'keyup' ? 'keyup' : 'keydown', { key, repeat: !!repeat, bubbles: true, cancelable: true });
+      ev.onyxRemote = true;
+      window.dispatchEvent(ev);
+    });
+  }, []);
+  // A learned logo key (Settings → Remote buttons) that the window does receive.
+  const logoKey = useStore((s) => s.settings?.remoteLogoKey);
+  useEffect(() => setKeyOverrides(logoKey ? { [logoKey]: 'logo' } : {}), [logoKey]);
+
+  useEffect(() => {
+    // The same button can arrive twice: from the window and read from the remote.
+    const recent = new Map(); // action → { t, remote }
     const onKey = (e) => {
+      const a0 = keyAction(e);
+      if (a0 && !e.repeat) {
+        const r = recent.get(a0);
+        const now = performance.now();
+        if (r && now - r.t < 250 && r.remote !== !!e.onyxRemote) {
+          e.preventDefault();
+          return;
+        }
+        recent.set(a0, { t: now, remote: !!e.onyxRemote });
+      }
       noteInput(e);
       // Asleep: the first key (or controller button) only wakes the screen.
       if (getState().sleeping) {
@@ -170,6 +195,51 @@ function MainApp() {
     { priority: 50 }
   );
 
+  // Remote buttons in the menus (Settings → Remote buttons lists them all).
+  //  Home → Home screen · ≡ → side menu (and back) · logo → its chosen place
+  //  ▷|| on a poster or channel → play it (when nothing is playing in the corner)
+  useKeyHandler(
+    (action) => {
+      const s = getState();
+      if (action === 'home') return (goTo('home'), true);
+      if (action === 'guide') return (goTo('live'), true);
+      if (action === 'logo') {
+        const to = s.settings?.remoteLogo || 'search';
+        if (to === 'sleep') sleep();
+        else goTo(to);
+        return true;
+      }
+      if (action === 'menu') {
+        if (document.activeElement?.closest('.rail')) focusFirst(document.querySelector('.content')) || focusFirst();
+        else focusByKey(`rail-${s.section}`) || focusGroup('rail');
+        return true;
+      }
+      if (action === 'playPause' && !s.docked) {
+        const item = favRegistry.get(document.activeElement?.dataset?.fav);
+        if (!item) return false;
+        if (item.kind === 'live') play([item]);
+        else watchNow(item);
+        return true;
+      }
+      return false;
+    },
+    { priority: -5 }
+  );
+  useEffect(
+    () =>
+      api.on('ui:navigate', ({ to } = {}) => {
+        const s = getState();
+        if (to === 'home') goTo('home');
+        else if (to === 'guide') goTo('live');
+        else if (to === 'logo') {
+          const dest = s.settings?.remoteLogo || 'search';
+          if (dest === 'sleep') sleep();
+          else goTo(dest);
+        }
+      }),
+    []
+  );
+
   // Global: F toggles favorite on the focused item.
   useKeyHandler(
     (action) => {
@@ -206,6 +276,12 @@ function MainApp() {
  * Boxes upgraded to 1.2 by the 1.1 updater are missing Bluetooth/Flatpak until
  * 'stb-update provision' runs: ask once (it stays in Settings → System after that).
  */
+/** Go to a section from anywhere (remote Home / logo buttons): closes a title page. */
+function goTo(section) {
+  setState({ detail: null, section });
+  requestAnimationFrame(() => focusFirst(document.querySelector('.content')) || focusByKey(`rail-${section}`));
+}
+
 /** Watch controllers in the background (connect/disconnect toasts). */
 function ControllerWatch() {
   useEffect(() => startControllerWatch(), []);

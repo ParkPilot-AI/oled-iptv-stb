@@ -41,6 +41,7 @@ const INVOKE = new Set([
   'health:check',
   'system:sleep',
   'system:wake',
+  'ui:navigate',
   'storage:drives',
   'storage:list',
   'storage:eject',
@@ -92,6 +93,9 @@ const EVENTS = new Set([
   'sync:status',
   'power:sleeping',
   'storage:changed',
+  'remote:key',
+  'ui:navigate',
+  'remote:raw',
 ]);
 
 contextBridge.exposeInMainWorld('iptv', {

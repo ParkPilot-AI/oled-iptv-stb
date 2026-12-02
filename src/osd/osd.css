@@ -500,3 +500,44 @@ html.osd-root #root {
   background: var(--accent);
   transition: width 1s linear;
 }
+
+/* Audio & subtitles menu (remote ≡ button) */
+.osd-tracks {
+  position: absolute;
+  right: calc(3rem + var(--safe, 0) * 1vw);
+  top: calc(3rem + var(--safe, 0) * 1vh);
+  width: 30rem;
+  max-height: 80vh;
+  overflow: hidden;
+  padding: 1.4rem 1.2rem;
+  border-radius: 1rem;
+  background: rgba(12, 12, 14, 0.94);
+  color: #fff;
+}
+.osd-tracks h3 {
+  margin: 0.4rem 0.6rem 0.5rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+.osd-track {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  font-size: 1.1rem;
+}
+.osd-track.is-at {
+  background: #26262b;
+  box-shadow: inset 0 0 0 0.2rem var(--accent, #fff);
+}
+.osd-track-tick {
+  width: 1.2rem;
+  color: var(--accent, #fff);
+}
+.osd-tracks-hint {
+  margin: 0.8rem 0.6rem 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.55);
+}

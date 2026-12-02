@@ -525,6 +525,13 @@ export class Player {
         const tracks = await mpv.get('track-list').catch(() => []);
         return { message: describeTrack(tracks, type) };
       }
+      // Audio & subtitles menu (remote's menu button): pick a track directly.
+      case 'set-audio':
+        await mpv.set('aid', cmd.id);
+        return { message: describeTrack(await mpv.get('track-list').catch(() => []), 'audio') };
+      case 'set-sub':
+        await mpv.set('sid', cmd.id == null ? 'no' : cmd.id);
+        return { message: describeTrack(await mpv.get('track-list').catch(() => []), 'sub') };
       case 'volume':
         return mpv.command('add', 'volume', cmd.delta);
       case 'stop':

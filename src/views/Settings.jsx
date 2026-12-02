@@ -26,11 +26,13 @@ import { TextField } from '../components/VirtualKeyboard.jsx';
 import { UpdateRow } from '../components/SystemUpdate.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
 import { ProvisionRow, JobModal } from '../components/SystemUpdate.jsx';
+import { RemoteButtons, LOGO_TARGETS } from '../components/RemoteButtons.jsx';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
 import { useKeyHandler } from '../nav/keys.js';
 import { focusFirst } from '../nav/spatial.js';
 
 const OPTIONS = {
+  remoteLogo: LOGO_TARGETS,
   liveFormat: [
     ['ts', 'MPEG-TS (.ts) — lowest latency'],
     ['m3u8', 'HLS (.m3u8)'],
@@ -330,6 +332,16 @@ function SyncRow() {
 }
 
 /** Display system (box): Classic (X11) or Wayland with HDR (experimental); restarts the box. */
+function RemoteButtonsRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Action label="Remote buttons" value="What each button does · test ›" onSelect={() => setOpen(true)} />
+      {open && <RemoteButtons onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 function DisplaySystemRow({ info }) {
   const wl = info.session === 'wayland';
   // Same progress dialog as "Finish installing": download (first time), save, restart.
@@ -458,6 +470,8 @@ export function Settings() {
           <h2>Menu</h2>
           <Toggle label="Show Games in sidebar" on={!!settings.showGames} onChange={(on) => update({ showGames: on })} />
           {settings.showGames && C('Games resolution', 'gamesResolution')}
+          {C('Remote logo button', 'remoteLogo')}
+          <RemoteButtonsRow />
           <Toggle
             label="Duplicate titles: best quality only"
             on={settings.dedupe !== false}

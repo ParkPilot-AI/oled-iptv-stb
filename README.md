@@ -178,11 +178,18 @@ node test/e2e/mock-xtream.mjs     # 300 channels + EPG + 1 movie + 1 series
 | I (Info) | On a film/series poster: floating trailer preview (I or Back closes it) | Stream info (resolution, codecs, fps, bitrates, HW decoding) |
 | 0–9 | — | Type a channel number: "104 — BBC One HD", tunes after 1.2 s or on OK |
 | Space / MediaPlayPause in the menus | With the mini-player open: back to full screen | — |
+| Home | Home screen | Keeps playing in the mini-player and opens Home |
+| ≡ Menu (ContextMenu) | Jump between the side menu and the page | Audio & subtitle menu (▲▼ choose, OK select) |
+| ▷‖ on a poster / channel | Play it (films resume, channels tune) | — |
+| ■ Stop (MediaStop) | Mini-player open: stop it | Stop |
+| Logo / Guide button | Logo: Search by default (Settings → General → Remote logo button: Search, Live TV, Favourites, Settings or Sleep) · Guide: Live TV | Same, video keeps playing in the mini-player |
 | Power / Standby | Sleep (stop playback, screen off; any key wakes) | Same |
 | A / S | — | Next audio track / subtitle track, named on screen ("Audio: English · AC3 5.1 (2/3)", "Subtitles: Off") |
 | Volume Up / Down / Mute | Box volume | Box volume |
 | Game controller (USB or Bluetooth) | D-pad / left stick move, A = OK (hold = Favourites), B = Back, LB / RB = previous / next tab | Same as the remote; X = play/pause, Y = info (trailer preview on a poster), Menu = favourite |
 | Ctrl+Alt+Home / Home (remote) | — | While GeForce NOW is open: close it and return to ONYX |
+
+Buttons Linux can't pass to the window (Info, Guide, the logo key on most Android-box remotes) are read straight from the remote's input device. **Settings → General → Remote buttons** lists what each button does, shows every press live, and can learn an unrecognised logo button.
 
 **Trailers:** film and series pages have a **Trailer** button when TMDB lists one. It plays full screen in mpv straight from YouTube's video servers through yt-dlp — no YouTube page, no ads — and Back (or the end) returns to the page. Needs a TMDB key and yt-dlp; Settings → Library → Trailers turns it off.
 
