@@ -24,3 +24,15 @@ test('subtitle names and off', () => {
   assert.equal(describeTrack(es, 'sub'), 'Subtitles: Spanish · Forced PGS (2/2)');
   assert.equal(describeTrack([{ id: 1, type: 'video' }], 'sub'), 'Subtitles: none in this stream');
 });
+
+test('English audio by default: by language tag, then by name; commentary last', async () => {
+  const { pickAudio } = await import('../electron/tracks.js');
+  const t = (id, lang, title = '', selected = false) => ({ type: 'audio', id, lang, title, selected });
+  assert.equal(pickAudio([t(1, 'spa', '', true), t(2, 'eng')], 'en'), 2);
+  assert.equal(pickAudio([t(1, 'eng', '', true), t(2, 'spa')], 'en'), null); // already English
+  assert.equal(pickAudio([t(1, '', 'Français', true), t(2, '', 'English 5.1')], 'en'), 2);
+  assert.equal(pickAudio([t(1, 'fre', '', true), t(2, 'eng', 'Director commentary'), t(3, 'en', 'Main')], 'en'), 3);
+  assert.equal(pickAudio([t(1, 'fre', '', true), t(2, 'deu')], 'en'), null); // no English at all
+  assert.equal(pickAudio([t(1, 'fre', '', true), t(2, 'eng')], 'auto'), null);
+  assert.equal(pickAudio([t(1, 'fre', '', true)], 'en'), null);
+});

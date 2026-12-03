@@ -39,3 +39,28 @@ export function describeTrack(trackList, type) {
   const pos = list.length > 1 ? ` (${list.indexOf(cur) + 1}/${list.length})` : '';
   return `${label}: ${name}${title}${extra ? ` · ${extra}` : ''}${pos}`;
 }
+
+// Audio language by name, for tracks without a language tag ("English", "ENG 5.1").
+const NAMES = {
+  en: /\b(english|eng)\b/i,
+};
+const COMMENTARY = /comment|descri|\bAD\b|audio ?desc/i;
+
+/**
+ * Which audio track to switch to so `lang` plays ('en', …; 'auto' = leave it):
+ * a track tagged with that language (en / eng), else one whose title names it.
+ * Commentary / audio-description tracks only when nothing else fits. null = keep.
+ */
+export function pickAudio(trackList, lang) {
+  if (!lang || lang === 'auto') return null;
+  const list = (trackList || []).filter((t) => t.type === 'audio');
+  if (list.length < 2) return null;
+  const codes = new Set(Object.entries(LANG).filter(([, n]) => n === LANG[lang]).map(([c]) => c));
+  const byName = NAMES[lang];
+  const fits = (t) => codes.has(String(t.lang || '').toLowerCase()) || (!!byName && byName.test(t.title || ''));
+  const cur = list.find((t) => t.selected);
+  if (cur && fits(cur)) return null;
+  const ok = list.filter(fits);
+  const best = ok.find((t) => !COMMENTARY.test(t.title || '')) || ok[0];
+  return best ? best.id : null;
+}

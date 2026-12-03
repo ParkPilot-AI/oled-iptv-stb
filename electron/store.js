@@ -174,7 +174,7 @@ export const DEFAULT_SETTINGS = {
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR
   // Sound
-  audioLang: 'auto',
+  audioLang: 'en', // preferred audio track language ('auto' = the stream's default)
   audioDelayMs: 0,
   nightMode: 'off', // off | night | level
   passthrough: false, // Dolby/DTS bitstream to a soundbar/AV receiver
@@ -197,6 +197,11 @@ export async function getSettings() {
     if (!saved.v3) {
       if (saved.logoSource === 'missing') delete saved.logoSource; // v3: official logos first
       saved.v3 = true;
+    }
+    // v4: English audio by default (it used to be the stream's own default).
+    if (!saved.v4) {
+      if (!saved.audioLang || saved.audioLang === 'auto') saved.audioLang = 'en';
+      saved.v4 = true;
     }
     if (!saved.v2) {
       if (saved.artSource === 'missing') delete saved.artSource;
