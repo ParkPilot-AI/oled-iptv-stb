@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.6
+
+- **The remote never loses its place.**
+  - If the highlighted button disappears (for example, a row redraws while artwork or titles update), the nearest button is selected again within a second.
+  - If keyboard focus ends up on no window at all (after a video, trailer or GeForce NOW closes on Wayland), ONYX takes it back, so the remote keeps working.
+
 ## 1.9.5
 
 - **Wayland: menus no longer overflow the screen.** The menu window was framed, and a framed see-through window on Wayland gets space for decorations and a shadow, which made it larger than the screen. The player overlay, which is frameless, was always the right size. The menu window is now frameless too.
