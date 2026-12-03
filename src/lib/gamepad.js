@@ -1,8 +1,7 @@
 // Game controllers (USB or Bluetooth) in ONYX itself, via the browser Gamepad API:
 // D-pad / left stick move focus, A = OK, B = Back, plus a few shortcuts. Buttons are
 // turned into the same key events a remote sends, so every screen works unchanged.
-// Only the focused ONYX window listens, so nothing reaches ONYX while GeForce NOW
-// (or anything else) has the screen.
+// Only the focused ONYX window listens.
 import { useEffect, useState } from 'react';
 
 // Standard Gamepad mapping (https://w3c.github.io/gamepad/#remapping).

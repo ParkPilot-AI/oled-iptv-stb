@@ -10,7 +10,6 @@ export const SECTIONS = [
   { id: 'live', label: 'Live TV', icon: 'live' },
   { id: 'movies', label: 'Movies', icon: 'movie' },
   { id: 'series', label: 'TV Shows', icon: 'series' },
-  { id: 'games', label: 'Games', icon: 'gamepad', optional: 'showGames' },
   { id: 'media', label: 'USB & Media', icon: 'usb', whenDrives: true },
   { id: 'favorites', label: 'Favourites', icon: 'star' },
   { id: 'search', label: 'Search', icon: 'search' },

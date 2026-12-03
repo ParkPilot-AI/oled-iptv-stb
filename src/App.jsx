@@ -21,7 +21,6 @@ import { Library } from './views/Library.jsx';
 import { Favorites } from './views/Favorites.jsx';
 import { Search } from './views/Search.jsx';
 import { Settings } from './views/Settings.jsx';
-import { Games } from './views/Games.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
 import { MovieDetail } from './views/MovieDetail.jsx';
@@ -47,15 +46,13 @@ function MainApp() {
   const rootRef = useRef(null);
   const fbSettings = useStore((s) => s.settings);
   useEffect(() => configureFeedback(fbSettings || {}), [fbSettings]);
-  // While GeForce NOW has the screen, ONYX is hidden: no screensaver or pixel shift.
-  const gamesRunning = useStore((s) => s.gamesRunning);
-  // Nor while a video plays (full screen or mini-player): the menus get no key presses
+  // No screensaver while a video plays (full screen or mini-player): the menus get no key presses
   // then, so the idle timer would run out behind the film. It starts afresh afterwards.
   const watching = useStore((s) => s.playerFull || !!s.docked);
-  const [idle, setIdle] = useIdle(UI_SCREENSAVER_MS, !gamesRunning && !watching);
+  const [idle, setIdle] = useIdle(UI_SCREENSAVER_MS, !watching);
   const idleRef = useRef(idle);
   idleRef.current = idle;
-  usePixelShift(rootRef, 120000, !gamesRunning);
+  usePixelShift(rootRef, 120000, true);
   // Game controllers (USB or Bluetooth) drive the menus like a remote.
   // Never leave the remote with nothing selected: if the focused button vanished
   // (a row re-rendered) or the window just got focus back, select the nearest one.
@@ -74,13 +71,13 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
-    const stop = startGamepadNav({ enabled: () => !getState().gamesRunning });
+    const stop = startGamepadNav({ enabled: () => true });
     const onConnect = (e) => {
       const name = padName(e.gamepad?.id);
       // Bluetooth pads already get a toast (with battery) from the Bluetooth watch.
-      setTimeout(() => !getState().gamesRunning && !btJustConnected() && toast(`Controller connected · ${name}`, 4000), 2500);
+      setTimeout(() => !btJustConnected() && toast(`Controller connected · ${name}`, 4000), 2500);
     };
-    const onGone = (e) => !getState().gamesRunning && !btJustConnected(60000) && toast(`Controller disconnected · ${padName(e.gamepad?.id)}`, 4000);
+    const onGone = (e) => !btJustConnected(60000) && toast(`Controller disconnected · ${padName(e.gamepad?.id)}`, 4000);
     window.addEventListener('gamepadconnected', onConnect);
     window.addEventListener('gamepaddisconnected', onGone);
     return () => {
@@ -89,15 +86,6 @@ function MainApp() {
       window.removeEventListener('gamepaddisconnected', onGone);
     };
   }, []);
-  useEffect(
-    () =>
-      api.on('games:state', ({ running }) => {
-        setState({ gamesRunning: running });
-        // Back from GeForce NOW: focus returns to the Games item in the menu.
-        if (!running) requestAnimationFrame(() => focusByKey('rail-games') || focusGroup('rail'));
-      }),
-    []
-  );
 
   useEffect(() => {
     boot().catch((e) => setState({ boot: 'login', catalogStatus: { error: e.message } }));
@@ -454,7 +442,6 @@ function Shell() {
     favorites: Favorites,
     search: Search,
     settings: Settings,
-    games: Games,
     media: Media,
   }[section];
 

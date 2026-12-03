@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKscreen, modeForRate, modeFor1080, filmArgs, restoreArgs, createKscreenDisplay, edidHdr, hdrBlame } from '../electron/kscreen.js';
+import { parseKscreen, modeForRate, filmArgs, restoreArgs, createKscreenDisplay, edidHdr, hdrBlame } from '../electron/kscreen.js';
 import { holeFor, videoMargins, pipRect } from '../electron/pip.js';
 import { buildMpvArgs } from '../electron/mpv.js';
 
@@ -27,14 +27,13 @@ const KS = {
   ],
 };
 
-test('kscreen-doctor JSON: the TV, its mode, film and Games modes', () => {
+test('kscreen-doctor JSON: the TV, its mode and film modes', () => {
   const info = parseKscreen(JSON.stringify(KS));
   assert.equal(info.name, 'HDMI-A-2');
   assert.deepEqual(info.current, { id: '1', w: 3840, h: 2160, rate: 60 });
   assert.equal(modeForRate(info, 23.976).id, '4');
   assert.equal(modeForRate(info, 25).id, '2'); // 50 Hz = 2 × 25
   assert.equal(modeForRate(info, 60), null);
-  assert.equal(modeFor1080(info).id, '5');
   assert.equal(parseKscreen('not json'), null);
 });
 
@@ -107,16 +106,6 @@ test("Wayland start: the TV's biggest resolution, UI scaled to match", async () 
   assert.deepEqual(desktopArgs(parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 1 }] })), ['output.HDMI-A-2.scale.2']);
   assert.equal(scaleFor(1080), 1);
   assert.equal(scaleFor(2160), 2);
-  // Games: 1080p at 1:1, then back to 4K at 2×.
-  const calls = [];
-  const exec = async (cmd, args) => {
-    calls.push(args.join(' '));
-    return args[0] === '-j' ? { code: 0, stdout: JSON.stringify({ outputs: [{ ...KS.outputs[1], scale: 2 }] }) } : { code: 0, stdout: '' };
-  };
-  const d = createKscreenDisplay({ exec, settle: async () => {} });
-  await d.to1080();
-  await d.restore();
-  assert.deepEqual(calls.slice(1), ['output.HDMI-A-2.mode.5 output.HDMI-A-2.scale.1', 'output.HDMI-A-2.mode.1 output.HDMI-A-2.scale.2']);
 });
 
 test('HDR film: TV without HDR, or HDR refused — the refresh rate still switches', async () => {

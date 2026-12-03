@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- **Games removed.** The Games section and GeForce NOW are gone: the side-menu item, its settings (Show Games in sidebar, Games resolution), the full-screen web player, the switch to 1080p while playing, and the Home-to-exit handling. Chromium's hardware video decoding flags, which only the web player used, are gone too (video plays in mpv). Controllers still drive the menus.
+
 ## 1.9.7
 
 - **Screen fit is now separate for the menus and the player.** Settings → Picture has **Screen fit: menus** (the old setting, kept as it was) and **Screen fit: player** (the playback overlay and its ≡ menu). The player starts at Full screen, so shrinking the menus no longer shrinks the player.

@@ -1,6 +1,5 @@
-// Screen resolution switching for Games (X11, via xrandr): GeForce NOW's web player
-// can run with the TV at 1080p — lighter on the box's graphics than drawing a 4K
-// desktop, and the TV upscales — then the TV goes back to its usual mode on exit.
+// TV mode helpers for Classic (X11, via xrandr): reading the current mode, and
+// matching the refresh rate to a film's frame rate.
 
 /**
  * Parse `xrandr --query`. Returns the first connected output:
@@ -35,49 +34,10 @@ export function parseXrandr(text) {
   return out;
 }
 
-/** xrandr arguments to switch to 1920×1080 (60 Hz preferred), or null if not needed/available. */
-export function argsFor1080(info) {
-  if (!info?.current) return null;
-  if (info.current.mode === '1920x1080') return null; // already 1080p
-  const m = info.modes.find((x) => x.mode === '1920x1080');
-  if (!m) return null;
-  const rate = m.rates.find((r) => Math.abs(r - 60) < 0.1) ?? m.rates.find((r) => Math.abs(r - 59.94) < 0.1) ?? m.rates[0];
-  return ['--output', info.output, '--mode', '1920x1080', ...(rate ? ['--rate', rate.toFixed(2)] : [])];
-}
-
 /** xrandr arguments to go back to the mode in use before. */
 export function argsToRestore(info) {
   if (!info?.current) return null;
   return ['--output', info.output, '--mode', info.current.mode, '--rate', info.current.rate.toFixed(2)];
-}
-
-/**
- * createResolutionSwitcher({ exec(cmd,args) → Promise<{code, stdout}> }):
- * to1080() remembers the current mode and switches; restore() switches back.
- */
-export function createResolutionSwitcher({ exec, settle = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let saved = null;
-  return {
-    async to1080() {
-      const q = await exec('xrandr', ['--query']).catch(() => null);
-      const info = q?.code === 0 ? parseXrandr(q.stdout) : null;
-      const args = argsFor1080(info);
-      if (!args) return false;
-      const r = await exec('xrandr', args).catch(() => null);
-      if (r?.code !== 0) return false;
-      saved = info;
-      await settle(1500); // the TV re-syncs to the new mode
-      return true;
-    },
-    async restore() {
-      const args = argsToRestore(saved);
-      saved = null;
-      if (!args) return false;
-      const r = await exec('xrandr', args).catch(() => null);
-      await settle(1000);
-      return r?.code === 0;
-    },
-  };
 }
 
 // ---------- Match frame rate (films at 24p) ----------

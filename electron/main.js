@@ -5,7 +5,7 @@
 //   mpv     – separate native fullscreen window rendering video (hardware decoded).
 //   osdWin  – transparent, always-on-top, focus-holding overlay drawn above mpv
 //             that receives every key press during playback.
-import { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker, shell, session } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
@@ -33,8 +33,7 @@ import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { readHardware } from './hardware.js';
 import { packagesFrom, provisionSummary } from './provision.js';
-import { createGfnWebWindow, REMOTE_HOME_CODES } from './gfnweb.js';
-import { createResolutionSwitcher, createRateMatcher } from './display.js';
+import { createRateMatcher } from './display.js';
 import os from 'node:os';
 import dns from 'node:dns';
 import * as discover from './discover.js';
@@ -66,16 +65,10 @@ registerImageScheme();
 // Keep animations smooth on integrated GPUs; never throttle the overlay.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
-// Set-top box (Intel graphics, X11): hardware video decoding in Chromium for
-// GeForce NOW's web player (otherwise 1080p/4K game streams decode on the CPU).
 // Display system on the box: 'x11' (Openbox + picom) or 'wayland' (KWin, with HDR),
 // chosen in Settings → System; the session script sets ONYX_SESSION.
 const WAYLAND = process.platform === 'linux' && process.env.ONYX_SESSION === 'wayland';
 if (WAYLAND) app.commandLine.appendSwitch('ozone-platform', 'wayland');
-if (process.platform === 'linux' && fs.existsSync('/usr/local/sbin/stb-update')) {
-  app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks');
-  app.commandLine.appendSwitch('ignore-gpu-blocklist');
-}
 // The Wayland session falls back to X11 if it fails to start twice; the first key
 // press in ONYX proves the picture is up (see stb-files/bash_profile).
 const SESSION_STATE = path.join(os.homedir(), '.local/state/onyx');
@@ -271,8 +264,6 @@ function runHelper(args) {
  */
 // What 'stb-update provision' would still do: packages from this app's
 // stb-system/packages.txt that aren't installed, and the Bluetooth service.
-// (It used to look for flatpak, which the GeForce NOW app needed — gone since the
-// web player, so the row never went away.)
 async function provisionStatus() {
   if (!hasUpdater()) return { available: false, needed: false };
   const out = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 15000 }, (err, stdout) => resolve({ err, stdout: String(stdout || '') })));
@@ -430,25 +421,17 @@ const player = new Player({
 
 // ---------- TV remote buttons the display system can't pass on (electron/remote.js) ----------
 // Full-screen playback: to the player overlay (like mpv's own keys). Otherwise: to
-// the menus. Not while GeForce NOW has the screen.
+// the menus.
 let remote = null;
 function startRemoteBridge(logoCode) {
   remote = startRemote({
     logoCode,
     onKey: (ev) => {
-      if (gfnWebWin && !gfnWebWin.isDestroyed()) return;
       if (osdWin && !osdWin.isDestroyed() && osdWin.isVisible() && player.windowMode === 'full') {
         if (ev.type === 'keydown') osdWin.webContents.send('player:key', ev.key);
       } else sendMain('remote:key', ev);
     },
-    onRaw: (ev) => {
-      // Home on the remote leaves GeForce NOW even if the page swallowed the key.
-      if (gfnWebWin && !gfnWebWin.isDestroyed()) {
-        if (REMOTE_HOME_CODES.has(ev.code)) gfnWebWin.close();
-        return;
-      }
-      sendMain('remote:raw', ev);
-    },
+    onRaw: (ev) => sendMain('remote:raw', ev),
   });
 }
 
@@ -521,47 +504,6 @@ const phoneLogin = createPhoneLogin({ onSubmit: (fields) => sendMain('phonelogin
 
 // ---------- Bluetooth controllers ----------
 const bluetooth = createBluetooth({ hasUpdater, helper: (args) => helperJson(args), openExternal: (u) => shell.openExternal(u) });
-
-// ---------- Games: GeForce NOW's web player inside ONYX ----------
-let gamesBlocker = null;
-let gfnWebWin = null;
-let gfnStarting = false;
-// The box can put the TV in 1080p while GeForce NOW runs (Settings → General →
-// Games resolution), and back to its usual mode afterwards.
-const resolution = kdisp || createResolutionSwitcher({ exec: xrandrExec });
-async function launchGfnWeb() {
-  if (gfnWebWin && !gfnWebWin.isDestroyed()) {
-    gfnWebWin.focus();
-    return { running: true };
-  }
-  if (gfnStarting) return { running: true };
-  gfnStarting = true;
-  try {
-    await player.stop({ reason: 'games' });
-    gamesBlocker ??= powerSaveBlocker.start('prevent-display-sleep');
-    sendMain('games:state', { running: true });
-    mainWin?.hide();
-    const s = await store.getSettings();
-    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') {
-      const ok = await resolution.to1080().catch(() => false);
-      console.log(`[games] 1080p for GeForce NOW: ${ok ? 'switched' : 'not switched'}`);
-    }
-    gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
-      onClosed: async () => {
-        gfnWebWin = null;
-        await resolution.restore(); // back to the TV's usual mode before ONYX returns
-        if (gamesBlocker != null) powerSaveBlocker.stop(gamesBlocker);
-        gamesBlocker = null;
-        mainWin?.show();
-        mainWin?.focus();
-        sendMain('games:state', { running: false, code: 0 });
-      },
-    });
-  } finally {
-    gfnStarting = false;
-  }
-  return { running: true };
-}
 
 // ---------- trailers ----------
 const ytdlpPath = async () => resolveTool('yt-dlp', { customPath: (await store.getSettings()).ytdlpPath, resourcesPath: process.resourcesPath });
@@ -800,8 +742,6 @@ const handlers = {
   },
   'phonelogin:start': () => phoneLogin.start(),
   'phonelogin:stop': () => phoneLogin.stop(),
-  'games:status': () => ({ available: true, running: !!(gfnWebWin && !gfnWebWin.isDestroyed()) }),
-  'games:launch': () => launchGfnWeb(),
   'bt:status': () => bluetooth.status(),
   'bt:scan': ({ seconds } = {}) => bluetooth.scan(seconds),
   'bt:pair': ({ mac }) => bluetooth.pair(mac),
@@ -875,16 +815,15 @@ app.whenReady().then(async () => {
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();
   store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode));
-  // The screen's size or scale changed (4K at start, 1080p for games and back):
+  // The screen's size or scale changed (4K at start, or the TV reconnected):
   // a full-screen menu window keeps its old size on Wayland, which made the menus
   // too big (or cut off) next to the player overlay. Fit it to the screen again.
   screen.on('display-metrics-changed', () => refitMainWindow());
   // Keys only reach a focused window. If focus ends up nowhere (a window closed or
-  // hid — mpv, a trailer, GeForce NOW — and the compositor gave it to no one), the
+  // hid — mpv, a trailer — and the compositor gave it to no one), the
   // remote did nothing and no button was highlighted. Give it back to ONYX.
   setInterval(() => {
     if (BrowserWindow.getFocusedWindow()) return;
-    if (gfnWebWin && !gfnWebWin.isDestroyed()) return;
     const target = player.active && player.windowMode === 'full' && osdWin?.isVisible() ? osdWin : mainWin?.isVisible() ? mainWin : null;
     if (target && !target.isDestroyed()) target.focus();
   }, 1500);

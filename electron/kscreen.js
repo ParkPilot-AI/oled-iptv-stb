@@ -3,7 +3,6 @@
 // go in ONE kscreen-doctor call so the TV re-syncs once:
 //   • films: refresh rate to suit the frame rate (same rules as display.js) and,
 //     for HDR10/HLG films, the TV's HDR mode on;
-//   • Games: 1920×1080 @ 60 Hz while GeForce NOW runs;
 //   • afterwards: back to the mode (and SDR) it had before;
 //   • at start: the TV's biggest resolution (KWin may pick the EDID's "preferred"
 //     1080p), with the UI scaled to match (2× at 4K) so it looks the same, only sharper.
@@ -49,13 +48,6 @@ export function modeForRate(info, fps) {
   return best && best.e < here - 0.0005 ? best.m : null;
 }
 
-/** 1920×1080 at (closest to) 60 Hz, or null when already 1080p / not offered. */
-export function modeFor1080(info) {
-  if (!info?.current || (info.current.w === 1920 && info.current.h === 1080)) return null;
-  const fhd = info.modes.filter((m) => m.w === 1920 && m.h === 1080);
-  return fhd.sort((a, b) => Math.abs(a.rate - 60) - Math.abs(b.rate - 60))[0] || null;
-}
-
 /** The UI scale for a screen height: 1080p layout everywhere (2× at 4K). */
 export const scaleFor = (h) => Math.max(1, Math.round(h / 1080));
 
@@ -96,15 +88,13 @@ export function restoreArgs(saved) {
   if (!saved) return [];
   const a = [];
   if (saved.mode) a.push(`output.${saved.name}.mode.${saved.mode.id}`);
-  if (saved.scale) a.push(`output.${saved.name}.scale.${saved.scale}`);
   if (saved.hdr) a.push(`output.${saved.name}.hdr.disable`, `output.${saved.name}.wcg.disable`);
   return a;
 }
 
 /**
  * createKscreenDisplay({ exec }): the same calls main.js makes on X11 —
- * adapt({fps, hdr}) / restoreFilm() for films, to1080() / restore() for Games —
- * plus dpms(on).
+ * adapt({fps, hdr}) / restoreFilm() for films, desktop() at start, plus dpms(on).
  */
 /**
  * What the TV says it can do, from its EDID's CTA-861 blocks:
@@ -153,7 +143,6 @@ export function hdrBlame(edid) {
 
 export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) => setTimeout(r, ms)), edid = readEdid }) {
   let film = null; // { name, mode, hdr } as it was before the film
-  let games = null;
   // What happened to the last HDR film's request: on | tv (TV doesn't offer HDR) | failed.
   let hdrStatus = null;
   let busy = Promise.resolve();
@@ -204,35 +193,6 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
     get hdrStatus() {
       return hdrStatus;
     },
-    to1080: () =>
-      queue(async () => {
-        const info = await query();
-        const mode = modeFor1080(info);
-        if (!mode) {
-          if (info) console.warn('[display] Games: no 1920×1080 mode to switch to (current', `${info.current?.w}×${info.current?.h})`);
-          return false;
-        }
-        const modeArg = `output.${info.name}.mode.${mode.id}`;
-        const scaleArg = info.scale !== 1 ? `output.${info.name}.scale.1` : null; // GeForce NOW at 1:1
-        // Mode and scale together; if KWin refuses the pair, one after the other.
-        let ok = await apply([modeArg, ...(scaleArg ? [scaleArg] : [])]);
-        if (!ok) {
-          ok = await apply([modeArg]);
-          if (ok && scaleArg) await apply([scaleArg]);
-        }
-        if (!ok) return false;
-        games = { name: info.name, mode: info.current, scale: info.scale !== 1 ? info.scale : null };
-        await settle(1500);
-        return true;
-      }),
-    restore: () =>
-      queue(async () => {
-        const args = restoreArgs(games);
-        games = null;
-        const ok = await apply(args);
-        if (ok) await settle(1000);
-        return ok;
-      }),
     /** At start: the TV's biggest resolution and the matching UI scale. */
     desktop: () =>
       queue(async () => {

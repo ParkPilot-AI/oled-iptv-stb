@@ -27,7 +27,7 @@ export async function runHealthChecks(d) {
     }
   };
 
-  // 1. Graphics chip access (GPU drawing, hardware video, GeForce NOW's web player).
+  // 1. Graphics chip access (GPU drawing, hardware video).
   const nodes = (d.listDir('/dev/dri') || []).filter((n) => n.startsWith('renderD'));
   if (!nodes.length) add('gpu', 'Graphics chip', 'fail', 'No graphics device found (/dev/dri/renderD*).', 'Check the BIOS has the built-in graphics enabled.');
   else if (!nodes.some((n) => d.canReadWrite(`/dev/dri/${n}`))) {
@@ -111,7 +111,7 @@ export async function runHealthChecks(d) {
       'Storage',
       'fail',
       `Only ${gb.toFixed(1)} GB free — updates and the TV guide may fail.`,
-      'Settings → Library → Clear cache, or remove GeForce NOW.'
+      'Settings → Library → Clear cache.'
     );
   else if (gb < 4) add('disk', 'Storage', 'warn', `${gb.toFixed(1)} GB free.`);
   else add('disk', 'Storage', 'ok', `${gb.toFixed(0)} GB free.`);

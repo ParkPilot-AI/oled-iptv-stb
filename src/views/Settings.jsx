@@ -92,10 +92,6 @@ const OPTIONS = {
     [0.0375, 'Shrink 7.5%'],
     [0.05, 'Shrink 10%'],
   ],
-  gamesResolution: [
-    ['1080p', '1080p while playing'],
-    ['native', 'Same as the TV'],
-  ],
   artSource: [
     ['prefer', 'TMDB first (recommended)'],
     ['missing', 'Provider first, TMDB for gaps'],
@@ -499,8 +495,6 @@ export function Settings() {
           {C('Start in fullscreen', 'startFullscreen')}
           <Action label="Toggle fullscreen now" onSelect={() => api.invoke('app:toggleFullscreen')} />
           <h2>Menu</h2>
-          <Toggle label="Show Games in sidebar" on={!!settings.showGames} onChange={(on) => update({ showGames: on })} />
-          {settings.showGames && C('Games resolution', 'gamesResolution')}
           <RemoteButtonsRow />
           <Toggle
             label="Duplicate titles: best quality only"

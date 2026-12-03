@@ -244,7 +244,6 @@ export function createMockApi() {
     subLang: 'en',
     subSize: 'medium',
     subBackground: 'box',
-    gamesResolution: '1080p',
     ...ls.get('settings', {}),
   };
   const profiles = ls.get('profiles', { activeId: null, list: [] });
@@ -502,22 +501,13 @@ export function createMockApi() {
       const checks = [
         { id: 'gpu', label: 'Graphics chip', status: 'ok', detail: 'Apps can use the graphics chip.' },
         { id: 'vaapi', label: 'Hardware video decoding', status: 'ok', detail: 'Intel iHD driver 25.1.0 · H.264 + HEVC' },
-        { id: 'vulkan', label: 'Game streaming decoder', status: 'ok', detail: 'Vulkan video: H.264 + H.265 (needed by GeForce NOW).' },
-        {
-          id: 'portal',
-          label: 'Sign-in link hand-off',
-          status: 'fail',
-          detail: 'Background services can’t reach the TV screen, so GeForce NOW’s Log in does nothing.',
-          fix: 'repair',
-        },
-        { id: 'links', label: 'Web links', status: 'ok', detail: 'Open in ONYX’s sign-in window.' },
         { id: 'keyring', label: 'Password storage', status: 'info', detail: 'No system keyring: playlist passwords are stored obfuscated, not encrypted.' },
         { id: 'clock', label: 'Clock', status: 'ok', detail: 'Set from the internet.' },
         { id: 'disk', label: 'Storage', status: 'ok', detail: '212 GB free.' },
         { id: 'zram', label: 'Memory', status: 'warn', detail: 'Compressed swap isn’t on yet (needs the latest update, then a restart).', fix: 'reboot' },
         { id: 'network', label: 'Internet', status: 'ok', detail: 'Online.' },
       ];
-      return { checks, problems: 2, at: Date.now() };
+      return { checks, problems: 1, at: Date.now() };
     },
     'system:sleep': () => ({ screenOff: false }),
     'system:wake': () => true,
@@ -527,13 +517,6 @@ export function createMockApi() {
       return { url: 'http://192.168.1.23:41837/3f9a1c7e5b2d4a60aa11bb22' };
     },
     'phonelogin:stop': () => null,
-    // Games: GeForce NOW's web player (simulated: open for 4 s).
-    'games:status': () => ({ available: true, running: false }),
-    'games:launch': () => {
-      emit('games:state', { running: true });
-      setTimeout(() => emit('games:state', { running: false, code: 0 }), 4000);
-      return { running: true };
-    },
     // Bluetooth (dev console: mockBluetooth('none') for "no adapter", mockBluetooth('on') to plug one in).
     'bt:status': () => btStatus(),
     'bt:scan': async ({ seconds = 12 } = {}) => {
@@ -589,7 +572,7 @@ export function createMockApi() {
     },
     'system:provision:run': () => {
       const steps = [
-        [300, { type: 'step', text: 'Checking Bluetooth and Games support' }],
+        [300, { type: 'step', text: 'Checking Bluetooth support' }],
         [900, { type: 'step', text: 'Installing 4 new package(s): bluez bluez-utils flatpak xdg-desktop-portal-gtk' }],
         [1500, { type: 'line', text: '(1/4) installing bluez                       [####################] 100%' }],
         [2200, { type: 'line', text: '(4/4) installing xdg-desktop-portal-gtk      [####################] 100%' }],

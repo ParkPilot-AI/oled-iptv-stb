@@ -97,7 +97,6 @@ electron/
   trailers.js          TMDB trailer choice + yt-dlp stream resolution
   adult.js             adult-channel PIN (hashed)
   bluetooth.js         controller pairing via `stb-update bt …` (MAC-checked)
-  gfnweb.js            Games: GeForce NOW's web player in a full-screen window (exit keys)
   imageCache.js        imgcache:// protocol (download → resize → disk)
   store.js             profiles (encrypted), settings, per-profile docs
   data/tvlogos.json    index of official channel logos (scripts/update-tvlogos.mjs)
@@ -109,12 +108,12 @@ src/
                        ControllerSettings (Bluetooth pairing), AdultSettings, TrailerButton,
                        VolumeHud, Logo, Screensaver, Icons, HintBar, ProfileSettings
   views/               Login, Home, LiveTV, Library (Movies/TV Shows), MovieDetail,
-                       SeriesDetail, Favorites, Search, Games, Settings, WhoIsWatching
+                       SeriesDetail, Favorites, Search, Settings, WhoIsWatching
   osd/                 OsdApp (player overlay), Bars (live banner, VOD bar), LiveNav (surf + glass guide)
   lib/                 api bridge (mockApi only in demo builds), store (+ adult filter), art,
                        discover, genres, theme, epg hooks, search, fav, controllers, gamepad,
                        feedback (input device, sounds, rumble), hints, qr, searchChips, upnext
-test/                  unit tests + mpv IPC test; stb/ updater, Wi-Fi, Bluetooth and Games tests;
+test/                  unit tests + mpv IPC test; stb/ updater, Wi-Fi and Bluetooth tests;
                        e2e/ mock Xtream server
 stb/                   Arch set-top box: ISO build (build.sh, container-build.sh), installer,
                        box files (stb-update helper, NetworkManager, BlueZ, audio, openbox)
@@ -187,9 +186,8 @@ node test/e2e/mock-xtream.mjs     # 300 channels + EPG + 1 movie + 1 series
 | A / S | — | Next audio track / subtitle track, named on screen ("Audio: English · AC3 5.1 (2/3)", "Subtitles: Off") |
 | Volume Up / Down / Mute | Box volume | Box volume |
 | Game controller (USB or Bluetooth) | D-pad / left stick move, A = OK (hold = Favourites), B = Back, LB / RB = previous / next tab | Same as the remote; X = play/pause, Y = info (trailer preview on a poster), Menu = favourite |
-| Ctrl+Alt+Home / Home (remote) | — | While GeForce NOW is open: close it and return to ONYX |
 
-Buttons Linux can't pass to the window (Info, Guide) are read straight from the remote's input device. **Settings → General → Remote buttons** lists what each button does and shows every press live. In GeForce NOW, **Home** on the remote goes back to ONYX.
+Buttons Linux can't pass to the window (Info, Guide) are read straight from the remote's input device. **Settings → General → Remote buttons** lists what each button does and shows every press live.
 
 **Trailers:** film and series pages have a **Trailer** button when TMDB lists one. It plays full screen in mpv straight from YouTube's video servers through yt-dlp — no YouTube page, no ads — and Back (or the end) returns to the page. Needs a TMDB key and yt-dlp; Settings → Library → Trailers turns it off.
 
@@ -239,8 +237,6 @@ The spotlight title never repeats in the first two rows. Until you've watched so
 **Genres.** With a TMDB key, Movies and TV Shows list genres in the top bar (Action, Comedy, Drama, Sci-Fi…). A genre tab shows that genre's trending carousel with Popular, Top Rated and Most Liked rows, all matched to your provider's catalogue.
 
 **Controllers (Settings → Controllers).** Any controller plugged in by USB, or a paired Bluetooth one, also drives ONYX itself (see Keys) and is listed under *Connected now* — press a button on it first; browsers only reveal a controller after its first button press. Pair, connect, disconnect and forget Bluetooth game controllers with the remote: put the controller in pairing mode (Xbox: hold the pair button until the logo flashes fast; PlayStation: hold Share or Create + PS until the light flashes; others: see the controller manual), choose **Pair a controller**, then pick it from the list — controllers are listed first. Paired controllers reconnect on their own when switched on, and a toast says when one connects or disconnects (with battery level when it reports one). Without a Bluetooth adapter the options are greyed out and can't be selected; they enable themselves within a few seconds of plugging a USB adapter in. Works on the box; on Windows use Windows' own Bluetooth settings.
-
-**Games (GeForce NOW).** Turn on **Settings → General → Show Games in sidebar** to add a **Games** item between TV Shows and Favourites. **Play GeForce NOW** opens NVIDIA's GeForce NOW web player full screen inside ONYX; sign-in happens in the same window and is remembered. ONYX steps aside (playback stops, the screensaver pauses) and comes back, focused on Games, when you close it with **Ctrl+Alt+Home** on a keyboard or **Home** on the remote. On the box the TV switches to 1080p while it's open and back afterwards (Settings → General → Games resolution). You need an NVIDIA account with a GeForce NOW membership and, ideally, a wired connection (NVIDIA recommends at least 25 Mbps for 1080p at 60 fps).
 
 ## 5. Artwork
 

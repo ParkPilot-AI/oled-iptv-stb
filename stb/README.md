@@ -39,7 +39,7 @@ You can also use balenaEtcher.
 - **SATA/NVMe operation:** AHCI (not RAID). Otherwise the installer can't see the disk.
 - *Optional:* Power Management → **AC Recovery: Power On**, so the box starts by itself when power returns.
 
-**Beelink EQ14 instead:** press **Del** at power-on for the BIOS (**F7** is the boot menu in step 3, instead of F12). Secure Boot is normally already off; check it under *Security*. *Optional:* *Chipset → PCH-IO Configuration → State After G3: S0 State* starts the box when power returns. Plug the TV into either HDMI port, and use Ethernet (either port) for GeForce NOW. The built-in Wi-Fi 6 (Intel AX101) and Bluetooth work without a dongle. Both HDMI ports are HDMI 2.0: 4K at 60 Hz, with 10-bit HDR at 24/30 Hz (films) rather than 60 Hz.
+**Beelink EQ14 instead:** press **Del** at power-on for the BIOS (**F7** is the boot menu in step 3, instead of F12). Secure Boot is normally already off; check it under *Security*. *Optional:* *Chipset → PCH-IO Configuration → State After G3: S0 State* starts the box when power returns. Plug the TV into either HDMI port, and use Ethernet (either port) for 4K streams. The built-in Wi-Fi 6 (Intel AX101) and Bluetooth work without a dongle. Both HDMI ports are HDMI 2.0: 4K at 60 Hz, with 10-bit HDR at 24/30 Hz (films) rather than 60 Hz.
 
 ## 3. Install
 
@@ -69,7 +69,6 @@ If anything fails, an error screen shows what happened and the last lines of the
 | Update everything | **Settings → System → Update system**. One button updates the Arch packages (`pacman -Syu`) and the ONYX app (from the newest GitHub release, checksum-verified, old version kept in `/opt/oled-iptv.old`). The app then restarts; a reboot is offered if a new kernel was installed. Log: `/var/log/stb-update.log` |
 | Check hardware decoding | Press **I** while playing. *HW decoding* should say `vaapi` |
 | Pair a controller | **Settings → Controllers → Pair a controller**. (Shell: `bluetoothctl`.) |
-| Games | **Settings → General → Show Games in sidebar**, then **Games → Play GeForce NOW**. Back to ONYX: **Ctrl+Alt+Home** (or Home on the remote) |
 
 ## 5. USB Wi-Fi adapters
 
@@ -81,7 +80,7 @@ Small Realtek USB dongles such as the **TP-Link TL-WN725N** (RTL8188EUS, `rtl8xx
 
 Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
-## 6. Bluetooth controllers and Games
+## 6. Bluetooth controllers
 
 **Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. Adapter firmware comes from `linux-firmware` (Intel `ibt-*`, Realtek `rtl_bt/*`, MediaTek, Qualcomm/Atheros).
 
@@ -93,11 +92,9 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 **Existing boxes.** `stb-update run` provisions automatically, *but* the update that brings 1.2.0 is performed by the old helper, which doesn't know how. So after that first update ONYX asks once — and **Settings → System** shows **Finish installing the update** until it's done — which runs `stb-update provision` (a full `pacman -Syu --needed` with the new packages). Later updates need nothing extra.
 
-**Games (GeForce NOW)** play in ONYX itself: NVIDIA's web player (play.geforcenow.com) in a full-screen ONYX window with its own remembered sign-in, decoded by Chromium with VA-API. Nothing extra is installed. **Ctrl+Alt+Home** (or the remote's Home key) closes it and returns to ONYX.
-
 **Retired:** boxes set up with 1.2–1.4.3 had NVIDIA's Flatpak app and what only it needed. `stb-update provision` (run by every update) removes the app and its data, the Flatpak remotes, the sign-in hand-off files (`onyx-open-url`, `onyx-games-exit`, `onyx-browser.desktop`, `mimeapps.list`, `portals.conf`) and the packages `flatpak`, `xdg-desktop-portal-gtk`, `vulkan-tools`, `xorg-xprop` and `upower`.
 
-**Optional follow-ups, not included:** `xpadneo` (better Xbox One/Series Bluetooth support: rumble, battery, button maps) is a DKMS module, so it isn't installed — the stock driver is enough for GeForce NOW. The Xbox Wireless USB dongle (`xone`) is out of scope; use Bluetooth or a USB cable.
+**Optional follow-ups, not included:** `xpadneo` (better Xbox One/Series Bluetooth support: rumble, battery, button maps) is a DKMS module, so it isn't installed — the stock driver is enough to navigate ONYX. The Xbox Wireless USB dongle (`xone`) is out of scope; use Bluetooth or a USB cable.
 
 ## 7. Box health
 
@@ -135,7 +132,7 @@ The download page can read `…/installers/latest.json` for the version and size
 - **HDR films switch the TV into HDR** (Settings → Picture → HDR on the TV) and back afterwards, in the same switch as Match frame rate, so the TV re-syncs once. SDR menus are mapped into HDR while it's on.
 - mpv uses `gpu-next` and tells KWin the film's colour space; KWin sends the HDR signal. KWin hides HDR on Intel graphics by default, so the session sets `KWIN_DRM_ALLOW_INTEL_COLORSPACE=1`.
 - Windows can't position themselves on Wayland, so mpv stays full screen *below* the menus (KWin window rules in `~/.config/kwinrulesrc`) and the mini-player / trailer preview picture is drawn into a see-through hole the menus leave for it.
-- Refresh rate, 1080p for Games, HDR and screen-off use `kscreen-doctor` instead of `xrandr`/`xset`.
+- Refresh rate, HDR and screen-off use `kscreen-doctor` instead of `xrandr`/`xset`.
 - **Safety net:** a Wayland start counts as failed until ONYX sees a key press. After two failed starts the box uses Classic again and Settings says so. If the picture doesn't come back, switch the box off and on at the wall (up to twice). From a maintenance console: `sudo stb-update session x11`.
 - Logs: `/tmp/wayland-session.log` (KWin), `/tmp/oled-iptv.log` (ONYX).
 - **The TV must accept HDR on that input.** On Panasonic TVs, check Menu → Setup → *HDMI HDR Setting* is **On** for the input the box uses.

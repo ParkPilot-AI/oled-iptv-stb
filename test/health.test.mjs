@@ -66,7 +66,7 @@ test('missing tools are warnings, not crashes', async () => {
   const r = await runHealthChecks(deps({ out: { vainfo: 'ENOENT' } }));
   const c = byId(r);
   assert.equal(c.vaapi.status, 'warn');
-  // The GeForce NOW app's checks are gone with the app.
+  // The old game-streaming checks are gone.
   assert.ok(!c.vulkan && !c.portal && !c.links && !c.games);
 });
 
