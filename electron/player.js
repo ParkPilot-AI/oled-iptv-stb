@@ -236,7 +236,7 @@ export class Player {
       osdTimeoutSec: s.settings.osdTimeoutSec,
       theme: s.settings.theme,
       screensaverMin: s.settings.screensaverMin,
-      overscan: s.settings.overscan || 0,
+      overscan: s.settings.osdOverscan || 0, // the overlay's own fit, separate from the menus'
       kind: item.kind,
       index: s.index,
       total: s.items.length,

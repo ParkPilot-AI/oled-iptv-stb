@@ -209,6 +209,7 @@ export function createMockApi() {
   let vol = { volume: 60, muted: false };
   let settings = {
     overscan: 0,
+    osdOverscan: 0,
     tmdbKey: '',
     aiKey: '',
     ai: true,
