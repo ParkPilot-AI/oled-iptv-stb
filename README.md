@@ -179,7 +179,7 @@ node test/e2e/mock-xtream.mjs     # 300 channels + EPG + 1 movie + 1 series
 | 0–9 | — | Type a channel number: "104 — BBC One HD", tunes after 1.2 s or on OK |
 | Space / MediaPlayPause in the menus | With the mini-player open: back to full screen | — |
 | Home | Home screen | Keeps playing in the mini-player and opens Home |
-| ≡ Menu (ContextMenu) | Jump between the side menu and the page | Audio & subtitle menu (▲▼ choose, OK select) |
+| ≡ Menu (ContextMenu) | On a poster or channel: Play · Add/Remove Favourite · Details. Elsewhere: jump between the side menu and the page | Favourite, audio track and subtitles (▲▼ choose, OK select) |
 | ▷‖ on a poster / channel | Play it (films resume, channels tune) | — |
 | ■ Stop (MediaStop) | Mini-player open: stop it | Stop |
 | Guide button (if the remote has one) | Live TV | Same, video keeps playing in the mini-player |

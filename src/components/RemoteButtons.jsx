@@ -61,7 +61,7 @@ export function RemoteButtons({ onClose }) {
     ['i', 'Info: stream details while watching; trailer preview on a poster'],
     ['▲ ▼ ◀ ▶ · OK', 'Move and select. While watching: seek or change channel; OK pauses'],
     ['Back', 'Back (hold OK on a poster for Favourites)'],
-    ['≡', 'Side menu. While watching: audio and subtitles'],
+    ['≡', 'On a poster or channel: play, favourite, details. While watching: favourite, audio, subtitles. Elsewhere: side menu'],
     ['▷||', 'Play / pause. On a poster or channel: play it'],
     ['□', 'Stop'],
     ['Volume − / +', 'Volume'],

@@ -78,6 +78,7 @@ export default function OsdApp() {
   const [showInfo, setShowInfo] = useState(false);
   // Audio & subtitles menu (the remote's ≡ button): index of the highlighted row, or null.
   const [menuAt, setMenuAt] = useState(null);
+  const [favOn, setFavOn] = useState(null); // in the ≡ menu: is this title a favourite?
   const [digits, setDigits] = useState('');
   const [note, setNote] = useState(null);
   const [saver, setSaver] = useState(false);
@@ -167,6 +168,7 @@ export default function OsdApp() {
     await api.invoke('doc:set', { profileId: s.profileId, name: 'favorites', data: favs });
     const what = k === 'series' ? ` “${item.name}”` : '';
     flash(on ? `Removed${what} from Favourites` : `Added${what} to Favourites`);
+    return !on;
   }, [flash]);
 
   const handle = useCallback(
@@ -185,11 +187,12 @@ export default function OsdApp() {
       }
       // Audio & subtitles menu: ▲▼ choose, OK picks, Back / ≡ close.
       if (menuAt != null) {
-        const rows = trackRows(s);
+        const rows = menuRows(s, favOn);
         if (action === 'up' || action === 'down') setMenuAt((i) => (i + (action === 'down' ? 1 : rows.length - 1)) % rows.length);
         else if (action === 'enter') {
           const r = rows[menuAt];
-          if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
+          if (r?.type === 'fav') toggleFav().then((on) => on != null && setFavOn(on));
+          else if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
         } else if (action === 'back' || action === 'menu') setMenuAt(null);
         e.preventDefault?.();
         return;
@@ -295,15 +298,20 @@ export default function OsdApp() {
           setShowInfo((v) => !v);
           break;
         case 'menu': {
-          const rows = trackRows(s);
-          if (!rows.length) flash('No audio or subtitle choices for this stream');
+          // Favourite · Audio · Subtitles. Opens on the favourite row.
+          const target = s.kind !== 'trailer' && favTarget(s.item);
+          const open = (on) => {
+            const rows = menuRows(s, on);
+            if (!rows.length) return flash('Nothing to choose for this stream');
+            setFavOn(on);
+            setMenuAt(0);
+          };
+          if (!target) open(null);
           else
-            setMenuAt(
-              Math.max(
-                0,
-                rows.findIndex((r) => r.selected)
-              )
-            );
+            api
+              .invoke('doc:get', { profileId: s.profileId, name: 'favorites' })
+              .then((favs) => open(!!favs?.[target.k]?.some((f) => f.id === target.item.id)))
+              .catch(() => open(false));
           break;
         }
         // Home / logo button: keep watching in the mini-player and open the menus there.
@@ -328,7 +336,7 @@ export default function OsdApp() {
       }
       e.preventDefault?.();
     },
-    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt]
+    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt, favOn]
   );
 
   // Controller buttons arrive as key events (A = OK, B = Back, D-pad = arrows).
@@ -380,7 +388,7 @@ export default function OsdApp() {
       {digits && <ChannelBadge digits={digits} playlist={liveNav.playlist} />}
       {note && <div className="osd-note">{note}</div>}
       {showInfo && <StreamInfo st={st} />}
-      {menuAt != null && <TrackMenu rows={trackRows(st)} at={menuAt} />}
+      {menuAt != null && <TrackMenu rows={menuRows(st, favOn)} at={menuAt} />}
       {visible && <div className="osd-clock">{clock(now)}</div>}
       {liveNav.surf != null && <SurfBanner nav={liveNav} current={it} />}
       {liveNav.guide != null && <GlassGuide nav={liveNav} currentIndex={st.index} />}
@@ -400,7 +408,7 @@ function trackRows(st) {
   const t = st?.tracks || { audio: [], sub: [] };
   const label = (x, n) =>
     [x.title || (x.lang ? x.lang.toUpperCase() : `Track ${n}`), x.lang && x.title ? x.lang.toUpperCase() : '', x.codec].filter(Boolean).join(' · ');
-  const audio = t.audio.length > 1 ? t.audio.map((x, n) => ({ type: 'audio', id: x.id, label: label(x, n + 1), selected: x.selected })) : [];
+  const audio = t.audio.length ? t.audio.map((x, n) => ({ type: 'audio', id: x.id, label: label(x, n + 1), selected: x.selected })) : [];
   const sub = t.sub.length
     ? [
         { type: 'sub', id: null, label: 'Off', selected: !t.sub.some((x) => x.selected) },
@@ -410,17 +418,29 @@ function trackRows(st) {
   return [...audio, ...sub];
 }
 
+/** The ≡ menu while watching: favourite (when known), then audio and subtitle tracks. */
+function menuRows(st, favOn) {
+  const target = st?.kind !== 'trailer' && favTarget(st?.item);
+  const fav =
+    target && favOn != null
+      ? [{ type: 'fav', id: 'fav', label: `${favOn ? 'Remove from Favourites' : 'Add to Favourites'}${target.k === 'series' ? ` (${target.item.name})` : ''}`, star: favOn }]
+      : [];
+  return [...fav, ...trackRows(st)];
+}
+
+const MENU_HEADS = { fav: 'Favourites', audio: 'Audio', sub: 'Subtitles' };
+
 function TrackMenu({ rows, at }) {
   let last = null;
   return (
     <div className="osd-tracks">
       {rows.map((r, i) => {
-        const head = r.type !== last ? <h3 key={`h-${r.type}`}>{r.type === 'audio' ? 'Audio' : 'Subtitles'}</h3> : null;
+        const head = r.type !== last ? <h3 key={`h-${r.type}`}>{MENU_HEADS[r.type]}</h3> : null;
         last = r.type;
         return [
           head,
           <div key={`${r.type}-${r.id}`} className={`osd-track ${i === at ? 'is-at' : ''} ${r.selected ? 'is-on' : ''}`}>
-            <span className="osd-track-tick">{r.selected ? '✓' : ''}</span>
+            <span className="osd-track-tick">{r.type === 'fav' ? (r.star ? '★' : '☆') : r.selected ? '✓' : ''}</span>
             {r.label}
           </div>,
         ];
