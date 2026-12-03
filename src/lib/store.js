@@ -449,6 +449,17 @@ api.on('storage:changed', ({ drives, added } = {}) => {
 api.on('power:sleeping', () => setState({ sleeping: true, docked: null, playerFull: false }));
 
 // ---------- power ----------
+/** "Restart": reboots the set-top box. */
+export async function reboot() {
+  const ok = await confirmDialog({ title: 'Restart the box?', message: 'ONYX will be back in about a minute.', confirmLabel: 'Restart' });
+  if (!ok) return;
+  try {
+    await api.invoke('system:reboot');
+  } catch (e) {
+    toast(`Couldn't restart: ${e.message}`, 6000);
+  }
+}
+
 /** "Power Off": shuts the set-top box down (closes the app on a normal PC). */
 export async function powerOff() {
   const info = await api.invoke('app:info').catch(() => ({}));

@@ -12,6 +12,7 @@ import {
   applyScreenFit,
   reloadCatalog,
   powerOff,
+  reboot,
   sleep,
   refreshView,
 } from '../lib/store.js';
@@ -654,6 +655,7 @@ export function Settings() {
           )}
           <h2>Power</h2>
           <Action label="Sleep" value="Stops playback, screen off · any key wakes" onSelect={() => sleep()} />
+          {info?.updater && <Action label="Restart" value="Reboot the box" onSelect={() => reboot()} />}
           <Action label="Power Off" danger onSelect={() => powerOff()} />
         </div>
         <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
