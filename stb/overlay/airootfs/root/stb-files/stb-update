@@ -43,7 +43,18 @@ asset_id() { jq -r --arg n "$2" '.assets[] | select(.name == $n) | .id' <<<"$1" 
 download_asset() { # json name dest
   local id; id=$(asset_id "$1" "$2")
   [[ -n $id && $id != null ]] || return 1
-  gh_curl -H "Accept: application/octet-stream" -o "$3" "$API/repos/$REPO/releases/assets/$id"
+  # The app is ~90 MB and boxes are often on Wi-Fi: on a dropped or stalled
+  # connection, carry on from where it stopped (-C -) rather than give up.
+  # Each try asks GitHub again, so its short-lived download link is always fresh.
+  rm -f "$3"
+  local try
+  for try in 1 2 3 4 5 6; do
+    gh_curl -H "Accept: application/octet-stream" -C - --speed-limit 2000 --speed-time 45 \
+      -o "$3" "$API/repos/$REPO/releases/assets/$id" && return 0
+    echo "download of $2 interrupted (try $try), resuming in $((try * 5))s"
+    sleep $((try * 5))
+  done
+  return 1
 }
 
 installed_version() { cat "$APP/stb-version.txt" 2>/dev/null || echo unknown; }

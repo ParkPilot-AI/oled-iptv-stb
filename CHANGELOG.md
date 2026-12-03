@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.4
+
+- **Update system copes with weak Wi-Fi.** The ~90 MB app download used to fail with "App download failed" if the connection dropped or stalled. It now resumes from where it stopped, up to 6 times.
+
 ## 1.9.3
 
 - **English audio by default.** Settings → Sound → Audio language now starts on English, and boxes still on "Stream default" switch to English once. Tracks that are only *named* English ("English 5.1", "ENG") count too, and commentary or audio-description tracks are only chosen when nothing else is English. Pick "Stream default" to go back.
