@@ -10,6 +10,10 @@
 // - [data-nav-<dir>="none"|"<css selector>"] on an element overrides a direction.
 // - If the focused element disappears (virtualised list, view change), the
 //   element nearest to the last focused rectangle is recovered.
+// - [data-nav-rows] (Home / Movies / TV): its [data-row] carousels are navigated
+//   by row, not by geometry — ▲▼ go to the previous / next row (never skipping one
+//   or jumping into the spotlight while the rows slide), ◀▶ to the previous / next
+//   card in the row, stopping at its end. See rowMove().
 
 // Disabled controls (Focusable disabled → data-disabled) are never focus targets.
 export const SEL = '[data-focusable]:not([data-disabled])';
@@ -130,12 +134,85 @@ export function score(a, b, dir) {
   return primary + orthoGap * 6 + orthoCenter * 0.15;
 }
 
+/** In a row: the card nearest `rect` horizontally, preferring cards on screen. */
+export function pickInRow(rect, cards, viewW = Infinity) {
+  if (!cards.length) return null;
+  const cx = rect.left + rect.width / 2;
+  const on = cards.filter((c) => c.r.right > 0 && c.r.left < viewW);
+  const pool = on.length ? on : cards;
+  let best = pool[0];
+  let bd = Infinity;
+  for (const c of pool) {
+    const d = Math.abs(c.r.left + c.r.width / 2 - cx);
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best.el;
+}
+
+/**
+ * Row navigation inside [data-nav-rows]. Returns true (moved or stayed on purpose),
+ * or null to fall back to geometry (side menu, the spotlight from the first row…).
+ */
+function rowMove(cur, dir, scope) {
+  const host = cur.closest('[data-nav-rows]');
+  if (!host || !scope.contains(host)) return null;
+  const rows = [...host.querySelectorAll('[data-row]')].filter((r) => focusables(r).length);
+  const row = cur.closest('[data-row]');
+  const viewW = window.innerWidth;
+  const cardsOf = (r) => focusables(r).map((el) => ({ el, r: el.getBoundingClientRect() }));
+  const enterRow = (target) => {
+    // The row's remembered card if it's on screen, else the one in the same column.
+    const g = target.querySelector('[data-focus-group]')?.getAttribute('data-focus-group');
+    const mem = g && rememberedIn(g);
+    if (mem && target.contains(mem) && isVisible(mem)) {
+      const m = mem.getBoundingClientRect();
+      if (m.right > 0 && m.left < viewW) return focusEl(mem);
+    }
+    return focusEl(pickInRow(cur.getBoundingClientRect(), cardsOf(target), viewW));
+  };
+  if (!row) {
+    // Spotlight buttons / tabs: ▼ goes to what's below them in the header, else row 1.
+    if (dir !== 'down' || !rows.length) return null;
+    const r = cur.getBoundingClientRect();
+    const head = focusables(host).filter((el) => el !== cur && !el.closest('[data-row]') && score(r, el.getBoundingClientRect(), 'down') < Infinity);
+    if (head.length) return null;
+    return enterRow(rows[0]);
+  }
+  const cards = focusables(row);
+  const i = cards.indexOf(cur);
+  if (dir === 'left' || dir === 'right') {
+    const next = cards[i + (dir === 'right' ? 1 : -1)];
+    if (next) return focusEl(next);
+    return dir === 'right' ? true : null; // end of the row: stay · start: on to the side menu
+  }
+  const ri = rows.indexOf(row);
+  const target = rows[ri + (dir === 'down' ? 1 : -1)];
+  if (target) return enterRow(target);
+  if (dir === 'down') return true; // last row
+  // Above the first row: the spotlight buttons / tabs (nearest one), if any.
+  const r = cur.getBoundingClientRect();
+  const head = focusables(host)
+    .filter((el) => !el.closest('[data-row]'))
+    .map((el) => ({ el, r: el.getBoundingClientRect() }))
+    .filter((c) => c.r.bottom <= r.top + 1);
+  if (!head.length) return null;
+  const lowest = Math.max(...head.map((c) => c.r.bottom));
+  return focusEl(pickInRow(r, head.filter((c) => c.r.bottom >= lowest - 4)));
+}
+
 export function move(dir) {
   const scope = currentScope();
   const cur = document.activeElement;
   if (!cur || !cur.matches?.(SEL) || !scope.contains(cur) || !isVisible(cur)) {
     const list = focusables(scope);
     return focusEl(nearestTo(lastRect, list) || list[0]);
+  }
+  if (!cur.getAttribute(`data-nav-${dir}`) && !cur.closest('[data-focus-side]')) {
+    const moved = rowMove(cur, dir, scope);
+    if (moved != null) return moved;
   }
 
   const override = cur.getAttribute(`data-nav-${dir}`);

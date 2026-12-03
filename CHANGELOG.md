@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1
+
+- **Row navigation on Home, Movies and TV Shows.** ▲▼ go to the previous / next row, never skipping one or jumping into the spotlight while the rows slide; the card picked is the one in the same column (or the one you were last on in that row, if it's on screen). ◀▶ go card by card and stop at the end of a row; ◀ at the start still opens the side menu. ▲ from the first row goes to the spotlight buttons.
+- **4K Ultra HD rows:** Home (films and shows mixed), Movies and TV Shows. Titles count as 4K when their name or category says 4K, UHD or 2160p. Newest first.
+- GeForce NOW at 1080p (Wayland): if KWin refuses the mode and scale change together, they're applied one after the other; the outcome is logged.
+
 ## 1.9.0
 
 - **≡ (Menu) is now an options menu.**

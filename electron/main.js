@@ -333,7 +333,9 @@ function mainWindowed(on) {
 
 // Match frame rate (box only): xrandr changes the TV's refresh rate for films.
 const xrandrExec = (cmd, args) =>
-  new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') })));
+  new Promise((resolve) =>
+    execFile(cmd, args, { timeout: 10000 }, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }))
+  );
 const rates = createRateMatcher({ exec: xrandrExec });
 const kdisp = WAYLAND ? createKscreenDisplay({ exec: xrandrExec }) : null; // same exec helper, any command
 const boxDisplay = process.platform === 'linux' && hasUpdater();
@@ -511,7 +513,10 @@ async function launchGfnWeb() {
     sendMain('games:state', { running: true });
     mainWin?.hide();
     const s = await store.getSettings();
-    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') await resolution.to1080();
+    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') {
+      const ok = await resolution.to1080().catch(() => false);
+      console.log(`[games] 1080p for GeForce NOW: ${ok ? 'switched' : 'not switched'}`);
+    }
     gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
       onClosed: async () => {
         gfnWebWin = null;
