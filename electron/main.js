@@ -156,7 +156,10 @@ async function createMainWindow() {
     height: 1080,
     show: false,
     // Wayland: see-through where the mini-player's picture shows (mpv is below).
-    ...(WAYLAND ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: '#000000' }),
+    // No frame: a framed see-through window gets drawn decorations and shadow
+    // space on Wayland, which made the menus larger than the screen (the overlay,
+    // frameless, was the right size).
+    ...(WAYLAND ? { transparent: true, backgroundColor: '#00000000', frame: false, hasShadow: false } : { backgroundColor: '#000000' }),
     fullscreen: WAYLAND || settings.startFullscreen,
     autoHideMenuBar: true,
     title: 'ONYX',

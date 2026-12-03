@@ -344,6 +344,17 @@ function RemoteButtonsRow() {
   );
 }
 
+/** Menus vs screen size, for spotting a window that doesn't fit ("1920×1080 · fits · 2×"). */
+function screenFit() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const sw = window.screen.width;
+  const sh = window.screen.height;
+  const fits = Math.abs(w - sw) <= 2 && Math.abs(h - sh) <= 2;
+  const px = `${Math.round(sw * devicePixelRatio)}×${Math.round(sh * devicePixelRatio)}`;
+  return `${px} · menus ${w}×${h} of ${sw}×${sh}${fits ? ' · fits' : ' · DOESN’T FIT'} · ${devicePixelRatio}×`;
+}
+
 function DisplaySystemRow({ info }) {
   const wl = info.session === 'wayland';
   // Same progress dialog as "Finish installing": download (first time), save, restart.
@@ -646,6 +657,7 @@ export function Settings() {
         <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
           <h2>About ONYX</h2>
           <InfoRow label="Version" value={info ? `${info.version}${info.build ? ` · build ${info.build}` : ''} · ${info.platform}` : ''} />
+          <InfoRow label="Screen" value={screenFit()} />
           {info?.hardware?.cpu && (
             <InfoRow
               label="This box"

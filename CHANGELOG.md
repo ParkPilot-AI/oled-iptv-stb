@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.5
+
+- **Wayland: menus no longer overflow the screen.** The menu window was framed, and a framed see-through window on Wayland gets space for decorations and a shadow, which made it larger than the screen. The player overlay, which is frameless, was always the right size. The menu window is now frameless too.
+- Settings → System → About shows **Screen**: the TV's resolution, the menus' size against the screen's, and the scale. It says "fits" when they match.
+
 ## 1.9.4
 
 - **Update system copes with weak Wi-Fi.** The ~90 MB app download used to fail with "App download failed" if the connection dropped or stalled. It now resumes from where it stopped, up to 6 times.
