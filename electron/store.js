@@ -148,6 +148,7 @@ export const DEFAULT_SETTINGS = {
   showAdult: false, // adult channels hidden unless switched on (PIN-guarded if a PIN is set)
   adultPinHash: '',
   overscan: 0, // per-edge safe margin for TVs that crop the picture
+  osdOverscan: 0, // the player overlay's own Screen fit (the menus use overscan)
   tmdbKey: '', // free key from themoviedb.org (v3 key or v4 read token)
   aiKey: '', // Anthropic API key: English titles/descriptions, AI search and picks (electron/ai.js)
   ai: true, // AI features on when a key is set

@@ -85,6 +85,13 @@ const OPTIONS = {
     [0.075, 'Shrink 15%'],
   ],
   theme: Object.entries(THEMES).map(([id, t]) => [id, t.name]),
+  osdOverscan: [
+    [0, 'Full screen'],
+    [0.0125, 'Shrink 2.5%'],
+    [0.025, 'Shrink 5%'],
+    [0.0375, 'Shrink 7.5%'],
+    [0.05, 'Shrink 10%'],
+  ],
   gamesResolution: [
     ['1080p', '1080p while playing'],
     ['native', 'Same as the TV'],
@@ -486,7 +493,8 @@ export function Settings() {
         </div>
         <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
           <h2>Screen</h2>
-          {C('Screen fit (if edges are cut off)', 'overscan')}
+          {C('Screen fit: menus', 'overscan')}
+          {C('Screen fit: player', 'osdOverscan')}
           {C('Theme', 'theme')}
           {C('Start in fullscreen', 'startFullscreen')}
           <Action label="Toggle fullscreen now" onSelect={() => api.invoke('app:toggleFullscreen')} />

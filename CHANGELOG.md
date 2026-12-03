@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.7
+
+- **Screen fit is now separate for the menus and the player.** Settings → Picture has **Screen fit: menus** (the old setting, kept as it was) and **Screen fit: player** (the playback overlay and its ≡ menu). The player starts at Full screen, so shrinking the menus no longer shrinks the player.
+
 ## 1.9.6
 
 - **The remote never loses its place.**
