@@ -147,6 +147,9 @@ async function createMainWindow() {
     mainWin.show();
     mainWin.focus();
   });
+  // Wayland: the menus stay mapped (see-through) under a full-screen video, so if
+  // they get focus the player overlay takes it back — keys belong to the player.
+  if (WAYLAND) mainWin.on('focus', () => player.active && player.windowMode === 'full' && osdWin?.isVisible() && osdWin.focus());
   mainWin.on('closed', () => {
     mainWin = null;
     app.quit();
@@ -333,7 +336,9 @@ function mainWindowed(on) {
 
 // Match frame rate (box only): xrandr changes the TV's refresh rate for films.
 const xrandrExec = (cmd, args) =>
-  new Promise((resolve) => execFile(cmd, args, { timeout: 10000 }, (err, stdout) => resolve({ code: err ? 1 : 0, stdout: String(stdout || '') })));
+  new Promise((resolve) =>
+    execFile(cmd, args, { timeout: 10000 }, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }))
+  );
 const rates = createRateMatcher({ exec: xrandrExec });
 const kdisp = WAYLAND ? createKscreenDisplay({ exec: xrandrExec }) : null; // same exec helper, any command
 const boxDisplay = process.platform === 'linux' && hasUpdater();
@@ -374,7 +379,10 @@ const player = new Player({
     osdWin.focus();
     // mpv's window appears asynchronously and may grab focus; take it back.
     for (const ms of [250, 800, 1600]) setTimeout(() => player.active && osdWin?.focus(), ms);
-    if (mainWin?.isVisible()) mainWin.hide();
+    // X11: the menus hide under a full-screen video. Wayland: they stay mapped and
+    // turn see-through instead (html.video-full) — hiding and showing them again
+    // lost the mini-player's see-through corner, so docked live TV had sound only.
+    if (!WAYLAND && mainWin?.isVisible()) mainWin.hide();
     if (psbId == null) psbId = powerSaveBlocker.start('prevent-display-sleep');
   },
   hideOsd() {
@@ -511,7 +519,10 @@ async function launchGfnWeb() {
     sendMain('games:state', { running: true });
     mainWin?.hide();
     const s = await store.getSettings();
-    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') await resolution.to1080();
+    if (process.platform === 'linux' && hasUpdater() && s.gamesResolution === '1080p') {
+      const ok = await resolution.to1080().catch(() => false);
+      console.log(`[games] 1080p for GeForce NOW: ${ok ? 'switched' : 'not switched'}`);
+    }
     gfnWebWin = createGfnWebWindow(BrowserWindow, session, {
       onClosed: async () => {
         gfnWebWin = null;

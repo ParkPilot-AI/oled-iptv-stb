@@ -342,16 +342,33 @@ export default function OsdApp() {
   // Controller buttons arrive as key events (A = OK, B = Back, D-pad = arrows).
   useEffect(() => startGamepadNav(), []);
 
+  // A remote button can arrive twice: from the window and from the remote read
+  // directly (electron/remote.js → player:key). The second copy within 250 ms is
+  // dropped — otherwise ≡ would open the menu and close it again at once.
+  const recentKeys = useRef(new Map());
+  const once = useCallback((e, src) => {
+    if (e.repeat) return true;
+    const a = keyAction(e);
+    if (!a) return true;
+    const now = performance.now();
+    const prev = recentKeys.current.get(a);
+    recentKeys.current.set(a, { src, t: now });
+    return !(prev && prev.src !== src && now - prev.t < 250);
+  }, []);
+
   useEffect(() => {
-    const onKey = (e) => handle(e);
+    const onKey = (e) => once(e, 'window') && handle(e);
     window.addEventListener('keydown', onKey);
-    // Keys pressed while the mpv window had focus arrive via IPC.
-    const off = api.on('player:key', (key) => handle({ key, repeat: false }));
+    // Keys pressed while the mpv window had focus, and buttons read from the remote.
+    const off = api.on('player:key', (key) => {
+      const e = { key, repeat: false };
+      if (once(e, 'remote')) handle(e);
+    });
     return () => {
       window.removeEventListener('keydown', onKey);
       off();
     };
-  }, [handle]);
+  }, [handle, once]);
 
   if (!st) return <div className="osd" ref={rootRef} />;
   if (saver) {

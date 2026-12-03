@@ -260,11 +260,13 @@ function setVideoHole(hole) {
 
 api.on('player:window', ({ mode, item, hole } = {}) => {
   setVideoHole(mode === 'full' ? null : hole);
+  document.documentElement.classList.toggle('video-full', mode === 'full');
   setState({ docked: mode === 'dock' || mode === 'peek' ? { mode, item } : null, heroPreview: mode === 'hero', playerFull: mode === 'full' });
 });
 
 api.on('player:closed', async (summary) => {
   setVideoHole(null);
+  document.documentElement.classList.remove('video-full');
   setState({ docked: null, heroPreview: false, playerFull: false });
   if (summary?.reason === 'replaced') return;
   // Back from a trailer: return to its page with focus on the Trailer button.

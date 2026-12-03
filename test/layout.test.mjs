@@ -115,3 +115,25 @@ test('TV Shows: rows per the layout; Continue Watching shows the episode label',
   assert.equal(episodeLabel(ep(8, 80, { name: 'Episode 4' })), 'S2:E4');
   assert.equal(tvLayout({ lists, cw: [], progress: {} }).rows[0].title, 'Staff Picks');
 });
+
+test('4K rows: titles or categories marked 4K/UHD, newest first; Home mixes films and shows', async () => {
+  const { fourK, homeLayout, moviesLayout } = await import('../src/lib/layout.js');
+  const vod = {
+    categories: [{ id: 'u', name: 'MOVIES | 4K UHD' }, { id: 'm', name: 'Movies' }],
+    items: [
+      { kind: 'movie', id: 1, name: 'Dune 4K', cat: 'm', added: 10 },
+      { kind: 'movie', id: 2, name: 'Heat', cat: 'u', added: 30 },
+      { kind: 'movie', id: 3, name: 'Alien FHD', cat: 'm', added: 50 },
+      { kind: 'movie', id: 4, name: 'Arrival (2016) [2160p HDR]', cat: 'm', added: 20 },
+    ],
+  };
+  const series = { categories: [], items: [{ kind: 'series', id: 9, name: 'Shogun UHD', cat: 'x', added: 5 }] };
+  assert.deepEqual(fourK(vod).map((x) => x.id), [2, 4, 1]);
+  assert.deepEqual(fourK(null), []);
+  const home = homeLayout({ catalog: { vod, series }, progress: {} });
+  const uhd = home.rows.find((r) => r.key === 'uhd');
+  assert.equal(uhd.title, '4K Ultra HD');
+  assert.deepEqual(uhd.items.map((x) => `${x.kind}:${x.id}`), ['movie:2', 'series:9', 'movie:4', 'movie:1']);
+  assert.ok(moviesLayout({ uhd: fourK(vod) }).rows.some((r) => r.key === 'uhd' && r.items.length === 3));
+  assert.ok(!moviesLayout({}).rows.some((r) => r.key === 'uhd'));
+});

@@ -121,6 +121,11 @@ function MainApp() {
         wake();
         return;
       }
+      // Wayland, full-screen video: the (see-through) menus shouldn't act on keys.
+      if (getState().playerFull && document.documentElement.classList.contains('wl')) {
+        e.preventDefault();
+        return;
+      }
       const act = keyAction(e);
       if (act === 'sleep') {
         e.preventDefault();

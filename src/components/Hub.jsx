@@ -166,7 +166,7 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
   };
 
   return (
-    <div ref={hostRef} className={`home2 ${hasSlides ? 'has-carousel' : ''} ${className}`}>
+    <div ref={hostRef} className={`home2 ${hasSlides ? 'has-carousel' : ''} ${className}`} data-nav-rows="">
       <Spotlight hero={shownHero} carousel={hasSlides && (onSpot || !hero)} />
       {tabs}
       {hasSlides && (

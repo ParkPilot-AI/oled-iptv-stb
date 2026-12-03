@@ -165,6 +165,7 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
   const apply = async (args) => {
     if (!args.length) return false;
     const r = await exec('kscreen-doctor', args).catch(() => null);
+    if (r?.code !== 0) console.warn('[display] kscreen-doctor failed:', args.join(' '), (r?.stderr || r?.stdout || '').trim().slice(0, 300));
     return r?.code === 0;
   };
   return {
@@ -207,10 +208,19 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
       queue(async () => {
         const info = await query();
         const mode = modeFor1080(info);
-        if (!mode) return false;
-        const args = [`output.${info.name}.mode.${mode.id}`];
-        if (info.scale !== 1) args.push(`output.${info.name}.scale.1`); // GeForce NOW at 1:1
-        if (!(await apply(args))) return false;
+        if (!mode) {
+          if (info) console.warn('[display] Games: no 1920×1080 mode to switch to (current', `${info.current?.w}×${info.current?.h})`);
+          return false;
+        }
+        const modeArg = `output.${info.name}.mode.${mode.id}`;
+        const scaleArg = info.scale !== 1 ? `output.${info.name}.scale.1` : null; // GeForce NOW at 1:1
+        // Mode and scale together; if KWin refuses the pair, one after the other.
+        let ok = await apply([modeArg, ...(scaleArg ? [scaleArg] : [])]);
+        if (!ok) {
+          ok = await apply([modeArg]);
+          if (ok && scaleArg) await apply([scaleArg]);
+        }
+        if (!ok) return false;
         games = { name: info.name, mode: info.current, scale: info.scale !== 1 ? info.scale : null };
         await settle(1500);
         return true;

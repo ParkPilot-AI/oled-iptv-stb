@@ -11,7 +11,7 @@ import { focusEl, focusGroup, focusFirst } from '../nav/spatial.js';
 import { Hub } from '../components/Hub.jsx';
 import { useDiscover } from '../lib/discover.js';
 import { MOVIE_GENRES, TV_GENRES } from '../lib/genres.js';
-import { moviesLayout, tvLayout, pickMood } from '../lib/layout.js';
+import { moviesLayout, tvLayout, pickMood, fourK } from '../lib/layout.js';
 
 const memory = { vod: { tab: null, index: 0 }, series: { tab: null, index: 0 } };
 const COLS = 8;
@@ -111,9 +111,10 @@ export function Library({ section }) {
 
   const genreLabel = genreId ? genres.find(([id]) => String(id) === genreId)?.[1] : null;
   const cwEntries = useMemo(() => continueWatching(progress).filter((p) => (isVod ? p.item.kind === 'movie' : p.item.kind === 'episode')), [progress, isVod]);
+  const uhd = useMemo(() => fourK(sec), [sec]);
   const discLayout = useMemo(
-    () => (isVod ? moviesLayout({ lists: disc, cw: cwEntries, mood }) : tvLayout({ lists: disc, cw: cwEntries, progress })),
-    [isVod, disc, cwEntries, mood, progress]
+    () => (isVod ? moviesLayout({ lists: disc, cw: cwEntries, mood, uhd }) : tvLayout({ lists: disc, cw: cwEntries, progress, uhd })),
+    [isVod, disc, cwEntries, mood, progress, uhd]
   );
   const hubRows = useMemo(() => {
     if (genreId) {

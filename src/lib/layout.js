@@ -16,6 +16,7 @@
 //              1 Continue Watching (Series) (new viewer: Staff Picks)
 //              2 Binge-Worthy Seasons · 3 Popular Right Now · 4 Limited Series
 // Titles in the spotlight never reappear in rows 1–2 of the same screen.
+import { quality } from './dedupe.js';
 
 export const ROW_MAX = 24;
 const DAY = 864e5;
@@ -85,6 +86,16 @@ export function newAndNoteworthy(catalog, now = Date.now(), days = 14, limit = R
   return [...recent(catalog?.vod), ...recent(catalog?.series)].sort((a, b) => b.added - a.added).slice(0, limit);
 }
 
+/** The provider's 4K titles in a section (from the title or its category), newest first. */
+export function fourK(sec, limit = ROW_MAX) {
+  if (!sec?.items?.length) return [];
+  const catName = new Map((sec.categories || []).map((c) => [c.id, c.name]));
+  return sec.items
+    .filter((it) => quality(it.name, catName.get(it.cat)).rank >= 4)
+    .sort((a, b) => (b.added || 0) - (a.added || 0))
+    .slice(0, limit);
+}
+
 // Mood shelves for the Movies page (TMDB movie genre ids).
 export const MOODS = [
   { genre: 53, title: 'Edge-of-Your-Seat Thrillers' },
@@ -142,6 +153,8 @@ export function homeLayout({ catalog, progress, cw = [], m = {}, t = {}, byw = [
   if (returning && rec?.items?.length) rows.push(row('byw', `Because You Watched ${rec.source.name}`, 'poster', unique(rec.items)));
   else rows.push(row('staff', 'Staff Picks', 'poster', unique(interleave(m.top_rated, t.top_rated))));
   if (picks.length) rows.push(row('picks', 'Picked For You', 'poster', unique(picks)));
+  const uhd = interleave(fourK(catalog?.vod), fourK(catalog?.series));
+  if (uhd.length) rows.push(row('uhd', '4K Ultra HD', 'poster', unique(uhd)));
   const noteworthy = newAndNoteworthy(catalog, now);
   if (noteworthy.length) rows.push(row('new', 'New & Noteworthy', 'poster', noteworthy));
   else if (liveNow.length) rows.push(row('live', 'On Live Now', 'live', liveNow));
@@ -149,26 +162,28 @@ export function homeLayout({ catalog, progress, cw = [], m = {}, t = {}, byw = [
 }
 
 /** Movies (Discover tab). lists: matched TMDB movie lists; cw: unfinished films (progress entries). */
-export function moviesLayout({ lists = {}, cw = [], mood, now = Date.now() }) {
+export function moviesLayout({ lists = {}, cw = [], mood, uhd = [], now = Date.now() }) {
   const slides = unique(newestFirst(lists.trending || [], now)).slice(0, 5);
   const spot = spotKeys(slides);
   const rows = [];
   if (cw.length) rows.push(row('cw', 'Continue Watching Movies', 'cw', cw.filter(notIn(spot))));
   else rows.push(row('trending', 'Trending Movies', 'poster', unique(lists.trending, spot)));
   rows.push(row('acclaimed', 'Critically Acclaimed', 'poster', unique(lists.acclaimed, spot)));
+  if (uhd.length) rows.push(row('uhd', '4K Ultra HD Movies', 'poster', unique(uhd)));
   if (mood) rows.push(row('mood', mood.title, 'poster', unique(lists[`genre:${mood.genre}`])));
   rows.push(row('gems', 'Hidden Gems', 'poster', unique(lists.gems)));
   return { slides, rows };
 }
 
 /** TV Shows (Discover tab). lists: matched TMDB TV lists; cw: series episodes in progress. */
-export function tvLayout({ lists = {}, cw = [], progress = {} }) {
+export function tvLayout({ lists = {}, cw = [], progress = {}, uhd = [] }) {
   const slides = unique(interleave(lists.trending, lists.binge)).slice(0, 5);
   const spot = spotKeys(slides);
   const rows = [];
   if (cw.length && hasHistory(progress)) rows.push(row('cw', 'Continue Watching', 'cw', cw.filter(notIn(spot)), { episodeLabels: true }));
   else rows.push(row('staff', 'Staff Picks', 'poster', unique(lists.top_rated, spot)));
   rows.push(row('binge', 'Binge-Worthy Seasons', 'poster', unique(lists.binge, spot)));
+  if (uhd.length) rows.push(row('uhd', '4K Ultra HD TV Shows', 'poster', unique(uhd)));
   rows.push(row('popular', 'Popular TV Shows Right Now', 'poster', unique(lists.popular)));
   rows.push(row('mini', 'Limited Series & Mini-Series', 'poster', unique(lists.miniseries)));
   return { slides, rows };
