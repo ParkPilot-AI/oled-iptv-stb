@@ -13,6 +13,7 @@ import { NavRail } from './components/NavRail.jsx';
 import { ConfirmHost, ToastHost, usePixelShift } from './components/Modal.jsx';
 import { Screensaver, useIdle } from './components/Screensaver.jsx';
 import { Focusable } from './components/Focusable.jsx';
+import { ItemMenu, openItemMenu } from './components/ItemMenu.jsx';
 import { Login } from './views/Login.jsx';
 import { Home } from './views/Home.jsx';
 import { LiveTV } from './views/LiveTV.jsx';
@@ -210,6 +211,9 @@ function MainApp() {
         return true;
       }
       if (action === 'menu') {
+        // On a poster or channel: its menu (play, favourite, details).
+        const item = favRegistry.get(document.activeElement?.dataset?.fav);
+        if (item && !document.activeElement.closest('.rail')) return (openItemMenu(item), true);
         if (document.activeElement?.closest('.rail')) focusFirst(document.querySelector('.content')) || focusFirst();
         else focusByKey(`rail-${s.section}`) || focusGroup('rail');
         return true;
@@ -260,6 +264,7 @@ function MainApp() {
       {bootState === 'ready' && <Shell />}
       {bootState === 'ready' && <ProvisionPrompt />}
       {bootState === 'ready' && <ControllerWatch />}
+      {bootState === 'ready' && <ItemMenu />}
       <ConfirmHost />
       <ToastHost />
       {bootState === 'ready' && <DockCaption />}

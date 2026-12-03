@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- **≡ (Menu) is now an options menu.**
+  - **While watching:** Add to / Remove from Favourites (the series, for an episode), every audio track, and subtitles (Off or any track). ▲▼ choose, OK select, Back or ≡ close.
+  - **On a poster or channel:** Play / Watch, Add to / Remove from Favourites, and Details.
+  - Anywhere else, ≡ still jumps between the side menu and the page.
+
 ## 1.8.5
 
 - Stream info's **HDR to the TV** now tells the TV and the box apart. It reads the TV's own capabilities (its EDID): if the TV offers HDR10 and the box still can't switch, it says the box's video output is the limit instead of pointing at the TV's settings.

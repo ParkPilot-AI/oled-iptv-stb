@@ -2582,3 +2582,23 @@ html.wl.has-hole #root {
   margin-bottom: 1.2rem;
   font-size: 1.1rem;
 }
+
+/* ≡ on a poster or channel (ItemMenu) */
+.item-menu {
+  width: min(34rem, 80vw);
+}
+.item-menu-title {
+  margin-bottom: 1rem;
+}
+.item-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.item-menu-list .btn {
+  text-align: left;
+}
+.item-menu-hint {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
