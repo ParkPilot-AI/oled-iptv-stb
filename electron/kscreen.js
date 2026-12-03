@@ -8,6 +8,8 @@
 //   • at start: the TV's biggest resolution (KWin may pick the EDID's "preferred"
 //     1080p), with the UI scaled to match (2× at 4K) so it looks the same, only sharper.
 // Pure helpers are unit-tested (test/wayland.test.mjs).
+import fs from 'node:fs';
+import path from 'node:path';
 import { rateMismatch } from './display.js';
 
 /** `kscreen-doctor -j` → the TV: { name, current: {id, w, h, rate}, modes: [{id, w, h, rate}] } or null. */
@@ -104,7 +106,52 @@ export function restoreArgs(saved) {
  * adapt({fps, hdr}) / restoreFilm() for films, to1080() / restore() for Games —
  * plus dpms(on).
  */
-export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+/**
+ * What the TV says it can do, from its EDID's CTA-861 blocks:
+ * { pq, hlg, bt2020 } (HDR10 transfer, HLG, BT.2020 colour), or null if unreadable.
+ * KWin offers HDR only when the TV has PQ and BT.2020 AND the box's output can send it.
+ */
+export function edidHdr(buf) {
+  if (!buf || buf.length < 128 || buf[0] !== 0 || buf[1] !== 0xff) return null;
+  const out = { pq: false, hlg: false, bt2020: false };
+  for (let b = 128; b + 128 <= buf.length; b += 128) {
+    if (buf[b] !== 0x02) continue; // CTA-861 extension
+    const end = Math.min(b + buf[b + 2], b + 127);
+    for (let i = b + 4; i < end;) {
+      const tag = buf[i] >> 5;
+      const len = buf[i] & 0x1f;
+      if (tag === 7 && len >= 2) {
+        const ext = buf[i + 1];
+        if (ext === 0x05) out.bt2020 = (buf[i + 2] & 0xe0) !== 0; // Colorimetry: BT2020 cYCC/YCC/RGB
+        if (ext === 0x06) {
+          out.pq = (buf[i + 2] & 0x04) !== 0; // HDR static metadata: SMPTE ST 2084
+          out.hlg = (buf[i + 2] & 0x08) !== 0;
+        }
+      }
+      i += len + 1;
+    }
+  }
+  return out;
+}
+
+/** The TV's EDID from sysfs (/sys/class/drm/card*-<connector>/edid), or null. */
+export function readEdid(name, root = '/sys/class/drm') {
+  try {
+    const dir = fs.readdirSync(root).find((d) => d.endsWith(`-${name}`));
+    return dir ? fs.readFileSync(path.join(root, dir, 'edid')) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why HDR isn't available: 'tv' (TV doesn't offer it), 'box' (TV does; this output can't), 'unknown'. */
+export function hdrBlame(edid) {
+  const e = edidHdr(edid);
+  if (!e) return 'unknown';
+  return e.pq && e.bt2020 ? 'box' : 'tv';
+}
+
+export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) => setTimeout(r, ms)), edid = readEdid }) {
   let film = null; // { name, mode, hdr } as it was before the film
   let games = null;
   // What happened to the last HDR film's request: on | tv (TV doesn't offer HDR) | failed.
@@ -126,7 +173,7 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
         const info = await query();
         if (!info) return false;
         const mode = modeForRate(info, fps);
-        if (hdr && !info.hdrCapable) hdrStatus = 'tv';
+        if (hdr && !info.hdrCapable) hdrStatus = hdrBlame(edid(info.name));
         const wantHdr = !!hdr && info.hdrCapable && !info.hdr && !film?.hdr;
         let args = filmArgs(info.name, { mode, hdr: wantHdr });
         let hdrDone = wantHdr;
@@ -152,7 +199,7 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
     get switched() {
       return !!film;
     },
-    /** The last HDR film's outcome: 'on' | 'tv' | 'failed' | null. */
+    /** The last HDR film's outcome: 'on' | 'tv' | 'box' | 'unknown' | 'failed' | null. */
     get hdrStatus() {
       return hdrStatus;
     },

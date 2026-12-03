@@ -434,6 +434,8 @@ const HDR_OUT = {
   on: 'On',
   pending: 'Switching…',
   tv: 'Off: TV not offering HDR on this input (TV setting: HDMI HDR)',
+  box: "Off: the TV can do HDR, but this box's video output can't",
+  unknown: 'Off: HDR not available on this connection',
   failed: 'Off: the TV refused the switch',
   setting: 'Off (Settings → Picture → HDR on the TV)',
   x11: 'Off: Classic (X11) is SDR only (Display system → Wayland)',

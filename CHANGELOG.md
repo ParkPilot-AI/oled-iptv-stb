@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.5
+
+- Stream info's **HDR to the TV** now tells the TV and the box apart. It reads the TV's own capabilities (its EDID): if the TV offers HDR10 and the box still can't switch, it says the box's video output is the limit instead of pointing at the TV's settings.
+
 ## 1.8.4
 
 - Stream info shows **HDR to the TV** for HDR films: On, or why not: the TV isn't offering HDR on this HDMI input, the TV refused the switch, the setting is off, or the box is on Classic (X11).
