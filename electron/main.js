@@ -595,10 +595,16 @@ const handlers = {
   'system:update:run': () => runHelper(['run']),
   'system:provision:status': () => provisionStatus(),
   'system:provision:run': () => runHelper(['provision']),
-  'system:reboot': () => {
+  'system:reboot': async () => {
     if (!hasUpdater()) throw new Error('Not available on this system');
+    player.dispose();
     store.flushDocs();
-    spawn('sudo', ['-n', UPDATER, 'reboot'], { detached: true, stdio: 'ignore' }).unref();
+    // The helper's "reboot"; else logind lets the logged-in TV user restart.
+    const viaHelper = await new Promise((res) => execFile('sudo', ['-n', UPDATER, 'reboot'], { timeout: 10000 }, (err) => res(!err)));
+    if (viaHelper) return;
+    await new Promise((res, rej) =>
+      execFile('systemctl', ['reboot'], { timeout: 10000 }, (err, _o, stderr) => (err ? rej(new Error(String(stderr || err.message).trim())) : res()))
+    );
   },
   'app:toggleFullscreen': () => mainWin?.setFullScreen(!mainWin.isFullScreen()),
 

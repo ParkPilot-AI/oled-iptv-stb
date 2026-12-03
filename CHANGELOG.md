@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.2
+
+- **Update system restarts the box when it finishes**, after a 5-second countdown (**Restart box now** / **Later**), instead of restarting only the app. Everything starts fresh: the app, the display session, and any new kernel or drivers.
+- **Settings → System → Power → Restart** reboots the box (with a confirmation).
+
 ## 1.10.1
 
 - **The remote works after an update without a reboot** (Wayland). When ONYX restarts after Update system, the whole display session now restarts with it (a few seconds), instead of only the app. A new ONYX inside the old session could come up without the remote's key presses.

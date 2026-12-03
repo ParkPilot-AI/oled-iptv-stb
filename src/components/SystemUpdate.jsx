@@ -1,12 +1,13 @@
 // Settings → "Update system": one button that updates Arch packages and the
 // app (via the set-top box's root helper), with live progress, then restarts
-// the app or offers a reboot when the kernel changed. The same progress dialog
+// the box (a 5-second countdown; "Later" stops it). The same progress dialog
 // runs "Finish installing" (stb-update provision) and the display system switch.
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Focusable } from './Focusable.jsx';
 import { Modal } from './Modal.jsx';
 import { focusFirst } from '../nav/spatial.js';
+import { toast } from '../lib/store.js';
 
 let lastCheck = null; // { at, result } — shared for the session
 
@@ -144,17 +145,18 @@ function UpdateModal({ st, onClose, onFinished, job = 'update' }) {
     requestAnimationFrame(() => box.current && focusFirst(box.current));
   }, [phase]);
 
-  // App replaced (and no reboot needed) → restart the app automatically.
+  // Update finished → restart the box (a clean start for the app, KWin and any new
+  // kernel or drivers). "Later" closes the dialog and cancels it.
   useEffect(() => {
-    if (phase !== 'done' || result.error || !result.app || result.reboot) return;
+    if (job !== 'update' || phase !== 'done' || result.error) return;
     setCountdown(5);
     const t = setInterval(() => setCountdown((c) => (c > 1 ? c - 1 : 0)), 1000);
-    const go = setTimeout(() => api.invoke('app:restart'), 5000);
+    const go = setTimeout(() => api.invoke('system:reboot').catch((e) => toast(`Couldn't restart: ${e.message}`, 6000)), 5000);
     return () => {
       clearInterval(t);
       clearTimeout(go);
     };
-  }, [phase, result]);
+  }, [phase, result, job]);
 
   const start = async () => {
     setPhase('running');
@@ -204,7 +206,7 @@ function UpdateModal({ st, onClose, onFinished, job = 'update' }) {
               </li>
             </ul>
             <p className="muted">
-              Takes a few minutes. Keep the box powered on. The app restarts when it’s done; a reboot is offered if the system kernel changed.
+              Takes a few minutes. Keep the box powered on. The box restarts when it’s done.
             </p>
             <div className="row-buttons">
               <Focusable className="btn btn-primary" autoFocus onSelect={start}>
@@ -240,23 +242,23 @@ function UpdateModal({ st, onClose, onFinished, job = 'update' }) {
               <ul className="update-list">
                 <li>System packages updated.</li>
                 <li>{result.app ? `App updated to ${result.app}.` : 'App already up to date.'}</li>
-                {result.reboot && <li>A restart is needed to finish (new system kernel).</li>}
+                <li>The box restarts to finish.</li>
               </ul>
             )}
             {result.error && <p className="muted">Details: /var/log/stb-update.log (Ctrl+Alt+F2, user tv).</p>}
             <div className="row-buttons">
-              {!result.error && result.reboot && (
+              {!result.error && (job === 'update' || result.reboot) && (
                 <Focusable className="btn btn-primary" autoFocus onSelect={() => api.invoke('system:reboot')}>
-                  Restart box now
+                  Restart box now{job === 'update' && countdown != null ? ` (${countdown})` : ''}
                 </Focusable>
               )}
-              {!result.error && result.app && !result.reboot && (
+              {!result.error && job !== 'update' && result.app && !result.reboot && (
                 <Focusable className="btn btn-primary" autoFocus onSelect={() => api.invoke('app:restart')}>
-                  Restart app now{countdown != null ? ` (${countdown})` : ''}
+                  Restart app now
                 </Focusable>
               )}
-              <Focusable className="btn" autoFocus={!!result.error || (!result.app && !result.reboot)} onSelect={onClose}>
-                {result.reboot ? 'Later' : 'Close'}
+              <Focusable className="btn" autoFocus={!!result.error || (job !== 'update' && !result.app && !result.reboot)} onSelect={onClose}>
+                {!result.error && (job === 'update' || result.reboot) ? 'Later' : 'Close'}
               </Focusable>
             </div>
           </>
