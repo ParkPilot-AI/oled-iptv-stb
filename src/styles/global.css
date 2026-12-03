@@ -114,6 +114,10 @@ small {
 .app {
   position: fixed;
   inset: calc(100vh * var(--safe)) calc(100vw * var(--safe));
+  /* Always a transform (pixel shift adds its own later), so position: fixed inside
+     the menus always measures from here — not from the screen until the first
+     pixel shift and from here after it. */
+  transform: translate(0, 0);
   transition: transform 2s linear;
 }
 
@@ -795,6 +799,12 @@ small {
   inset: calc(100vh * var(--safe)) calc(100vw * var(--safe));
   z-index: 40;
   background: var(--bg);
+}
+/* Inside .app (which already sits inside the Screen fit margin, and is what
+   position: fixed measures from) the margin mustn't be applied again: after the
+   first pixel shift, details came out smaller than the rest of the menus. */
+.app .detail {
+  inset: 0;
 }
 .detail-backdrop {
   position: absolute;
