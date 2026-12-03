@@ -147,6 +147,9 @@ async function createMainWindow() {
     mainWin.show();
     mainWin.focus();
   });
+  // Wayland: the menus stay mapped (see-through) under a full-screen video, so if
+  // they get focus the player overlay takes it back — keys belong to the player.
+  if (WAYLAND) mainWin.on('focus', () => player.active && player.windowMode === 'full' && osdWin?.isVisible() && osdWin.focus());
   mainWin.on('closed', () => {
     mainWin = null;
     app.quit();
@@ -376,7 +379,10 @@ const player = new Player({
     osdWin.focus();
     // mpv's window appears asynchronously and may grab focus; take it back.
     for (const ms of [250, 800, 1600]) setTimeout(() => player.active && osdWin?.focus(), ms);
-    if (mainWin?.isVisible()) mainWin.hide();
+    // X11: the menus hide under a full-screen video. Wayland: they stay mapped and
+    // turn see-through instead (html.video-full) — hiding and showing them again
+    // lost the mini-player's see-through corner, so docked live TV had sound only.
+    if (!WAYLAND && mainWin?.isVisible()) mainWin.hide();
     if (psbId == null) psbId = powerSaveBlocker.start('prevent-display-sleep');
   },
   hideOsd() {
