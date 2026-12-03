@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKscreen, modeForRate, modeFor1080, filmArgs, restoreArgs, createKscreenDisplay } from '../electron/kscreen.js';
+import { parseKscreen, modeForRate, modeFor1080, filmArgs, restoreArgs, createKscreenDisplay, edidHdr, hdrBlame } from '../electron/kscreen.js';
 import { holeFor, videoMargins, pipRect } from '../electron/pip.js';
 import { buildMpvArgs } from '../electron/mpv.js';
 
@@ -127,14 +127,14 @@ test('HDR film: TV without HDR, or HDR refused — the refresh rate still switch
       if (args[0] === '-j') return { code: 0, stdout: JSON.stringify({ outputs }) };
       return { code: failHdr && args.some((a) => a.includes('.hdr.')) ? 1 : 0, stdout: '' };
     };
-    const d = createKscreenDisplay({ exec, settle: async () => {} });
+    const d = createKscreenDisplay({ exec, settle: async () => {}, edid: () => null });
     const ok = await d.adapt({ fps: 23.976, hdr: true });
     return { ok, calls: calls.slice(1), status: d.hdrStatus };
   };
   const tv = KS.outputs[1];
   const { hdr: _h, ...noHdr } = tv;
   let r = await run([noHdr], false);
-  assert.deepEqual(r, { ok: true, calls: ['output.HDMI-A-2.mode.4'], status: 'tv' });
+  assert.deepEqual(r, { ok: true, calls: ['output.HDMI-A-2.mode.4'], status: 'unknown' });
   r = await run([tv], true);
   assert.deepEqual(r, {
     ok: true,
@@ -143,4 +143,27 @@ test('HDR film: TV without HDR, or HDR refused — the refresh rate still switch
   });
   r = await run([tv], false);
   assert.equal(r.status, 'on');
+});
+
+/** A 256-byte EDID: base block + CTA-861 block with the given data blocks. */
+function makeEdid(blocks) {
+  const e = Buffer.alloc(256);
+  e.set([0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00], 0);
+  const data = blocks.flat();
+  e.set([0x02, 0x03, 4 + data.length, 0x00, ...data], 128);
+  return e;
+}
+
+test('TV EDID: HDR10 and BT.2020 decide who to blame when KWin offers no HDR', () => {
+  const hdrTv = makeEdid([
+    [0xe3, 0x05, 0xc0, 0x00], // colorimetry: BT2020 YCC + RGB
+    [0xe3, 0x06, 0x0d, 0x01], // HDR static metadata: SDR, PQ, HLG
+  ]);
+  assert.deepEqual(edidHdr(hdrTv), { pq: true, hlg: true, bt2020: true });
+  assert.equal(hdrBlame(hdrTv), 'box');
+  const sdrTv = makeEdid([[0xe3, 0x05, 0x00, 0x00]]);
+  assert.deepEqual(edidHdr(sdrTv), { pq: false, hlg: false, bt2020: false });
+  assert.equal(hdrBlame(sdrTv), 'tv');
+  assert.equal(hdrBlame(null), 'unknown');
+  assert.equal(hdrBlame(Buffer.alloc(10)), 'unknown');
 });
