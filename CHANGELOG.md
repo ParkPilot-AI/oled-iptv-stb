@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2
+
+- **Wayland: menus the same size as the player overlay.** The menus opened before the TV was switched to 4K, kept that first size, and came out about 7% too big. The overlay was sized correctly, so shrinking the screen to compensate made the overlay too small. The TV is now switched before the windows open, and the menus refit whenever the screen's size or scale changes. Set Settings → Picture → Screen fit back to **Full screen** after updating.
+
 ## 1.9.1
 
 - **Row navigation on Home, Movies and TV Shows.** ▲▼ go to the previous / next row, never skipping one or jumping into the spotlight while the rows slide; the card picked is the one in the same column (or the one you were last on in that row, if it's on screen). ◀▶ go card by card and stop at the end of a row; ◀ at the start still opens the side menu. ▲ from the first row goes to the spotlight buttons.
