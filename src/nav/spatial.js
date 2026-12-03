@@ -254,6 +254,23 @@ export function move(dir) {
   return focusEl(best);
 }
 
+/**
+ * Nothing focused (the focused button was re-rendered away, or the window just got
+ * focus back): focus the button nearest to where focus last was. True if it did.
+ */
+export function recoverFocus() {
+  const a = document.activeElement;
+  const scope = currentScope();
+  if (a && a !== document.body && a.matches?.(SEL) && scope.contains(a) && isVisible(a)) return false;
+  // Something else legitimately has focus (a text field, the screensaver…).
+  if (a && a !== document.body && !a.matches?.(SEL) && document.contains(a)) return false;
+  const list = focusables(scope);
+  const el = nearestTo(lastRect, list) || list[0];
+  if (!el) return false;
+  focusEl(el, { scroll: false });
+  return true;
+}
+
 /** Track focus changes made by clicks/programmatic focus too. */
 if (typeof document !== 'undefined') {
   document.addEventListener('focusin', (e) => {

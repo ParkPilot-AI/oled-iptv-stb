@@ -879,6 +879,15 @@ app.whenReady().then(async () => {
   // a full-screen menu window keeps its old size on Wayland, which made the menus
   // too big (or cut off) next to the player overlay. Fit it to the screen again.
   screen.on('display-metrics-changed', () => refitMainWindow());
+  // Keys only reach a focused window. If focus ends up nowhere (a window closed or
+  // hid — mpv, a trailer, GeForce NOW — and the compositor gave it to no one), the
+  // remote did nothing and no button was highlighted. Give it back to ONYX.
+  setInterval(() => {
+    if (BrowserWindow.getFocusedWindow()) return;
+    if (gfnWebWin && !gfnWebWin.isDestroyed()) return;
+    const target = player.active && player.windowMode === 'full' && osdWin?.isVisible() ? osdWin : mainWin?.isVisible() ? mainWin : null;
+    if (target && !target.isDestroyed()) target.focus();
+  }, 1500);
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {

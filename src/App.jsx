@@ -8,7 +8,7 @@ import { startGamepadNav, padName } from './lib/gamepad.js';
 import { noteInput, configureFeedback } from './lib/feedback.js';
 import { HintBar } from './components/HintBar.jsx';
 import { api } from './lib/api.js';
-import { focusFirst, focusGroup, focusByKey } from './nav/spatial.js';
+import { focusFirst, focusGroup, focusByKey, recoverFocus } from './nav/spatial.js';
 import { NavRail } from './components/NavRail.jsx';
 import { ConfirmHost, ToastHost, usePixelShift } from './components/Modal.jsx';
 import { Screensaver, useIdle } from './components/Screensaver.jsx';
@@ -57,6 +57,22 @@ function MainApp() {
   idleRef.current = idle;
   usePixelShift(rootRef, 120000, !gamesRunning);
   // Game controllers (USB or Bluetooth) drive the menus like a remote.
+  // Never leave the remote with nothing selected: if the focused button vanished
+  // (a row re-rendered) or the window just got focus back, select the nearest one.
+  useEffect(() => {
+    const check = () => {
+      const st = getState();
+      if (st.sleeping || st.playerFull || !document.hasFocus()) return;
+      recoverFocus();
+    };
+    const t = setInterval(check, 700);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
+
   useEffect(() => {
     const stop = startGamepadNav({ enabled: () => !getState().gamesRunning });
     const onConnect = (e) => {
