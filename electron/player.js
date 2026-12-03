@@ -9,7 +9,7 @@ import { Mpv, buildMpvArgs, makeIpcPath, resolveMpvBinary, resolveTool, INPUT_CO
 import { streamUrl } from './xtream.js';
 import { pickSubtitle, subStyleProps } from './subs.js';
 import { videoProps, audioProps } from './mpvprops.js';
-import { describeTrack } from './tracks.js';
+import { describeTrack, pickAudio } from './tracks.js';
 import { channelIndexForNumber } from './channels.js';
 import { mpvStartArgs } from './trailers.js';
 import { getCredentials, getSettings, getDoc, setDoc, peekDoc, dataDir } from './store.js';
@@ -103,6 +103,15 @@ export class Player {
     const tracks = await this.mpv.get('track-list').catch(() => null);
     const id = pickSubtitle(tracks, { mode: s.settings.subMode, lang: s.settings.subLang });
     await this.mpv.set('sid', id).catch(() => {});
+  }
+
+  /** English (or the chosen language) audio by default, even when tracks are only named. */
+  async _applyAudioChoice() {
+    const s = this.session;
+    if (!this.mpv || !s) return;
+    const tracks = await this.mpv.get('track-list').catch(() => null);
+    const id = pickAudio(tracks, s.settings.audioLang);
+    if (id != null) await this.mpv.set('aid', id).catch(() => {});
   }
 
   /** Settings changed while playing: apply audio output / subtitle prefs live. */
@@ -361,6 +370,7 @@ export class Player {
       st.error = null;
       this._broadcast(true);
       this._applySubtitleChoice();
+      this._applyAudioChoice();
     } else if (e.event === 'end-file') {
       if (e.reason === 'eof') this._onEof();
       else if (e.reason === 'error') this._onError(e.file_error || 'playback error');

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.3
+
+- **English audio by default.** Settings → Sound → Audio language now starts on English, and boxes still on "Stream default" switch to English once. Tracks that are only *named* English ("English 5.1", "ENG") count too, and commentary or audio-description tracks are only chosen when nothing else is English. Pick "Stream default" to go back.
+- **No mouse pointer at start-up or when ONYX restarts** (Wayland). KWin's hide-cursor effect now hides the pointer a second after it last moved, on top of the invisible cursor theme. The page also hides the cursor from its very first frame.
+
 ## 1.9.2
 
 - **Wayland: menus the same size as the player overlay.** The menus opened before the TV was switched to 4K, kept that first size, and came out about 7% too big. The overlay was sized correctly, so shrinking the screen to compensate made the overlay too small. The TV is now switched before the windows open, and the menus refit whenever the screen's size or scale changes. Set Settings → Picture → Screen fit back to **Full screen** after updating.

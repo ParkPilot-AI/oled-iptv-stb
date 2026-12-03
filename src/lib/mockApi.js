@@ -234,7 +234,7 @@ export function createMockApi() {
     upscaling: 'standard',
     deband: false,
     toneMapping: 'auto',
-    audioLang: 'auto',
+    audioLang: 'en',
     audioDelayMs: 0,
     nightMode: 'off',
     passthrough: false,

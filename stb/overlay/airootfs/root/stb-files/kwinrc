@@ -18,3 +18,10 @@ contrastEnabled=false
 slideEnabled=false
 fadingpopupsEnabled=false
 scaleEnabled=false
+# No mouse pointer: hide it a second after it last moved (and on any key press).
+# The invisible cursor theme (onyx-wayland-session) covers the rest.
+hidecursorEnabled=true
+
+[Effect-hidecursor]
+InactivityDuration=1
+HideOnTyping=true
