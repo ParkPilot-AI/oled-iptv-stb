@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1
+
+- **The remote works after an update without a reboot** (Wayland). When ONYX restarts after Update system, the whole display session now restarts with it (a few seconds), instead of only the app. A new ONYX inside the old session could come up without the remote's key presses.
+- **Film and series pages match the rest of the menus with Screen fit on.** Once pixel shift had moved the menus (after a couple of minutes), the detail pages applied the Screen fit margin twice and came out smaller and offset. They now line up exactly, before and after.
+
 ## 1.10.0
 
 - **Games removed.** The Games section and GeForce NOW are gone: the side-menu item, its settings (Show Games in sidebar, Games resolution), the full-screen web player, the switch to 1080p while playing, and the Home-to-exit handling. Chromium's hardware video decoding flags, which only the web player used, are gone too (video plays in mpv). Controllers still drive the menus.

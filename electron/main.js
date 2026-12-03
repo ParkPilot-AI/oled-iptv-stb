@@ -570,6 +570,21 @@ const handlers = {
   'app:restart': () => {
     // On the set-top box an autostart loop relaunches the app; elsewhere relaunch ourselves.
     if (!hasUpdater()) app.relaunch();
+    // Wayland box: restart the whole display session, not just the app — a fresh
+    // ONYX in the old KWin session could come up without the remote's key presses
+    // (only a reboot fixed it). onyx-wayland-apps sees this flag and ends the session;
+    // the console login starts a new one at once.
+    else if (WAYLAND) {
+      try {
+        fs.writeFileSync('/tmp/onyx-restart-session', String(Date.now()));
+        // Boxes still running an older onyx-wayland-apps don't know the flag: end
+        // that loop directly (KWin's session ends with it).
+        const parent = fs.readFileSync(`/proc/${process.ppid}/cmdline`, 'utf8');
+        if (parent.includes('onyx-wayland-apps')) setTimeout(() => process.kill(process.ppid, 'SIGTERM'), 150);
+      } catch {
+        /* the app alone restarts */
+      }
+    }
     setTimeout(() => app.quit(), 200);
   },
   'system:update:check': () => checkUpdates(),

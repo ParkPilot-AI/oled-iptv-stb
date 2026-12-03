@@ -9,5 +9,11 @@ sleep 1
 while true; do
   # Its messages also go to the session log (Settings shows the end if it fails).
   /opt/oled-iptv/oled-iptv-player 2>&1 | tee -a /tmp/oled-iptv.log | tail -n 200
+  # After an update ONYX asks for a fresh session (KWin and all): end this one;
+  # the console login starts a new one straight away.
+  if [ -e /tmp/onyx-restart-session ]; then
+    rm -f /tmp/onyx-restart-session
+    exit 0
+  fi
   sleep 2
 done
