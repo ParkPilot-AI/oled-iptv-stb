@@ -57,7 +57,7 @@ export function RemoteButtons({ onClose }) {
   );
 
   const rows = [
-    ['Home', 'Home screen (during a video: keeps playing in the corner). In GeForce NOW: back to ONYX'],
+    ['Home', 'Home screen (during a video: keeps playing in the corner)'],
     ['i', 'Info: stream details while watching; trailer preview on a poster'],
     ['▲ ▼ ◀ ▶ · OK', 'Move and select. While watching: seek or change channel; OK pauses'],
     ['Back', 'Back (hold OK on a poster for Favourites)'],

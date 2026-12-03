@@ -1,7 +1,7 @@
 // Settings → "Update system": one button that updates Arch packages and the
 // app (via the set-top box's root helper), with live progress, then restarts
 // the app or offers a reboot when the kernel changed. The same progress dialog
-// runs "Finish installing" (stb-update provision) and the GeForce NOW install.
+// runs "Finish installing" (stb-update provision) and the display system switch.
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Focusable } from './Focusable.jsx';

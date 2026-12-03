@@ -38,8 +38,7 @@ pacman-contrib jq curl
 # Bluetooth game controllers (Settings → Controllers). Drivers come from the
 # mainline kernel: Xbox One/Series pads over Bluetooth use hid-microsoft/hid-generic,
 # over USB xpad. Adapter firmware for Intel, Realtek, MediaTek and Atheros is
-# already in the linux-firmware-* packages above. (Games — GeForce NOW — runs in
-# ONYX's own web player, so it needs nothing extra.)
+# already in the linux-firmware-* packages above.
 bluez bluez-utils
 
 # Compressed swap in RAM (/etc/systemd/zram-generator.conf).
