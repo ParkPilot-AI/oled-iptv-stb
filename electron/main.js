@@ -129,6 +129,26 @@ function lockDown(win) {
   });
 }
 
+let refitTimer = null;
+function refitMainWindow() {
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    if (!mainWin || mainWin.isDestroyed()) return;
+    const b = screen.getDisplayMatching(mainWin.getBounds()).bounds;
+    const cur = mainWin.getBounds();
+    if (cur.width === b.width && cur.height === b.height && cur.x === b.x && cur.y === b.y) return;
+    console.log(`[window] refit menus ${cur.width}×${cur.height} → ${b.width}×${b.height}`);
+    if (!mainWin.isFullScreen()) return mainWin.setBounds(b);
+    // Leave and re-enter full screen: the compositor sizes it to the screen again.
+    mainWin.setFullScreen(false);
+    setTimeout(() => {
+      if (!mainWin || mainWin.isDestroyed()) return;
+      mainWin.setBounds(b);
+      mainWin.setFullScreen(true);
+    }, 150);
+  }, 400);
+}
+
 async function createMainWindow() {
   const settings = await store.getSettings();
   mainWin = new BrowserWindow({
@@ -845,12 +865,17 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   store.setActiveViewer((await store.loadViewers()).activeId);
   handleImageProtocol();
+  // Wayland: KWin may start the TV at its "preferred" 1080p; use 4K (UI scaled 2×) —
+  // before the windows open, so they're sized for the final screen.
+  if (kdisp && hasUpdater()) await Promise.race([kdisp.desktop().catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();
   store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode));
-  // Wayland: KWin may start the TV at its "preferred" 1080p; use 4K (UI scaled 2×).
-  if (kdisp && hasUpdater()) kdisp.desktop().catch(() => {});
+  // The screen's size or scale changed (4K at start, 1080p for games and back):
+  // a full-screen menu window keeps its old size on Wayland, which made the menus
+  // too big (or cut off) next to the player overlay. Fit it to the screen again.
+  screen.on('display-metrics-changed', () => refitMainWindow());
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
   const applySavedAudio = async () => {
