@@ -11,6 +11,12 @@ import { spawn } from 'node:child_process';
 
 /** Linux input key codes → the key names the app understands (src/nav/keys.js). */
 export const EVDEV_KEYS = {
+  // Volume: also read here, so it works whichever window has focus, and even when
+  // the compositor or X keeps the media keys for itself (the window copy, if it
+  // arrives too, is dropped as a duplicate).
+  113: 'AudioVolumeMute', // KEY_MUTE
+  114: 'AudioVolumeDown', // KEY_VOLUMEDOWN
+  115: 'AudioVolumeUp', // KEY_VOLUMEUP
   139: 'ContextMenu', // KEY_MENU (≡)
   357: 'ContextMenu', // KEY_OPTION
   358: 'Info', // KEY_INFO (i)
