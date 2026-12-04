@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.4
+
+- **Remote volume buttons work everywhere.** Vol +/− and mute are now also read straight from the remote, like Info and ≡. They change the volume whichever window has focus, and even when the display system keeps the media keys to itself. A key that arrives both ways only counts once.
+
 ## 1.10.3
 
 - **Way out of a black Wayland screen: hold Back for 8 seconds.** The box switches to Classic (X11) and restarts. The button is read straight from the remote, so it works even when nothing shows.
