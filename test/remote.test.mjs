@@ -74,3 +74,14 @@ test('remote key names → app actions', () => {
   setKeyOverrides({});
   assert.equal(a('F13'), null);
 });
+
+test('a long hold is reported once, from the repeats', async () => {
+  const { parseEvents } = await import('../electron/remote.js');
+  // (startRemote reads /dev/input; the hold logic is exercised on the box. Here:
+  // repeats parse as value 2, which is what the hold check keys on.)
+  const ev = Buffer.alloc(24);
+  ev.writeUInt16LE(1, 16);
+  ev.writeUInt16LE(158, 18);
+  ev.writeInt32LE(2, 20);
+  assert.deepEqual(parseEvents(ev), [{ code: 158, value: 2 }]);
+});

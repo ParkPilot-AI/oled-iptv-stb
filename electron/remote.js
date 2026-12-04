@@ -63,9 +63,11 @@ export function parseEvents(buf) {
  * Settings, and learning which code the logo button sends). setLogoCode(n) maps one
  * extra code to the logo button.
  */
-export function startRemote({ onKey, onRaw = () => {}, logoCode = null, intervalMs = 5000 }) {
+export function startRemote({ onKey, onRaw = () => {}, onHold = () => {}, holdMs = 8000, logoCode = null, intervalMs = 5000 }) {
   if (process.platform !== 'linux') return { stop() {}, setLogoCode() {} };
   const readers = new Map(); // event → child process
+  const downAt = new Map(); // code → when it went down (for long holds)
+  const held = new Set(); // codes whose hold was already reported
   let logo = Number(logoCode) || null;
 
   const watch = ({ event, name }) => {
@@ -84,7 +86,15 @@ export function startRemote({ onKey, onRaw = () => {}, logoCode = null, interval
       const whole = buf.length - (buf.length % 24);
       rest = buf.subarray(whole);
       for (const { code, value } of parseEvents(buf.subarray(0, whole))) {
-        if (value === 1) onRaw({ code, device: name });
+        if (value === 1) {
+          onRaw({ code, device: name });
+          downAt.set(code, Date.now());
+          held.delete(code);
+        } else if (value === 0) downAt.delete(code);
+        else if (value === 2 && downAt.has(code) && !held.has(code) && Date.now() - downAt.get(code) >= holdMs) {
+          held.add(code);
+          onHold({ code, device: name });
+        }
         const key = logo && code === logo ? 'OnyxLogo' : EVDEV_KEYS[code];
         if (!key || (xDelivers(code) && !(logo && code === logo))) continue;
         if (value === 0) onKey({ key, type: 'keyup', repeat: false });

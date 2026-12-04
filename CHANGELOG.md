@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.3
+
+- **Way out of a black Wayland screen: hold Back for 8 seconds.** The box switches to Classic (X11) and restarts. The button is read straight from the remote, so it works even when nothing shows.
+- **The automatic fallback to Classic is harder to defeat by accident.** It still triggers after two Wayland starts without a working picture, but now only a key press that ONYX's window really received counts as "working". Buttons read straight from the remote (Info, ≡…) arrive even on a black screen, so they no longer count.
+
 ## 1.10.2
 
 - **Update system restarts the box when it finishes**, after a 5-second countdown (**Restart box now** / **Later**), instead of restarting only the app. Everything starts fresh: the app, the display session, and any new kernel or drivers.
