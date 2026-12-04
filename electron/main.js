@@ -122,6 +122,9 @@ function lockDown(win) {
   });
 }
 
+/** Linux input codes of a remote's Back button (KEY_BACK, KEY_ESC). */
+const BACK_CODES = new Set([158, 1]);
+
 let refitTimer = null;
 function refitMainWindow() {
   clearTimeout(refitTimer);
@@ -432,6 +435,16 @@ function startRemoteBridge(logoCode) {
       } else sendMain('remote:key', ev);
     },
     onRaw: (ev) => sendMain('remote:raw', ev),
+    // Escape hatch: hold Back for 8 seconds → Classic display system and a restart.
+    // Read straight from the remote, so it works even when the Wayland picture is
+    // black and ONYX can't be seen or focused.
+    onHold: ({ code }) => {
+      if (!WAYLAND || !hasUpdater() || !BACK_CODES.has(code)) return;
+      console.warn('[session] Back held: switching to Classic and restarting');
+      execFile('sudo', ['-n', UPDATER, 'session', 'x11'], { timeout: 30000 }, () =>
+        execFile('sudo', ['-n', UPDATER, 'reboot'], { timeout: 10000 }, (err) => err && execFile('systemctl', ['reboot'], () => {}))
+      );
+    },
   });
 }
 

@@ -125,8 +125,15 @@ function applyHardwareTuning() {
       document.documentElement.classList.toggle('lite', low);
       if (i?.session === 'wayland') {
         document.documentElement.classList.add('wl');
-        // The first key press shows the picture works: no fallback to X11 at next start.
-        window.addEventListener('keydown', () => api.invoke('session:alive').catch(() => {}), { once: true });
+        // The first real key press in this window shows the picture works: no fallback
+        // to X11 at the next start. Buttons read straight from the remote (synthetic
+        // events) don't count — they arrive even when the screen stays black.
+        const alive = (e) => {
+          if (!e.isTrusted || e.onyxRemote || !document.hasFocus()) return;
+          window.removeEventListener('keydown', alive);
+          api.invoke('session:alive').catch(() => {});
+        };
+        window.addEventListener('keydown', alive);
       }
       setState({ lowPower: low });
     })
