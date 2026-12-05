@@ -138,6 +138,10 @@ html.osd-root #root {
   padding: 0.25rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
+.osd-info-row > span:last-child {
+  text-align: right;
+  overflow-wrap: anywhere; /* long reasons (HW decoding, Decoder note) wrap */
+}
 .osd-spinner {
   position: absolute;
   top: calc(50% - 2rem);
