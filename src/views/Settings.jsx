@@ -38,6 +38,11 @@ const OPTIONS = {
     ['ts', 'MPEG-TS (.ts) — lowest latency'],
     ['m3u8', 'HLS (.m3u8)'],
   ],
+  maxQuality: [
+    ['best', 'Best available'],
+    ['1080p', 'Up to 1080p'],
+    ['HD', 'Up to 720p'],
+  ],
   hwdec: [
     ['auto-safe', 'Auto (recommended)'],
     ['d3d11va', 'D3D11VA (Windows)'],
@@ -542,6 +547,7 @@ export function Settings() {
           {info?.session === 'wayland' && C('HDR on the TV', 'hdrOutput')}
           {C('Deinterlacing', 'deinterlace')}
           {C('Hardware decoding', 'hwdec')}
+          {C('Playback quality', 'maxQuality')}
         </div>
       </>
     ),

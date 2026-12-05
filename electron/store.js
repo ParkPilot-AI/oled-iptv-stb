@@ -132,6 +132,7 @@ export const DEFAULT_BUTTON_KEYS = Object.freeze({ '=': 'AudioVolumeUp', '-': 'A
 export const DEFAULT_SETTINGS = {
   liveFormat: 'ts', // ts | m3u8
   hwdec: 'auto-safe', // auto-safe | d3d11va | vaapi | nvdec | no
+  maxQuality: 'best', // best | 1080p | HD: which version of a title listed in several qualities plays
   deinterlace: false,
   mpvPath: '', // custom mpv binary; empty = bundled, then PATH
   catalogTtlHours: 12,

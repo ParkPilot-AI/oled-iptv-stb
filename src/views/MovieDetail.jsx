@@ -5,6 +5,7 @@ import { useStore, setState, getState, play, toggleFavorite, isFavorite } from '
 import { Focusable } from '../components/Focusable.jsx';
 import { LazyImg } from '../components/Cards.jsx';
 import { TrailerButton } from '../components/TrailerButton.jsx';
+import { pickVersion } from '../lib/dedupe.js';
 import { Icon } from '../components/Icons.jsx';
 import { useBack } from '../nav/keys.js';
 import { pushScope, focusFirst } from '../nav/spatial.js';
@@ -63,7 +64,9 @@ export function MovieDetail({ item }) {
 
   // De-duplicated film: its versions, best first (Settings → General → Duplicate titles).
   const versions = [{ id: item.id, ext: item.ext, q: item.q || '' }, ...(item.alts || [])];
-  const [ver, setVer] = useState(0);
+  // Starts on the best version Settings → Picture → Playback quality allows.
+  const maxQuality = useStore((s) => s.settings?.maxQuality);
+  const [ver, setVer] = useState(() => pickVersion(versions, maxQuality));
   const vLabel = (v) => v.q || 'Standard';
 
   const loaded = !!info;
@@ -75,7 +78,7 @@ export function MovieDetail({ item }) {
     const v = versions[ver];
     // The chosen version, with the others as fallbacks if it won't play.
     const alts = versions.filter((_, i) => i !== ver).map(({ id, ext, q }) => ({ id, ext, q }));
-    const playItem = { kind: 'movie', id: v.id, name: m.name, ext: v.ext || m.ext, icon: m.icon, duration: m.duration, ...(alts.length ? { alts } : {}) };
+    const playItem = { kind: 'movie', id: v.id, name: m.name, ext: v.ext || m.ext, icon: m.icon, duration: m.duration, ...(alts.length ? { alts } : {}), pinned: true };
     if (fromStart && prog) await clearProgress(`movie:${m.id}`);
     play([playItem]);
   };

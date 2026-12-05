@@ -87,3 +87,29 @@ export function dedupeSection(sec) {
   items.sort((a, b) => a.i - b.i);
   return { ...sec, items: items.map((x) => x.item) };
 }
+
+// ---------- playback quality cap (Settings → Picture → Playback quality) ----------
+const LABEL_RANK = { '4K': 4, '1080p': 3, HD: 2, SD: 1 };
+const CAPS = { best: Infinity, '1080p': 3, HD: 2 };
+
+/** Rank of a version label from quality() ('4K HDR' → 4; unknown → between SD and HD). */
+export function labelRank(q) {
+  return LABEL_RANK[String(q || '').replace(/ HDR$/, '')] ?? 1.5;
+}
+
+/** Which version to play (versions best first): the best within the cap, else the lowest. */
+export function pickVersion(versions, cap = 'best') {
+  const max = CAPS[cap] ?? Infinity;
+  const i = (versions || []).findIndex((v) => labelRank(v.q) <= max);
+  return i < 0 ? Math.max(0, (versions?.length || 1) - 1) : i;
+}
+
+/** A de-duplicated item, switched to the version the cap allows (the others stay as fallbacks). */
+export function capItem(item, cap = 'best') {
+  if (!item?.alts?.length || !cap || cap === 'best') return item;
+  const versions = [{ id: item.id, ext: item.ext, name: item.name, q: item.q || '' }, ...item.alts];
+  const i = pickVersion(versions, cap);
+  if (i === 0) return item;
+  const v = versions[i];
+  return { ...item, id: v.id, ext: v.ext || item.ext, q: v.q, alts: versions.filter((_, j) => j !== i) };
+}
