@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- **Playback quality**: Settings → Picture → **Playback quality** (Best available · Up to 1080p · Up to 720p). Films and channels your provider lists in several qualities play the best version allowed, everywhere (rows, search, live TV). Higher versions stay as fallbacks if the chosen one won't play.
+  - A film's page starts on that version too; **Version** still lets you pick another for that viewing.
+  - Needs Settings → General → **Duplicate titles: best quality only** on (it groups the versions). A title that only comes in 4K still plays in 4K.
+
 ## 1.11.2
 
 - **Smoother 4K when the graphics chip's frames can't go straight to the screen.** "Auto" hardware decoding now falls back to decoding on the graphics chip and copying the frames back, instead of quietly decoding on the processor (which drops frames at 4K).

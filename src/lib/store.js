@@ -1,5 +1,5 @@
 import { filterAdult, filterFavs } from './adult.js';
-import { dedupeSection } from './dedupe.js';
+import { dedupeSection, capItem } from './dedupe.js';
 import { applyTheme } from './theme.js';
 import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
 // Tiny global store (useSyncExternalStore) + catalog indexing, favorites,
@@ -353,8 +353,12 @@ export function continueWatching(progress) {
 
 // ---------- playback ----------
 export async function play(items, index = 0) {
+  // Settings → Picture → Playback quality: titles listed in several qualities play the
+  // best one allowed (a version picked on a film's page is played as chosen).
+  const cap = state.settings?.maxQuality;
+  const pick = ({ pinned, ...it }) => (pinned ? it : capItem(it, cap));
   try {
-    await api.invoke('player:play', { profileId: state.profileId, items: items.map(clean), index });
+    await api.invoke('player:play', { profileId: state.profileId, items: items.map((it) => clean(pick(it))), index });
   } catch (e) {
     toast(e.message, 6000);
   }

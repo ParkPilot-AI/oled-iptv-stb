@@ -63,3 +63,19 @@ test('one listing per title: best version, all its categories, the rest as fallb
   assert.equal(out.categories, sec.categories);
   assert.equal(dedupeSection({ categories: [], items: [] }).items.length, 0);
 });
+
+test('playback quality cap picks the best allowed version', async () => {
+  const { pickVersion, capItem, labelRank } = await import('../src/lib/dedupe.js');
+  const v = [{ q: '4K HDR' }, { q: '1080p' }, { q: 'HD' }, { q: '' }];
+  assert.equal(labelRank('4K HDR'), 4);
+  assert.equal(pickVersion(v, 'best'), 0);
+  assert.equal(pickVersion(v, '1080p'), 1);
+  assert.equal(pickVersion(v, 'HD'), 2);
+  assert.equal(pickVersion([{ q: '4K' }], '1080p'), 0); // only a 4K copy: play it
+  const item = { id: 1, ext: 'mkv', name: 'Dune 4K', q: '4K', alts: [{ id: 2, ext: 'mp4', name: 'Dune FHD', q: '1080p' }] };
+  const c = capItem(item, '1080p');
+  assert.equal(c.id, 2);
+  assert.equal(c.ext, 'mp4');
+  assert.deepEqual(c.alts.map((a) => a.id), [1]);
+  assert.equal(capItem(item, 'best'), item);
+});
