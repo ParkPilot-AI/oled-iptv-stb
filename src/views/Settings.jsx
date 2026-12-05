@@ -28,6 +28,7 @@ import { UpdateRow } from '../components/SystemUpdate.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
 import { ProvisionRow, JobModal } from '../components/SystemUpdate.jsx';
 import { RemoteButtons } from '../components/RemoteButtons.jsx';
+import { ButtonMapping } from '../components/ButtonMapping.jsx';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
 import { useKeyHandler } from '../nav/keys.js';
 import { focusFirst } from '../nav/spatial.js';
@@ -338,6 +339,17 @@ function SyncRow() {
 }
 
 /** Display system (box): Classic (X11) or Wayland with HDR (experimental); restarts the box. */
+function ButtonMappingRow() {
+  const [open, setOpen] = useState(false);
+  const n = useStore((s) => Object.keys(s.settings?.remoteLearned || {}).length + Object.keys(s.settings?.remoteLearnedKeys || {}).length);
+  return (
+    <>
+      <Action label="Button mapping" value={n ? `${n} button${n === 1 ? '' : 's'} set ›` : 'Set each remote button ›'} onSelect={() => setOpen(true)} />
+      {open && <ButtonMapping onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 function RemoteButtonsRow() {
   const [open, setOpen] = useState(false);
   return (
@@ -497,6 +509,7 @@ export function Settings() {
           <Action label="Toggle fullscreen now" onSelect={() => api.invoke('app:toggleFullscreen')} />
           <h2>Menu</h2>
           <RemoteButtonsRow />
+          <ButtonMappingRow />
           <Toggle
             label="Duplicate titles: best quality only"
             on={settings.dedupe !== false}

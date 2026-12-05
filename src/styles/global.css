@@ -2617,3 +2617,38 @@ html.wl.has-hole #root {
   margin-top: 1rem;
   font-size: 0.95rem;
 }
+
+/* Settings → Button mapping */
+.button-mapping {
+  width: min(46rem, 90vw);
+}
+.mapping-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1rem;
+  margin: 1rem 0 1.2rem;
+}
+.mapping-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+.mapping-row:focus {
+  outline: 0.15rem solid var(--accent);
+  background: rgba(255, 255, 255, 0.12);
+}
+.mapping-btn {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.mapping-capture {
+  text-align: center;
+  padding: 2.5rem 0;
+}
+.mapping-prompt {
+  font-size: 1.6rem;
+  margin-bottom: 0.6rem;
+}

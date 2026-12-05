@@ -85,3 +85,22 @@ test('a long hold is reported once, from the repeats', async () => {
   ev.writeInt32LE(2, 20);
   assert.deepEqual(parseEvents(ev), [{ code: 158, value: 2 }]);
 });
+
+test('input devices: anything with keys (a remote\'s mouse or consumer-control part), not joysticks', async () => {
+  const { parseInputDevices } = await import('../electron/remote.js');
+  const text = [
+    'N: Name="2.4G Remote Mouse"\nH: Handlers=mouse2 event9\nB: EV=17\nB: KEY=1f0000 0 0 0 0 0 0 0 0',
+    'N: Name="2.4G Remote Consumer Control"\nH: Handlers=kbd event10\nB: KEY=3f000303ff 0 0 483ffff17aff32d',
+    'N: Name="Plain Mouse"\nH: Handlers=mouse3 event11\nB: KEY=0',
+    'N: Name="Xbox Wireless Controller"\nH: Handlers=event12 js0\nB: KEY=7fdb000000000000 0 0 0 0',
+  ].join('\n\n');
+  assert.deepEqual(parseInputDevices(text).map((d) => d.event), ['event9', 'event10']);
+});
+
+test('button mapping: input code first, else a usable key name; listing what is mapped', async () => {
+  const { mappingPatch, mappedTo } = await import('../src/lib/buttonmap.js');
+  assert.deepEqual(mappingPatch({ code: 240, key: 'Unidentified' }, 'AudioVolumeUp', { 1: 'x' }), { remoteLearned: { 1: 'x', 240: 'AudioVolumeUp' } });
+  assert.deepEqual(mappingPatch({ code: null, key: 'F13' }, 'AudioVolumeDown'), { remoteLearnedKeys: { F13: 'AudioVolumeDown' } });
+  assert.equal(mappingPatch({ code: null, key: 'Unidentified' }, 'AudioVolumeUp'), null);
+  assert.deepEqual(mappedTo('AudioVolumeUp', { 240: 'AudioVolumeUp' }, { F13: 'AudioVolumeUp' }), ['code 240', 'F13']);
+});

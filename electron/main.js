@@ -426,9 +426,10 @@ const player = new Player({
 // Full-screen playback: to the player overlay (like mpv's own keys). Otherwise: to
 // the menus.
 let remote = null;
-function startRemoteBridge(logoCode) {
+function startRemoteBridge(logoCode, learned) {
   remote = startRemote({
     logoCode,
+    learned,
     onKey: (ev) => {
       if (osdWin && !osdWin.isDestroyed() && osdWin.isVisible() && player.windowMode === 'full') {
         if (ev.type === 'keydown') osdWin.webContents.send('player:key', ev.key);
@@ -642,6 +643,7 @@ const handlers = {
     if ('audioDevice' in patch) await audio.applyOutput(patch.audioDevice);
     const s = await store.updateSettings(patch);
     if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
+    if ('remoteLearned' in patch) remote?.setLearned(s.remoteLearned);
     if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
     if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
     if ('theme' in patch) {
@@ -848,7 +850,7 @@ app.whenReady().then(async () => {
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();
-  store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode));
+  store.getSettings().then((s) => startRemoteBridge(s.remoteLogoCode, s.remoteLearned));
   // The screen's size or scale changed (4K at start, or the TV reconnected):
   // a full-screen menu window keeps its old size on Wayland, which made the menus
   // too big (or cut off) next to the player overlay. Fit it to the screen again.

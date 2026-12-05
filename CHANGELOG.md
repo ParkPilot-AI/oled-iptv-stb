@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+- **Button mapping**: Settings → General → **Button mapping** lists every function (arrows, OK, Back, Home, Info, ≡, Play/Pause, Stop, Volume +/−, Mute, Channel +/−, Guide, Subtitles, Audio track). Choose one, press the remote button that should do it, and it's saved. **Reset all** returns to the remote's own buttons.
+  - ONYX saves the remote's own input code where it can read it, so the mapping works everywhere, including the player.
+- **Remote buttons** (the tester) can also teach a button it doesn't recognise, straight after you press it.
+- **More remote buttons are read.** Many remotes send their volume and media buttons from their "mouse" or "consumer control" part, which ONYX used to skip. It now reads every input device that has buttons (game controllers excepted).
+
 ## 1.10.4
 
 - **Remote volume buttons work everywhere.** Vol +/− and mute are now also read straight from the remote, like Info and ≡. They change the volume whichever window has focus, and even when the display system keeps the media keys to itself. A key that arrives both ways only counts once.

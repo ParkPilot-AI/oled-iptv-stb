@@ -169,6 +169,8 @@ export const DEFAULT_SETTINGS = {
   remoteLogo: 'search', // search | live | favorites | settings | sleep
   remoteLogoCode: null, // Linux input code (electron/remote.js)
   remoteLogoKey: null, // or the key name the window gets
+  remoteLearned: {}, // Settings → Remote buttons: Linux input code → key name ('AudioVolumeUp'…)
+  remoteLearnedKeys: {}, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR
