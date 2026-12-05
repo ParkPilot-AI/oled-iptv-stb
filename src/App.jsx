@@ -101,8 +101,15 @@ function MainApp() {
     });
   }, []);
   // A learned logo key (Settings → Remote buttons) that the window does receive.
+  // Buttons taught in Settings → Remote buttons, by the key name the window gets.
   const logoKey = useStore((s) => s.settings?.remoteLogoKey);
-  useEffect(() => setKeyOverrides(logoKey ? { [logoKey]: 'logo' } : {}), [logoKey]);
+  const taughtKeys = useStore((s) => s.settings?.remoteLearnedKeys);
+  useEffect(() => {
+    const map = {};
+    for (const [k, keyName] of Object.entries(taughtKeys || {})) map[k] = keyAction({ key: keyName });
+    if (logoKey) map[logoKey] = 'logo';
+    setKeyOverrides(map);
+  }, [logoKey, taughtKeys]);
 
   useEffect(() => {
     // The same button can arrive twice: from the window and read from the remote.

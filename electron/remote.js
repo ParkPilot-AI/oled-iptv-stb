@@ -45,7 +45,11 @@ export function parseInputDevices(text) {
     const name = /^N: Name="(.*)"$/m.exec(block)?.[1] || '';
     const handlers = /^H: Handlers=(.*)$/m.exec(block)?.[1] || '';
     const event = /\b(event\d+)\b/.exec(handlers)?.[1];
-    if (!event || !/\bkbd\b/.test(handlers) || /\bjs\d+\b/.test(handlers)) continue;
+    // Any device with keys: not only "keyboards" — a remote's volume buttons often
+    // come from its mouse or consumer-control part, which has no kbd handler.
+    const keys = /^B: KEY=(.*)$/m.exec(block)?.[1] || '';
+    const hasKeys = /\bkbd\b/.test(handlers) || /[1-9a-f]/i.test(keys);
+    if (!event || !hasKeys || /\bjs\d+\b/.test(handlers)) continue;
     if (/x-?box|controller|gamepad|joystick|power button|sleep button|video bus|lid switch|pc speaker|hdmi|hda intel/i.test(name)) continue;
     out.push({ name, event });
   }
@@ -69,12 +73,14 @@ export function parseEvents(buf) {
  * Settings, and learning which code the logo button sends). setLogoCode(n) maps one
  * extra code to the logo button.
  */
-export function startRemote({ onKey, onRaw = () => {}, onHold = () => {}, holdMs = 8000, logoCode = null, intervalMs = 5000 }) {
-  if (process.platform !== 'linux') return { stop() {}, setLogoCode() {} };
+export function startRemote({ onKey, onRaw = () => {}, onHold = () => {}, holdMs = 8000, logoCode = null, learned = {}, intervalMs = 5000 }) {
+  if (process.platform !== 'linux') return { stop() {}, setLogoCode() {}, setLearned() {} };
   const readers = new Map(); // event → child process
   const downAt = new Map(); // code → when it went down (for long holds)
   const held = new Set(); // codes whose hold was already reported
   let logo = Number(logoCode) || null;
+  // Buttons taught in Settings → Remote buttons: input code → key name (e.g. 'AudioVolumeUp').
+  let taught = { ...(learned || {}) };
 
   const watch = ({ event, name }) => {
     if (readers.has(event)) return;
@@ -101,8 +107,9 @@ export function startRemote({ onKey, onRaw = () => {}, onHold = () => {}, holdMs
           held.add(code);
           onHold({ code, device: name });
         }
-        const key = logo && code === logo ? 'OnyxLogo' : EVDEV_KEYS[code];
-        if (!key || (xDelivers(code) && !(logo && code === logo))) continue;
+        const own = taught[code] || (logo && code === logo ? 'OnyxLogo' : null);
+        const key = own || EVDEV_KEYS[code];
+        if (!key || (xDelivers(code) && !own)) continue;
         if (value === 0) onKey({ key, type: 'keyup', repeat: false });
         else onKey({ key, type: 'keydown', repeat: value === 2 });
       }
@@ -129,6 +136,9 @@ export function startRemote({ onKey, onRaw = () => {}, onHold = () => {}, holdMs
     },
     setLogoCode(n) {
       logo = Number(n) || null;
+    },
+    setLearned(map) {
+      taught = { ...(map || {}) };
     },
   };
 }
