@@ -5,7 +5,7 @@ import { readHardware } from './hardware.js';
 import path from 'node:path';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
-import { Mpv, buildMpvArgs, makeIpcPath, resolveMpvBinary, resolveTool, INPUT_CONF } from './mpv.js';
+import { Mpv, buildMpvArgs, makeIpcPath, resolveMpvBinary, resolveTool, INPUT_CONF, isDecodeLog, hwdecReason } from './mpv.js';
 import { streamUrl } from './xtream.js';
 import { pickSubtitle, subStyleProps } from './subs.js';
 import { videoProps, audioProps } from './mpvprops.js';
@@ -69,7 +69,7 @@ export class Player {
       }),
     });
     mpv.on('property', (n, v) => this._onProperty(n, v));
-    mpv.on('event', (e) => this._onEvent(e));
+    mpv.on('event', (e) => (e.event === 'log-message' ? this._onLog(e) : this._onEvent(e)));
     mpv.on('client-message', (args) => {
       if (args[0] === 'iptv-key' && args[1] !== 'ignore') {
         // mpv window stole focus: forward key and take focus back.
@@ -83,6 +83,10 @@ export class Player {
     });
     await mpv.start();
     this.mpv = mpv;
+    this.hwdecSetting = settings.hwdec;
+    this.decodeLog = [];
+    // Verbose decoder messages, so Stream info can say why hardware decoding isn't used.
+    mpv.command('request_log_messages', 'v').catch(() => {});
     await this._applyOutputAndStyle(mpv, settings);
     // Freeze frames for channel changes: small, fast JPEGs.
     await mpv.set('screenshot-format', 'jpg').catch(() => {});
@@ -344,6 +348,7 @@ export class Player {
         break;
       case 'hwdec-current':
         info.hwdec = v || 'no';
+        this._explainHwdec();
         break;
       case 'track-list':
         if (Array.isArray(v)) {
@@ -358,8 +363,37 @@ export class Player {
     this._broadcast(false);
   }
 
+  _onLog(msg) {
+    if (!isDecodeLog(msg)) return;
+    this.decodeLog = [...(this.decodeLog || []), msg].slice(-40);
+    if (this.state?.info?.hwdec === 'no') {
+      this._explainHwdec();
+      this._broadcast(false);
+    }
+  }
+
+  // Stream info: why "HW decoding" is "no".
+  _explainHwdec() {
+    const info = this.state?.info;
+    if (!info) return;
+    if (info.hwdec !== 'no') {
+      delete info.hwdecWhy;
+      delete info.hwdecNote;
+      return;
+    }
+    if (this.hwdecSetting === 'no') {
+      info.hwdecWhy = 'Off in Settings → Hardware decoding';
+      delete info.hwdecNote;
+      return;
+    }
+    const r = hwdecReason(this.decodeLog);
+    info.hwdecWhy = r.reason;
+    info.hwdecNote = r.detail;
+  }
+
   _onEvent(e) {
     const st = this.state;
+    if (e.event === 'start-file') this.decodeLog = [];
     if (!this.session || !st) return;
     if (e.event === 'playback-restart' && st.freeze) {
       // First picture of the new channel is up: drop the freeze frame.

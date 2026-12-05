@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.2
+
+- **Smoother 4K when the graphics chip's frames can't go straight to the screen.** "Auto" hardware decoding now falls back to decoding on the graphics chip and copying the frames back, instead of quietly decoding on the processor (which drops frames at 4K).
+- **Stream info says why** when HW decoding is "no", with a Decoder note from the player.
+
 ## 1.11.1
 
 - **Mapped buttons now work in the player.** Buttons set in Button mapping by their key (such as Volume +/− and ≡ Menu) only worked in the menus; the player's controls now use the same mapping, and pick up changes straight away.

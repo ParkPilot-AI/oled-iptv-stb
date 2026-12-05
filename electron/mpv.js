@@ -57,8 +57,12 @@ export const INPUT_CONF = [
 
 // session 'wayland': gpu-next (HDR via the compositor's colour management), an app id
 // the compositor's window rules match (keep mpv below the menus, never focused).
-export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterlace = false, extra = [], session = 'x11' }) {
+export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterlace = false, extra = [], session = 'x11', platform = process.platform }) {
   const wl = session === 'wayland';
+  // Linux "Auto": if the picture output can't take the decoder's frames directly
+  // (mpv then silently decodes on the processor), decode on the graphics chip and
+  // copy the frames back (vaapi-copy) instead.
+  if (hwdec === 'auto-safe' && platform === 'linux') hwdec = 'auto-safe,auto-copy';
   return [
     '--no-config', // deterministic: ignore any user mpv.conf/scripts
     `--input-ipc-server=${ipcPath}`,
@@ -236,4 +240,32 @@ export class Mpv extends EventEmitter {
     this.alive = false;
     if (process.platform !== 'win32') fs.rmSync(this.ipcPath, { force: true });
   }
+}
+
+// ---------- why hardware decoding isn't used ----------
+// mpv only explains a hardware-decoding fallback in verbose log lines; the player asks
+// for them over IPC (request_log_messages) and keeps the ones about decoding.
+const DECODE_PREFIX = /^(vd|vaapi|hwdec|ffmpeg\/video|ffmpeg|vo\/gpu-next|vo\/gpu|vo|libplacebo|vulkan|egl|drm)/;
+const DECODE_TEXT = /hw|hardware|vaapi|va-api|libva|interop|decod|device|vulkan|dmabuf|drm|egl|p010|surface/i;
+
+/** Is this mpv log message (from 'log-message') about decoding? */
+export function isDecodeLog(msg) {
+  return !!msg && DECODE_PREFIX.test(msg.prefix || '') && DECODE_TEXT.test(msg.text || '') && !/Using software decoding/.test(msg.text || '');
+}
+
+/** A short reason (for Stream info) from the kept log lines, newest last. */
+export function hwdecReason(lines) {
+  const all = (lines || []).map((l) => `${l.prefix}: ${String(l.text || '').trim()}`);
+  const text = all.join('\n');
+  const known = [
+    [/disabled on this device/, 'turned off for this graphics chip by mpv'],
+    [/vaInitialize failed|Failed to initialise VAAPI|libva: .*(failed|error)/i, 'VA-API wouldn’t start inside the player'],
+    [/Could not create device/, 'the player couldn’t open the graphics chip’s decoder'],
+    [/No (hwdec )?interop|interop.*(fail|not)/i, 'the picture output can’t take hardware frames'],
+    [/unsupported\?/, 'the graphics chip can’t decode this stream’s format'],
+    [/Attempting next decoding method after failure of/, 'hardware decoding failed mid-stream'],
+  ];
+  const hit = known.find(([re]) => re.test(text));
+  const last = all.filter((l) => !/Looking at hwdec|Trying hardware decoding|Requesting/.test(l)).pop() || '';
+  return { reason: hit ? hit[1] : last ? 'see the decoder note' : '', detail: last.slice(0, 160) };
 }
