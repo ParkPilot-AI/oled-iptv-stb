@@ -115,3 +115,13 @@ test('taught window keys become actions in both windows (menus and player)', asy
   setKeyOverrides({});
   assert.equal(keyAction({ key: 'Escape' }), 'back');
 });
+
+test('default button mapping: ONYX remote keys, same in main and renderer', async () => {
+  const { DEFAULT_KEYS } = await import('../src/lib/buttonmap.js');
+  const { overridesFrom } = await import('../src/nav/keys.js');
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../electron/store.js', import.meta.url), 'utf8');
+  const m = src.match(/DEFAULT_BUTTON_KEYS = Object\.freeze\((\{.*?\})\)/);
+  assert.deepEqual(Function(`return ${m[1]}`)(), { ...DEFAULT_KEYS });
+  assert.deepEqual(overridesFrom({ remoteLearnedKeys: DEFAULT_KEYS }), { '=': 'volUp', '-': 'volDown', c: 'menu', Escape: 'home' });
+});

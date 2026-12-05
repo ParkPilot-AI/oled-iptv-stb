@@ -9,7 +9,7 @@ import { useKeyHandler, useBack } from '../nav/keys.js';
 import { useStore, setState, toast } from '../lib/store.js';
 import { Modal } from './Modal.jsx';
 import { Focusable } from './Focusable.jsx';
-import { FUNCTIONS, mappedTo, mappingPatch } from '../lib/buttonmap.js';
+import { FUNCTIONS, DEFAULT_KEYS, mappedTo, mappingPatch } from '../lib/buttonmap.js';
 
 const CAPTURE_MS = 8000;
 
@@ -90,9 +90,9 @@ export function ButtonMapping({ onClose }) {
   }, [capturing]);
 
   const resetAll = async () => {
-    const s = await api.invoke('settings:update', { remoteLearned: {}, remoteLearnedKeys: {} });
+    const s = await api.invoke('settings:update', { remoteLearned: {}, remoteLearnedKeys: { ...DEFAULT_KEYS } });
     setState({ settings: s });
-    toast('Button mapping reset: the remote’s own buttons apply again');
+    toast('Button mapping reset to the ONYX remote’s defaults');
   };
 
   return (
