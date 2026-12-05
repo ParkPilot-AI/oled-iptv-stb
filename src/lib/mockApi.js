@@ -282,7 +282,7 @@ export function createMockApi() {
     'app:info': () => ({
       version: '1.0.0-web',
       platform: 'web',
-      hardware: { model: 'GMKtec K12', cpu: 'AMD Ryzen 7 H 255 w/ Radeon 780M Graphics', threads: 16, memGb: 32, lowPower: false },
+      hardware: { model: 'Beelink SER8', cpu: 'AMD Ryzen 7 8745HS w/ Radeon 780M Graphics', threads: 16, memGb: 32, lowPower: false },
       mpvPath: null,
       ytdlpPath: '/usr/bin/yt-dlp',
       dataDir: '(browser)',
