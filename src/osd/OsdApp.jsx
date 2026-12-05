@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, imgUrl } from '../lib/api.js';
 import { favTarget } from '../lib/fav.js';
-import { keyAction } from '../nav/keys.js';
+import { keyAction, setKeyOverrides, overridesFrom } from '../nav/keys.js';
 import { clock, epLabel, bitrate } from '../lib/format.js';
 import { Icon } from '../components/Icons.jsx';
 import { Screensaver } from '../components/Screensaver.jsx';
@@ -72,6 +72,14 @@ function ChannelBadge({ digits, playlist }) {
 }
 
 export default function OsdApp() {
+  // Buttons taught in Settings → Button mapping work here too.
+  useEffect(() => {
+    api
+      .invoke('settings:get')
+      .then((s) => setKeyOverrides(overridesFrom(s)))
+      .catch(() => {});
+    return api.on('settings:keys', (s) => setKeyOverrides(overridesFrom(s)));
+  }, []);
   const [st, setSt] = useState(null);
   useEffect(() => applyTheme(st?.theme), [st?.theme]);
   const [visible, setVisible] = useState(true);

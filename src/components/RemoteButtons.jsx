@@ -7,6 +7,7 @@ import { useKeyHandler } from '../nav/keys.js';
 import { useStore, setState, toast } from '../lib/store.js';
 import { Modal } from './Modal.jsx';
 import { Focusable } from './Focusable.jsx';
+import { DEFAULT_KEYS } from '../lib/buttonmap.js';
 
 const NAMES = {
   up: 'Up',
@@ -117,9 +118,9 @@ export function RemoteButtons({ onClose }) {
     toast(`Button set to ${label}`);
   };
   const forget = async () => {
-    const s = await api.invoke('settings:update', { remoteLearned: {}, remoteLearnedKeys: {} });
+    const s = await api.invoke('settings:update', { remoteLearned: {}, remoteLearnedKeys: { ...DEFAULT_KEYS } });
     setState({ settings: s });
-    toast('Taught buttons cleared');
+    toast('Taught buttons cleared: back to the default mapping');
   };
   const taughtCount = Object.keys(settings.remoteLearned || {}).length + Object.keys(settings.remoteLearnedKeys || {}).length;
 

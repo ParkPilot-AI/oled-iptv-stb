@@ -1,6 +1,10 @@
 // Button mapping (Settings → General → Button mapping): which remote button does
 // which function. Pure helpers, used by src/components/ButtonMapping.jsx.
 
+// The ONYX remote's default mapping (keep in step with electron/store.js):
+// Volume + sends '=', Volume − '-', ≡ 'c', Home 'Escape' (Back is BrowserBack, Info 'i').
+export const DEFAULT_KEYS = Object.freeze({ '=': 'AudioVolumeUp', '-': 'AudioVolumeDown', c: 'ContextMenu', Escape: 'BrowserHome' });
+
 /** Function → [label, the key name it becomes]. */
 export const FUNCTIONS = [
   ['Up', 'ArrowUp'],

@@ -9,8 +9,23 @@ export function setKeyOverrides(map) {
   overrides = map && typeof map === 'object' ? { ...map } : {};
 }
 
+/** Overrides from settings: buttons taught in Button mapping (and a learned logo key). */
+export function overridesFrom(settings) {
+  const map = {};
+  for (const [k, keyName] of Object.entries(settings?.remoteLearnedKeys || {})) {
+    const a = baseAction({ key: keyName });
+    if (a) map[k] = a;
+  }
+  if (settings?.remoteLogoKey) map[settings.remoteLogoKey] = 'logo';
+  return map;
+}
+
 export function keyAction(e) {
   if (e.key && overrides[e.key]) return overrides[e.key];
+  return baseAction(e);
+}
+
+function baseAction(e) {
   switch (e.key) {
     case 'ArrowUp':
       return 'up';

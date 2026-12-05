@@ -125,6 +125,10 @@ export async function setActiveProfile(id) {
 }
 
 // ---------- settings ----------
+// The ONYX remote's default button mapping (keep in step with src/lib/buttonmap.js):
+// window key → the function it does.
+export const DEFAULT_BUTTON_KEYS = Object.freeze({ '=': 'AudioVolumeUp', '-': 'AudioVolumeDown', c: 'ContextMenu', Escape: 'BrowserHome' });
+
 export const DEFAULT_SETTINGS = {
   liveFormat: 'ts', // ts | m3u8
   hwdec: 'auto-safe', // auto-safe | d3d11va | vaapi | nvdec | no
@@ -170,7 +174,7 @@ export const DEFAULT_SETTINGS = {
   remoteLogoCode: null, // Linux input code (electron/remote.js)
   remoteLogoKey: null, // or the key name the window gets
   remoteLearned: {}, // Settings → Remote buttons: Linux input code → key name ('AudioVolumeUp'…)
-  remoteLearnedKeys: {}, // …or the key name the window gets → key name
+  remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR
@@ -198,6 +202,11 @@ export async function getSettings() {
     if (!saved.v3) {
       if (saved.logoSource === 'missing') delete saved.logoSource; // v3: official logos first
       saved.v3 = true;
+    }
+    // v5: the ONYX remote's button mapping by default (only if nothing was taught).
+    if (!saved.v5) {
+      if (!saved.remoteLearnedKeys || !Object.keys(saved.remoteLearnedKeys).length) saved.remoteLearnedKeys = { ...DEFAULT_BUTTON_KEYS };
+      saved.v5 = true;
     }
     // v4: English audio by default (it used to be the stream's own default).
     if (!saved.v4) {
