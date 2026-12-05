@@ -644,6 +644,8 @@ const handlers = {
     const s = await store.updateSettings(patch);
     if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
     if ('remoteLearned' in patch) remote?.setLearned(s.remoteLearned);
+    // The player overlay applies taught buttons too.
+    if ('remoteLearnedKeys' in patch || 'remoteLogoKey' in patch) osdWin?.webContents.send('settings:keys', { remoteLearnedKeys: s.remoteLearnedKeys, remoteLogoKey: s.remoteLogoKey });
     if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
     if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
     if ('theme' in patch) {

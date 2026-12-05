@@ -97,6 +97,7 @@ const EVENTS = new Set([
   'remote:key',
   'ui:navigate',
   'remote:raw',
+  'settings:keys',
 ]);
 
 contextBridge.exposeInMainWorld('iptv', {

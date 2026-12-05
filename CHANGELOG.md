@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1
+
+- **Mapped buttons now work in the player.** Buttons set in Button mapping by their key (such as Volume +/− and ≡ Menu) only worked in the menus; the player's controls now use the same mapping, and pick up changes straight away.
+
 ## 1.11.0
 
 - **Button mapping**: Settings → General → **Button mapping** lists every function (arrows, OK, Back, Home, Info, ≡, Play/Pause, Stop, Volume +/−, Mute, Channel +/−, Guide, Subtitles, Audio track). Choose one, press the remote button that should do it, and it's saved. **Reset all** returns to the remote's own buttons.

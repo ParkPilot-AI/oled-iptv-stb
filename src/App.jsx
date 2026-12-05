@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore, setState, boot, toggleFavorite, favRegistry, activateProfile, getState, powerOff, toast, sleep, wake, watchNow, play } from './lib/store.js';
-import { dispatchKey, dispatchKeyUp, setLongPressHandler, useBack, useKeyHandler, keyAction, setKeyOverrides } from './nav/keys.js';
+import { dispatchKey, dispatchKeyUp, setLongPressHandler, useBack, useKeyHandler, keyAction, setKeyOverrides, overridesFrom } from './nav/keys.js';
 import { VolumeHud, changeVolume } from './components/VolumeHud.jsx';
 import { JobModal, useProvision } from './components/SystemUpdate.jsx';
 import { startControllerWatch, btJustConnected } from './lib/controllers.js';
@@ -100,16 +100,10 @@ function MainApp() {
       window.dispatchEvent(ev);
     });
   }, []);
-  // A learned logo key (Settings → Remote buttons) that the window does receive.
-  // Buttons taught in Settings → Remote buttons, by the key name the window gets.
+  // Buttons taught in Button mapping, by the key name the window gets.
   const logoKey = useStore((s) => s.settings?.remoteLogoKey);
   const taughtKeys = useStore((s) => s.settings?.remoteLearnedKeys);
-  useEffect(() => {
-    const map = {};
-    for (const [k, keyName] of Object.entries(taughtKeys || {})) map[k] = keyAction({ key: keyName });
-    if (logoKey) map[logoKey] = 'logo';
-    setKeyOverrides(map);
-  }, [logoKey, taughtKeys]);
+  useEffect(() => setKeyOverrides(overridesFrom({ remoteLogoKey: logoKey, remoteLearnedKeys: taughtKeys })), [logoKey, taughtKeys]);
 
   useEffect(() => {
     // The same button can arrive twice: from the window and read from the remote.

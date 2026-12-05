@@ -104,3 +104,14 @@ test('button mapping: input code first, else a usable key name; listing what is 
   assert.equal(mappingPatch({ code: null, key: 'Unidentified' }, 'AudioVolumeUp'), null);
   assert.deepEqual(mappedTo('AudioVolumeUp', { 240: 'AudioVolumeUp' }, { F13: 'AudioVolumeUp' }), ['code 240', 'F13']);
 });
+
+test('taught window keys become actions in both windows (menus and player)', async () => {
+  const { overridesFrom, setKeyOverrides, keyAction } = await import('../src/nav/keys.js');
+  const map = overridesFrom({ remoteLearnedKeys: { '=': 'AudioVolumeUp', '-': 'AudioVolumeDown', c: 'ContextMenu', Escape: 'BrowserHome', x: 'Nope' } });
+  assert.deepEqual(map, { '=': 'volUp', '-': 'volDown', c: 'menu', Escape: 'home' });
+  setKeyOverrides(map);
+  assert.equal(keyAction({ key: '=' }), 'volUp');
+  assert.equal(keyAction({ key: 'Escape' }), 'home');
+  setKeyOverrides({});
+  assert.equal(keyAction({ key: 'Escape' }), 'back');
+});
