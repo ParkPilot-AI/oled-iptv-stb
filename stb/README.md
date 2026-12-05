@@ -1,6 +1,6 @@
 # ONYX set-top box (Arch Linux auto-installer)
 
-This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Beelink SER8** (AMD Ryzen 7 8745HS or 8845HS, Radeon 780M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M graphics (GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
+This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Beelink SER9** (AMD Ryzen AI 7 H 350, Radeon 860M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 **What the finished box runs**
 
@@ -32,13 +32,13 @@ sudo dd if=stb/out/oled-iptv-installer-*.iso of=/dev/sdX bs=4M status=progress o
 ```
 You can also use balenaEtcher.
 
-## 2. Prepare the Beelink SER8 BIOS (press Del at power-on)
+## 2. Prepare the Beelink SER9 BIOS (press Del at power-on)
 
 - **Secure Boot:** Disabled (normally already off; check under *Security*).
 - **Boot mode:** UEFI.
 - *Optional:* the power-loss setting (*State After G3* / *AC Power Loss*: **Power On**), so the box starts by itself when power returns.
 
-Plug the TV into the **HDMI 2.1** port, and use the 2.5G Ethernet port for 4K streams. With a second NVMe drive in the box, the installer asks which disk to erase.
+Plug the TV into the **HDMI** port, and use the 2.5G Ethernet port for 4K streams. The SER9 has two M.2 2280 SSD slots (system and storage); with a second drive fitted, the installer asks which disk to erase.
 
 ## 3. Install
 
@@ -81,7 +81,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 6. Bluetooth controllers
 
-**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. The SER8's Bluetooth (Intel AX200) firmware comes from `linux-firmware-intel`; MediaTek cards (other 780M boxes) from `linux-firmware-mediatek`, Realtek USB adapters from `linux-firmware-realtek`.
+**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. The SER9's Bluetooth (Intel AX200) firmware comes from `linux-firmware-intel`; MediaTek cards (other 780M boxes) from `linux-firmware-mediatek`, Realtek USB adapters from `linux-firmware-realtek`.
 
 **Service:** `bluetooth.service` is enabled. **BlueZ config:** `/etc/bluetooth/main.conf` is replaced with ours (BlueZ has no `main.conf.d` drop-ins): dual mode, fast reconnect, *JustWorksRepairing = always* (controllers that lost their pairing can re-pair), device privacy, and adapters power on automatically.
 

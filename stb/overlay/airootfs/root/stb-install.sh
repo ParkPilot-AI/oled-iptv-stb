@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ONYX set-top box installer (runs in the live USB environment).
-# Wipes ONE chosen disk and installs: minimal Arch for the Beelink SER8 (AMD Ryzen,
+# Wipes ONE chosen disk and installs: minimal Arch for the Beelink SER9 (AMD Ryzen,
 # Radeon 780M: VA-API, HDR) + mpv + a KWin Wayland session that starts the app on boot.
 #
 # The screens are centred `dialog` windows in ONYX's colours (the console's

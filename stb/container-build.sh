@@ -41,7 +41,7 @@ mkdir -p /build/profile/airootfs/opt/stb-payload
 cp /build/payload/oled-iptv.tar.zst /build/profile/airootfs/opt/stb-payload/
 
 # Live environment: swap the 'all firmware' meta package for the split
-# packages the Beelink SER8 needs (graphics, Wi-Fi, Ethernet; saves ~400 MB, keeping
+# packages the Beelink SER9 needs (graphics, Wi-Fi, Ethernet; saves ~400 MB, keeping
 # the ISO < 2 GB for GitHub releases), and add what the installer uses.
 sed -i '/^linux-firmware/d' /build/profile/packages.x86_64
 for p in arch-install-scripts gptfdisk dosfstools e2fsprogs iwd iw zstd terminus-font networkmanager wpa_supplicant dialog \
