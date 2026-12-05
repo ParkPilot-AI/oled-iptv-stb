@@ -6,7 +6,7 @@
 //   'trailer:play' → plays it (player.js item kind 'trailer')
 import { execFile } from 'node:child_process';
 
-/** H.264 so the box's Intel VA-API always decodes it; ≤1080p; m4a audio. */
+/** H.264 so the box's VA-API always decodes it; ≤1080p; m4a audio. */
 export const YTDL_FORMAT = 'bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[height<=1080]';
 const RESOLVE_TIMEOUT = 15000;
 const URL_TTL = 4 * 3600e3; // googlevideo URLs expire after ~6 h

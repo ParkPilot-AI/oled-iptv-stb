@@ -2,29 +2,26 @@
 # downloads them, plus every dependency, into an offline repo on the USB
 # stick) and by the installer.
 
-# Base system (split firmware: Intel GPU/Wi-Fi/BT — incl. the Beelink EQ14's
-# AX101 — Realtek Ethernet/Wi-Fi, Qualcomm Atheros + MediaTek Wi-Fi cards found
-# in Dell OptiPlex micro PCs)
-base linux mkinitcpio intel-ucode sudo terminus-font
-linux-firmware-intel linux-firmware-realtek linux-firmware-atheros linux-firmware-mediatek
+# Built for the GMKtec K12 (AMD Ryzen 7 H 255, Radeon 780M). Split firmware:
+# amdgpu (graphics, video decoding, HDMI), MediaTek (the RZ616 / MT7922 Wi-Fi 6E
+# and Bluetooth card), Realtek (the two RTL8125 2.5G Ethernet ports).
+base linux mkinitcpio amd-ucode sudo terminus-font
+linux-firmware-amdgpu linux-firmware-mediatek linux-firmware-realtek
 
 # Networking
 networkmanager wpa_supplicant polkit wireless-regdb iptables iw
 
-# Graphics + hardware video decoding (Intel UHD / VA-API)
-mesa vulkan-intel intel-media-driver libva-utils
+# Graphics + hardware video decoding: Mesa's radeonsi VA-API driver (part of the
+# mesa package) decodes H.264, HEVC 10-bit and AV1 at 4K; RADV for Vulkan.
+mesa vulkan-radeon libva-utils
 
-# Kiosk session
-xorg-server xorg-xinit xorg-xset xorg-xrandr openbox picom
-# (The experimental Wayland session's packages are in packages-wayland.txt:
-# downloaded only when it's chosen, which keeps the installer ISO under GitHub's
-# 2 GB limit for release files.)
+# The TV session: KWin on its own (Wayland, HDR), kscreen-doctor (libkscreen) for
+# 4K60, refresh-rate and HDR switching.
+kwin libkscreen
 
-# Playback + audio over HDMI. sof-firmware + alsa-ucm-conf: the audio DSP on
-# Intel N100/N150 mini PCs (e.g. Beelink EQ14) — without them HDMI has no sound.
+# Playback + audio over HDMI.
 mpv ffmpeg yt-dlp
 pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber libpulse alsa-utils
-sof-firmware alsa-ucm-conf
 
 # Libraries the Electron app needs
 gtk3 nss alsa-lib libcups libxss libxtst at-spi2-core libdrm libxkbcommon libsecret
@@ -37,8 +34,7 @@ pacman-contrib jq curl
 
 # Bluetooth game controllers (Settings → Controllers). Drivers come from the
 # mainline kernel: Xbox One/Series pads over Bluetooth use hid-microsoft/hid-generic,
-# over USB xpad. Adapter firmware for Intel, Realtek, MediaTek and Atheros is
-# already in the linux-firmware-* packages above.
+# over USB xpad. The K12's Bluetooth firmware is in linux-firmware-mediatek above.
 bluez bluez-utils
 
 # Compressed swap in RAM (/etc/systemd/zram-generator.conf).

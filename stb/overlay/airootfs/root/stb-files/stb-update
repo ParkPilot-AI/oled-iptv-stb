@@ -6,8 +6,6 @@
 #                      set up (Bluetooth, zram), remove what's been retired;
 #                      quick no-op when there's nothing to do
 #   stb-update reboot  → reboot the box
-#   stb-update session status|x11|wayland → JSON; display system for the next start
-#   stb-update session-run x11|wayland → the same with live progress (Settings dialog)
 #   stb-update bt status|scan [secs]|pair|connect|disconnect|forget <mac> → JSON
 #   stb-update wifi status|scan|connect <ssid>|forget <ssid>
 #                      → JSON; connect reads the passphrase from stdin
@@ -106,8 +104,7 @@ install_system_files() {
     done
     return 0
   }
-  user_put "$src/openbox-autostart" "$home/.config/openbox/autostart" 755 || true
-  # Display system: the console login picks Classic (X11) or the Wayland session.
+  # The console login starts the TV session (KWin, Wayland).
   user_put "$src/bash_profile" "$home/.bash_profile" 644 || true
   put "$src/onyx-wayland-session" /usr/local/bin/onyx-wayland-session 755 || true
   put "$src/onyx-wayland-apps" /usr/local/bin/onyx-wayland-apps 755 || true
@@ -116,9 +113,15 @@ install_system_files() {
   # Invisible pointer for the Wayland session (KWin shows one until ONYX starts).
   user_put "$src/blank-cursor.theme" "$home/.local/share/icons/onyx-blank/index.theme" 644 || true
   for f in default left_ptr arrow pointer hand2 text xterm wait watch progress left_ptr_watch crosshair; do user_put "$src/blank-cursor" "$home/.local/share/icons/onyx-blank/cursors/$f" 644 || true; done
-  if put "$src/openbox-rc.xml" "$home/.config/openbox/rc.xml" 644; then
-    chown -R "$KIOSK_USER:$KIOSK_USER" "$p$home/.config/openbox" 2>/dev/null || true
-    runuser -u "$KIOSK_USER" -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1 || true
+  # Keyboard layout for KWin, from the one chosen at install (vconsole), if not set.
+  if [[ ! -f $p$home/.config/kxkbrc ]]; then
+    local km; km=$(sed -n 's/^KEYMAP=//p' "$p/etc/vconsole.conf" 2>/dev/null | head -n1)
+    km=${km/uk/gb}
+    if [[ $km =~ ^[a-z]{2,3}$ ]]; then
+      install -d "$p$home/.config" 2>/dev/null || true
+      printf '[Layout]\nLayoutList=%s\nUse=true\n' "$km" >"$p$home/.config/kxkbrc"
+      chown "$KIOSK_USER:" "$p$home/.config/kxkbrc" 2>/dev/null || true
+    fi
   fi
   return 0
 }
@@ -131,7 +134,8 @@ list_packages() { [[ -f $1 ]] && sed 's/#.*//' "$1" | tr -s ' \t' '\n' | grep -v
 # (never a partial upgrade). Quick no-op when nothing is missing.
 # GeForce NOW now plays in ONYX's own web player. Boxes set up with 1.2–1.4.3 have
 # NVIDIA's Flatpak app and everything only it needed: remove them (idempotent).
-RETIRED_PKGS=(flatpak xdg-desktop-portal-gtk vulkan-tools xorg-xprop upower)
+# The Classic (X11) session is gone too: ONYX runs on Wayland only.
+RETIRED_PKGS=(flatpak xdg-desktop-portal-gtk vulkan-tools xorg-xprop upower openbox picom xorg-xinit xorg-xset xorg-xrandr xorg-server)
 retire_gfn_app() {
   local p="${STB_ROOT:-}"
   local home; home=$(getent passwd "$KIOSK_USER" | cut -d: -f6); home=${home:-/home/$KIOSK_USER}
@@ -148,6 +152,9 @@ retire_gfn_app() {
   rm -f "$p$home/.local/share/applications/onyx-browser.desktop"
   grep -qs onyx-browser "$p$home/.config/mimeapps.list" && rm -f "$p$home/.config/mimeapps.list"
   rm -rf "$p$home/.var/app/com.nvidia.geforcenow"
+  # Classic (X11) session leftovers.
+  rm -rf "$p$home/.config/openbox" "$p$home/.config/picom" "$p$home/.xinitrc" "$p/etc/stb/session" \
+    "$p$home/.local/state/onyx/wayland-fails" "$p$home/.local/state/onyx/wayland-fallback" "$p$home/.local/state/onyx/wayland-variant"
   local -a installed=()
   local pkg
   for pkg in "${RETIRED_PKGS[@]}"; do pacman -Q "$pkg" >/dev/null 2>&1 && installed+=("$pkg"); done
@@ -164,8 +171,6 @@ provision() {
   local src=$1 sync=${2:-0}
   local -a pkgs missing
   mapfile -t pkgs < <(list_packages "$src/packages.txt")
-  # The Wayland session's packages (not on the ISO), once it has been chosen.
-  [[ $(cat "${STB_ROOT:-}/etc/stb/session" 2>/dev/null) == wayland ]] && mapfile -t -O "${#pkgs[@]}" pkgs < <(list_packages "$src/packages-wayland.txt")
   if ((${#pkgs[@]})); then
     mapfile -t missing < <(pacman -T "${pkgs[@]}" 2>/dev/null)
     if ((${#missing[@]})); then
@@ -177,6 +182,8 @@ provision() {
       fi
     fi
   fi
+  # Arch's KWin 6.8.3-3 can't start on this TV: the fixed build (no-op otherwise).
+  kwin_hotfix || echo "KWin fix not installed"
   install_system_files "$src"
   retire_gfn_app
   # The GPU's render node (/dev/dri/renderD*) is group 'render' with no seat ACL on
@@ -247,7 +254,7 @@ cmd_run() {
   # Remove cached packages except the newest version to keep the disk tidy.
   paccache -rk1 >/dev/null 2>&1 || true
   # A system update could reinstall Arch's 6.8.3-3 over the fixed KWin.
-  [[ $(cat "${STB_ROOT:-}/etc/stb/session" 2>/dev/null) == wayland ]] && { kwin_hotfix || echo "KWin fix not installed"; }
+  kwin_hotfix || echo "KWin fix not installed"
 
   update_app
 
@@ -494,33 +501,6 @@ cmd_bt() {
   esac
 }
 
-# Display system for the next start: session status|x11|wayland (JSON out).
-cmd_session() {
-  local conf="${STB_ROOT:-}/etc/stb/session"
-  case ${1:-} in
-    status) jq -cn --arg s "$(cat "$conf" 2>/dev/null || echo x11)" '{session: $s}' ;;
-    x11|wayland)
-      if [[ $1 == wayland ]]; then
-        # Its packages aren't on the installer ISO: download them now (needs internet).
-        local list="$APP/stb-system/packages-wayland.txt" pk missing=()
-        mapfile -t pk < <(list_packages "$list")
-        ((${#pk[@]})) || { jq -cn '{ok: false, error: "This update doesn’t include the Wayland session yet"}'; return 1; }
-        mapfile -t missing < <(pacman -T "${pk[@]}" 2>/dev/null)
-        if ((${#missing[@]})); then
-          exec 9>"$LOCK"
-          flock -n 9 || { jq -cn '{ok: false, error: "An update is running — try again when it has finished"}'; return 1; }
-          # Never a partial upgrade (-Sy alone): refresh the keyring, then -Su with the new packages.
-          { pacman -Sy --noconfirm --needed archlinux-keyring && pacman -Su --needed --noconfirm "${missing[@]}"; } >>"$LOG" 2>&1 \
-            || { jq -cn '{ok: false, error: "Couldn’t download the Wayland session (check the internet connection)"}'; return 1; }
-        fi
-      fi
-      install -d -m 755 "$(dirname "$conf")" || return 1
-      printf '%s\n' "$1" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" || return 1
-      jq -cn --arg s "$1" '{ok: true, session: $s}' ;;
-    *) jq -cn '{ok: false, error: "usage: session status|x11|wayland"}'; return 2 ;;
-  esac
-}
-
 # KWin 6.8.3 crashes at start on TVs that offer interlaced modes (KDE bug 529143,
 # fixed in 6.8.4). While Arch ships exactly that build, install the same package
 # with the upstream fix (built by .github/workflows/kwin-hotfix.yml). Its pkgrel
@@ -544,44 +524,7 @@ kwin_hotfix() {
   return 1
 }
 
-# Display system switch with live progress for the app's progress dialog
-# (@@ STEP lines, pacman output, @@ REBOOT_REQUIRED). session-run x11|wayland
-cmd_session_run() {
-  local to=${1:-} conf="${STB_ROOT:-}/etc/stb/session"
-  [[ $to == x11 || $to == wayland ]] || { say "ERROR usage: session-run x11|wayland"; exit 2; }
-  exec 9>"$LOCK"
-  flock -n 9 || { say "ERROR An update is running — try again when it has finished"; exit 1; }
-  exec > >(tee -a "$LOG") 2>&1
-  echo "==== $(date -u) session-run $to"
-  if [[ $to == wayland ]]; then
-    say "STEP Checking the Wayland session's packages"
-    local pk missing=()
-    mapfile -t pk < <(list_packages "$APP/stb-system/packages-wayland.txt")
-    ((${#pk[@]})) || { say "ERROR This update doesn't include the Wayland session yet — run Update system first"; exit 1; }
-    mapfile -t missing < <(pacman -T "${pk[@]}" 2>/dev/null)
-    if ((${#missing[@]})); then
-      say "STEP Downloading the Wayland session (${#missing[@]} packages and what they need) — a few minutes"
-      # Never a partial upgrade (-Sy alone): refresh the keyring, then -Su with the new packages.
-      if ! { pacman -Sy --noconfirm --needed archlinux-keyring && pacman -Su --needed --noconfirm "${missing[@]}"; }; then
-        say "ERROR Couldn't download the Wayland session (check the internet connection)"
-        exit 1
-      fi
-    fi
-  fi
-  if [[ $to == wayland ]] && ! kwin_hotfix; then
-    say "ERROR Couldn't install the KWin fix this TV needs — try again later"
-    exit 1
-  fi
-  say "STEP Switching to $([[ $to == wayland ]] && echo 'Wayland with HDR' || echo 'Classic (X11)')"
-  install -d -m 755 "$(dirname "$conf")" && printf '%s\n' "$to" > "$conf.new" && chmod 644 "$conf.new" && mv -f "$conf.new" "$conf" ||
-    { say "ERROR Couldn't save the display system"; exit 1; }
-  say "REBOOT_REQUIRED"
-  say "DONE"
-}
-
 case ${1:-} in
-  session) shift; cmd_session "$@" ;;
-  session-run) shift; cmd_session_run "$@" ;;
   wifi) shift; cmd_wifi "$@" ;;
   bt) shift; cmd_bt "$@" ;;
   check) cmd_check ;;
@@ -590,5 +533,5 @@ case ${1:-} in
   run) cmd_run ;;
   reboot) systemctl reboot ;;
   poweroff) systemctl poweroff ;;
-  *) echo "usage: stb-update check|run|provision|reboot|poweroff|session ...|session-run ...|wifi ...|bt ..." >&2; exit 2 ;;
+  *) echo "usage: stb-update check|run|provision|reboot|poweroff|wifi ...|bt ..." >&2; exit 2 ;;
 esac

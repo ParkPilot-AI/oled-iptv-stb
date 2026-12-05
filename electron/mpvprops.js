@@ -26,7 +26,7 @@ export function videoProps(s = {}, hw = {}) {
     deband: !!s.deband,
     'tone-mapping': TONEMAP[s.toneMapping] || 'auto',
     // Measuring every HDR frame's brightness is the heaviest part of HDR → SDR on
-    // Intel graphics and makes 4K HDR stutter; off unless asked for.
+    // integrated graphics and can make 4K HDR stutter; off unless asked for.
     'hdr-compute-peak': s.hdrPeak === 'dynamic' ? 'auto' : 'no',
     deinterlace: s.deinterlace ? 'yes' : 'no',
   };

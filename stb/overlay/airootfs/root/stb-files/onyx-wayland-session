@@ -1,61 +1,41 @@
 #!/bin/bash
-# ONYX on Wayland: KWin on its own (no Plasma desktop), ONYX as its only client.
-# Chosen in Settings → System → Display system; started by ~/.bash_profile, which
-# sends this script's output to ~/.local/state/onyx/wayland-session.log.
+# ONYX's TV session: KWin on its own (Wayland, no Plasma desktop), ONYX as its only
+# client. Started by ~/.bash_profile on the first console, which sends this
+# script's output to ~/.local/state/onyx/wayland-session.log.
 #
-# KWin can crash at start-up on some Intel boxes. Rather than give up, this tries
-# a ladder of setups, from full to safest, and remembers the first that runs:
-#   full      Xwayland + HDR on Intel (KWIN_DRM_ALLOW_INTEL_COLORSPACE)
-#   hdr       HDR on Intel, no Xwayland (ONYX doesn't need X11)
-#   plain     neither (no HDR on Intel graphics)
-#   defaults  as plain, with KDE's default settings instead of ONYX's KWin config
-#             (diagnostic: if only this runs, ONYX's config is the trigger)
+# If KWin won't start with ONYX's settings, it is tried once more with KDE's
+# defaults (diagnostic: if only that runs, ONYX's KWin config is the trigger).
 # Each crash's stack trace (from systemd-coredump) goes into the log.
 state=$HOME/.local/state/onyx
 mkdir -p "$state"
 export XDG_SESSION_TYPE=wayland ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
 # No mouse pointer: KWin draws one in the middle of the screen until ONYX is up
-# (an invisible theme, ~/.local/share/icons/onyx-blank, installed with this script).
+# (an invisible theme, ~/.local/share/icons/onyx-blank).
 [[ -d $HOME/.local/share/icons/onyx-blank ]] && export XCURSOR_THEME=onyx-blank XCURSOR_SIZE=24
 # Which stage KWin reached before a crash.
-export QT_LOGGING_RULES="kwin_core.debug=true;kwin_wayland_drm.debug=true;kwin_xwl.debug=true"
+export QT_LOGGING_RULES="kwin_core.debug=true;kwin_wayland_drm.debug=true"
 
-ladder=(full hdr plain defaults)
-saved=$(cat "$state/wayland-variant" 2>/dev/null)
-[[ " ${ladder[*]} " == *" $saved "* ]] && ladder=("$saved" "${ladder[@]/$saved/}")
-
-echo "==== $(date -u) Wayland session start ($(kwin_wayland --version 2>/dev/null | head -n1))"
-for v in "${ladder[@]}"; do
-  [[ -n $v ]] || continue
-  args=(--drm)
-  unset KWIN_DRM_ALLOW_INTEL_COLORSPACE XDG_CONFIG_HOME
-  case $v in
-    full) args+=(--xwayland); export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1 ;;
-    hdr) export KWIN_DRM_ALLOW_INTEL_COLORSPACE=1 ;;
-    defaults) mkdir -p "$state/kwin-defaults"; export XDG_CONFIG_HOME=$state/kwin-defaults ;;
-  esac
-  echo "==== try: $v (kwin_wayland ${args[*]})"
+echo "==== $(date -u) session start ($(kwin_wayland --version 2>/dev/null | head -n1))"
+for v in onyx defaults; do
+  unset XDG_CONFIG_HOME
+  [[ $v == defaults ]] && { mkdir -p "$state/kwin-defaults"; export XDG_CONFIG_HOME=$state/kwin-defaults; }
+  echo "==== try: $v"
   start=$(date +%s)
-  dbus-run-session kwin_wayland "${args[@]}" --exit-with-session=/usr/local/bin/onyx-wayland-apps
+  dbus-run-session kwin_wayland --drm --exit-with-session=/usr/local/bin/onyx-wayland-apps
   rc=$? dur=$(($(date +%s) - start))
   echo "==== $v: kwin exited with status $rc after ${dur}s"
-  if ((dur >= ${ONYX_WL_MIN_RUN:-30})); then
-    # It ran: this setup works here. (A later exit is a normal end or a crash
-    # during use — the console login starts things again either way.)
-    echo "$v" > "$state/wayland-variant"
-    exit "$rc"
-  fi
+  # It ran: a later exit is a normal end (restart after an update) or a crash
+  # during use — the console login starts a new session either way.
+  ((dur >= ${ONYX_WL_MIN_RUN:-30})) && exit "$rc"
   sleep 1
   trace=$(coredumpctl info --no-pager -1 kwin_wayland 2>/dev/null | sed -n '/Stack trace of thread/,/^$/p' | head -n 25)
   sed 's/^/    /' <<<"$trace"
-  sleep 1
   # KWin 6.8.3 crashes picking a screen mode on TVs that offer interlaced and
   # progressive modes (KDE bug 529143, fixed in 6.8.4). Every setup hits it.
   if grep -q 'chooseMode' <<<"$trace"; then
-    echo "==== known KWin $(kwin_wayland --version 2>/dev/null | awk '{print $2}') bug with this TV (KDE bug 529143): fixed in KWin 6.8.4. Switch Display system to Wayland again: it installs the fix."
+    echo "==== known KWin bug with this TV (KDE bug 529143): run 'sudo stb-update run' to install the fix"
     break
   fi
 done
-echo "==== every setup crashed; the box goes back to Classic"
-rm -f "$state/wayland-variant"
+echo "==== KWin didn't start"
 exit 1

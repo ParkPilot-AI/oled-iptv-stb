@@ -1,8 +1,8 @@
 // TV remotes (USB 2.4 GHz dongles, Bluetooth): read their buttons straight from the
 // kernel (evdev), so ONYX also gets the ones the display system can't pass on.
-// X11 only carries key codes up to 255: Info (358), Guide, Assistant/logo keys and
-// friends never reach the app there. The menu key (139) reaches X as a key Chromium
-// doesn't name. These are read here and handed to the app as ordinary key names; the
+// XKB keymaps (X11 and Wayland alike) only carry key codes up to 255: Info (358),
+// Guide, Assistant/logo keys and friends never reach the app through the window. The
+// menu key (139) arrives as a key Chromium doesn't name. These are read here and handed to the app as ordinary key names; the
 // app drops a press it already got through the window within a moment (see App.jsx).
 // The kiosk user is in the 'input' group (installer), so no root is needed.
 // Pure parts are unit-tested (test/remote.test.mjs).
@@ -31,7 +31,7 @@ export const EVDEV_KEYS = {
   583: 'OnyxLogo', // KEY_ASSISTANT
 };
 
-/** Codes X11 delivers (≤ 247), apart from the ones above: never read from evdev. */
+/** Codes the window gets (≤ 247), apart from the ones above: never read from evdev. */
 export const xDelivers = (code) => code <= 247 && !(code in EVDEV_KEYS);
 
 /**

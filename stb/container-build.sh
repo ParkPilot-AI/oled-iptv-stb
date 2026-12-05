@@ -21,7 +21,7 @@ echo "$BUILD_ID" > release/linux-unpacked/stb-version.txt
 # Box helpers travel with the app so "Update system" keeps them current too.
 mkdir -p release/linux-unpacked/stb-system
 # packages.txt lets 'stb-update run/provision' install packages added since the box was set up.
-cp /kit/overlay/airootfs/root/stb-files/{stb-update,stb-audio.sh,nm-stb.conf,packages.txt,packages-wayland.txt,bluetooth-main.conf,openbox-rc.xml,openbox-autostart,zram-generator.conf,bash_profile,onyx-wayland-session,onyx-wayland-apps,kwinrulesrc,kwinrc,kdeglobals,kscreenlockerrc,50-onyx-udisks.rules,blank-cursor,blank-cursor.theme} release/linux-unpacked/stb-system/
+cp /kit/overlay/airootfs/root/stb-files/{stb-update,stb-audio.sh,nm-stb.conf,packages.txt,bluetooth-main.conf,zram-generator.conf,bash_profile,onyx-wayland-session,onyx-wayland-apps,kwinrulesrc,kwinrc,kdeglobals,kscreenlockerrc,50-onyx-udisks.rules,blank-cursor,blank-cursor.theme} release/linux-unpacked/stb-system/
 # Tarball keeps executable bits/setuid layout (archiso resets modes of airootfs files).
 mkdir -p /build/payload
 tar -C release/linux-unpacked -I 'zstd -19 -T0' -cf /build/payload/oled-iptv.tar.zst .
@@ -41,11 +41,11 @@ mkdir -p /build/profile/airootfs/opt/stb-payload
 cp /build/payload/oled-iptv.tar.zst /build/profile/airootfs/opt/stb-payload/
 
 # Live environment: swap the 'all firmware' meta package for the split
-# packages a Dell OptiPlex needs (saves ~400 MB, keeping the ISO < 2 GB for
-# GitHub releases), and add what the installer uses.
+# packages the GMKtec K12 needs (graphics, Wi-Fi, Ethernet; saves ~400 MB, keeping
+# the ISO < 2 GB for GitHub releases), and add what the installer uses.
 sed -i '/^linux-firmware/d' /build/profile/packages.x86_64
 for p in arch-install-scripts gptfdisk dosfstools e2fsprogs iwd iw zstd terminus-font networkmanager wpa_supplicant dialog \
-         linux-firmware-intel linux-firmware-realtek linux-firmware-atheros linux-firmware-mediatek; do
+         linux-firmware-amdgpu linux-firmware-mediatek linux-firmware-realtek; do
   grep -qx "$p" /build/profile/packages.x86_64 || echo "$p" >> /build/profile/packages.x86_64
 done
 

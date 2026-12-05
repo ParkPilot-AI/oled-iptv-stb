@@ -21,9 +21,8 @@ pactl list cards | awk '
 done
 
 sleep 1
-# Pick the HDMI sink whose port is plugged in. Intel N100/N150 boxes (SOF driver,
-# e.g. Beelink EQ14) have one sink per HDMI port (HDMI1/2/3); only the TV's is
-# "available". Older Intel boxes have a single HDMI sink.
+# Pick the HDMI sink whose port is plugged in: the Radeon's HDMI audio has a
+# profile per display output (HDMI, USB-C/DP); only the TV's is "available".
 sink=$(pactl --format=json list sinks 2>/dev/null | jq -r '
   [ .[] | . as $s | select((.name | ascii_downcase | test("hdmi")) or ((.ports // []) | any(.type == "HDMI")))
         | { name, avail: ((.ports // []) | map(select(.name == $s.active_port)) | .[0].availability // "") } ]

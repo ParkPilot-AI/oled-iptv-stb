@@ -61,27 +61,13 @@ test('SOF/UCM sound (N150): one output per sink, unplugged HDMI hidden, plugged 
   assert.deepEqual(outputsFromSinks(sinks, [{ name: card, profiles: { 'output:hdmi-stereo': {} } }]), []);
 });
 
-import { parseXrandr, argsForRate, rateMismatch } from '../electron/display.js';
+import { rateMismatch } from '../electron/kscreen.js';
 
-const XR = `Screen 0: minimum 320 x 200, current 3840 x 2160, maximum 16384 x 16384
-HDMI-1 disconnected (normal left inverted right x axis y axis)
-HDMI-2 connected primary 3840x2160+0+0 (normal left inverted right x axis y axis) 1210mm x 680mm
-   3840x2160     60.00*+  50.00    30.00    29.97    25.00    24.00    23.98
-   1920x1080     60.00    59.94    50.00    24.00    23.98
-`;
-
-test('Match frame rate: films go to 23.98 Hz, 25 fps to 50/25, live 60 stays', () => {
-  const info = parseXrandr(XR);
-  assert.equal(info.output, 'HDMI-2');
-  assert.deepEqual(argsForRate(info, 23.976), ['--output', 'HDMI-2', '--mode', '3840x2160', '--rate', '23.98']);
-  assert.deepEqual(argsForRate(info, 24), ['--output', 'HDMI-2', '--mode', '3840x2160', '--rate', '24.00']);
-  assert.equal(argsForRate(info, 25).at(-1), '25.00');
-  assert.equal(argsForRate(info, 50).at(-1), '50.00');
-  assert.equal(argsForRate(info, 59.94), null); // no 59.94 Hz at 4K: stay at 60
+test('Match frame rate: which refresh rates suit a film', () => {
+  assert.ok(rateMismatch(23.98, 23.976) < 0.01);
+  assert.ok(rateMismatch(50, 25) < rateMismatch(60, 25));
   assert.equal(rateMismatch(29.97, 59.94), Infinity); // a lower rate than the film never fits
-  assert.equal(argsForRate(info, 60), null); // already right
-  // Already at 23.98: nothing to do.
-  assert.equal(argsForRate({ ...info, current: { mode: '3840x2160', rate: 23.98 } }, 23.976), null);
+  assert.equal(rateMismatch(60, 23.976), Infinity); // 3:2 judder isn't a match
 });
 
 test('HDR → SDR skips per-frame brightness measuring unless asked', () => {

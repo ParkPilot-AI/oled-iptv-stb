@@ -1,5 +1,5 @@
 // What box ONYX is running on, and whether it's a low-power one (Intel N100/N150/
-// N200/N305, Celeron, Pentium Silver, Atom — e.g. the Beelink EQ14). On those, a few
+// N200/N305, Celeron, Pentium Silver, Atom; the GMKtec K12's Ryzen 7 isn't). On those, a few
 // heavy effects are turned down so 4K playback and the menus stay smooth:
 //   • mpv: "High" upscaling (ewa_lanczossharp) uses Standard (spline36) instead;
 //   • the menus drop backdrop blur (see html.lite in global.css).

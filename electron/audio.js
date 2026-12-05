@@ -1,12 +1,12 @@
 // Audio output selection.
 //  • Linux with PipeWire/PulseAudio (the set-top box): outputs are sound-card
-//    *profiles* (HDMI vs analog live on the same Intel card, only one active),
+//    *profiles* (e.g. the Radeon's HDMI/DisplayPort outputs on one card, only one active),
 //    so choosing one switches the card profile and the default sink. mpv keeps
 //    audio-device=auto and follows the default.
 //  • Elsewhere: mpv's own device list (WASAPI, CoreAudio…), passed as --audio-device.
-//  • Intel N100/N150 boxes (e.g. Beelink EQ14) use the SOF audio driver with UCM:
-//    one "HiFi" profile with a sink per output (HDMI1/2/3, headphones), so there
-//    outputs are *sinks*; choosing one makes it the default sink.
+//  • Cards driven through UCM (e.g. Intel's SOF driver) have one "HiFi" profile with
+//    a sink per output (HDMI1/2/3, headphones): there outputs are *sinks*; choosing
+//    one makes it the default sink.
 // Setting values: 'auto' | 'pa:<card>|<profile>' | 'sink:<name>' | 'mpv:<device>'.
 import { execFile } from 'node:child_process';
 

@@ -63,7 +63,7 @@ esac`
     '# Base\nbase linux   mpv\n\n# Bluetooth + game controllers\nbluez bluez-utils # comment after\nzram-generator\n'
   );
   fs.writeFileSync(path.join(build, 'stb-system', 'bluetooth-main.conf'), '[General]\nControllerMode = dual\n');
-  fs.writeFileSync(path.join(build, 'stb-system', 'openbox-rc.xml'), '<openbox_config/>\n');
+  fs.writeFileSync(path.join(build, 'stb-system', 'bash_profile'), '# TV session\n');
   fs.writeFileSync(path.join(build, 'stb-system', 'zram-generator.conf'), '[zram0]\n');
   const tarball = path.join(dir, 'app.tar.zst');
   execFileSync('tar', ['-C', build, '-I', 'zstd', '-cf', tarball, '.']);
@@ -187,8 +187,26 @@ test('run installs packages added since the box was set up, enables Bluetooth, i
   assert.ok(fs.existsSync(path.join(ctx.dir, 'root/etc/systemd/zram-generator.conf')));
   assert.match(calls, /systemctl try-restart bluetooth.service/, 'BlueZ restarted because its config changed');
   assert.match(fs.readFileSync(path.join(ctx.dir, 'root/etc/bluetooth/main.conf'), 'utf8'), /ControllerMode = dual/);
-  assert.ok(fs.existsSync(path.join(ctx.dir, 'root/home/tv/.config/openbox/rc.xml')));
-  assert.match(calls, /runuser -u tv -- env DISPLAY=:0 openbox --reconfigure/);
+  assert.equal(fs.readFileSync(path.join(ctx.dir, 'root/home/tv/.bash_profile'), 'utf8'), '# TV session\n');
+});
+
+test('provision removes the Classic (X11) session and sets the keyboard layout for KWin', { skip }, async () => {
+  const ctx = await setup();
+  fs.appendFileSync(path.join(ctx.dir, 'installed'), 'openbox\npicom\nxorg-server\n');
+  const root = path.join(ctx.dir, 'root');
+  for (const f of ['home/tv/.xinitrc', 'home/tv/.config/openbox/rc.xml', 'etc/stb/session', 'home/tv/.local/state/onyx/wayland-fallback']) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), 'x');
+  }
+  fs.writeFileSync(path.join(root, 'etc/vconsole.conf'), 'KEYMAP=uk\nFONT=ter-v32b\n');
+  const r = await run(ctx, 'run');
+  ctx.close();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(ctx.dir, 'calls'), 'utf8'), /pacman -Rns --noconfirm openbox picom xorg-server\n/);
+  for (const f of ['home/tv/.xinitrc', 'home/tv/.config/openbox', 'etc/stb/session', 'home/tv/.local/state/onyx/wayland-fallback']) {
+    assert.ok(!fs.existsSync(path.join(root, f)), f);
+  }
+  assert.equal(fs.readFileSync(path.join(root, 'home/tv/.config/kxkbrc'), 'utf8'), '[Layout]\nLayoutList=gb\nUse=true\n');
 });
 
 test('provision is idempotent: a second run installs nothing and restarts nothing', { skip }, async () => {
@@ -261,57 +279,11 @@ test('provision retires the GeForce NOW app: its files and the packages only it 
   assert.doesNotMatch(r.stdout, /Removing/);
 });
 
-test('session: chooses the display system for the next start (strict values only)', { skip }, () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stbsess-'));
-  // Wayland's packages come from the app's stb-system/packages-wayland.txt, via a fake pacman.
-  const app = path.join(root, 'app');
-  fs.mkdirSync(path.join(app, 'stb-system'), { recursive: true });
-  fs.writeFileSync(path.join(app, 'stb-system', 'packages-wayland.txt'), '# x\nkwin libkscreen\n');
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin);
-  fs.writeFileSync(
-    path.join(bin, 'pacman'),
-    `#!/bin/sh\necho "pacman $*" >> "${root}/calls"\ncase "$1" in -T) shift; for p in "$@"; do grep -qx "$p" "${root}/installed" 2>/dev/null || echo "$p"; done ;; -Su) shift; for p in "$@"; do case "$p" in -*) ;; *) echo "$p" >> "${root}/installed" ;; esac; done ;; esac\n`,
-    { mode: 0o755 }
-  );
-  const env = {
-    ...process.env,
-    STB_ROOT: root,
-    STB_APP_DIR: app,
-    STB_PATH_PREFIX: bin,
-    STB_LOCK: path.join(root, 'lock'),
-    STB_UPDATE_LOG: path.join(root, 'log'),
-  };
-  const run = (...a) => spawnSync('bash', [SCRIPT, 'session', ...a], { env, encoding: 'utf8' });
-  assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
-  assert.deepEqual(JSON.parse(run('wayland').stdout), { ok: true, session: 'wayland' });
-  assert.match(fs.readFileSync(path.join(root, 'calls'), 'utf8'), /pacman -Su --needed --noconfirm kwin libkscreen/);
-  assert.deepEqual(JSON.parse(run('wayland').stdout), { ok: true, session: 'wayland' }); // already installed: no download
-  assert.equal(fs.readFileSync(path.join(root, 'calls'), 'utf8').match(/-Su /g).length, 1);
-  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
-  assert.equal(fs.statSync(path.join(root, 'etc/stb/session')).mode & 0o777, 0o644); // the login shell reads it
-  const bad = run('wayland; reboot');
-  assert.equal(bad.status, 2);
-  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
-  run('x11');
-  assert.deepEqual(JSON.parse(run('status').stdout), { session: 'x11' });
-  // session-run: the same switch with progress lines for the Settings dialog.
-  const live = (...a) => spawnSync('bash', [SCRIPT, 'session-run', ...a], { env, encoding: 'utf8' });
-  const r = live('wayland');
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /@@ STEP Switching to Wayland with HDR/);
-  assert.match(r.stdout, /@@ REBOOT_REQUIRED/);
-  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
-  assert.equal(live('bogus').status, 2);
-  assert.equal(live('x11').status, 0);
-  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'x11\n');
-});
-
-test('session-run wayland: installs the KWin fix while Arch ships kwin 6.8.3-3', { skip }, () => {
+test('provision installs the KWin fix while Arch ships kwin 6.8.3-3', { skip }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stbkwin-'));
   const app = path.join(root, 'app');
   fs.mkdirSync(path.join(app, 'stb-system'), { recursive: true });
-  fs.writeFileSync(path.join(app, 'stb-system', 'packages-wayland.txt'), 'kwin\n');
+  fs.writeFileSync(path.join(app, 'stb-system', 'packages.txt'), 'kwin\n');
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
   const sh = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -323,6 +295,7 @@ test('session-run wayland: installs the KWin fix while Arch ships kwin 6.8.3-3',
     `[ -e ${root}/offline ] && exit 22\necho "curl $*" >> "${root}/calls"\nout=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\nif [ -n "$out" ]; then echo pkg > "$out"; else echo '{"assets":[{"name":"kwin-hotfix.pkg.tar.zst","id":7}]}'; fi`
   );
   sh('bsdtar', 'printf "pkgname = kwin\\npkgver = 6.8.3-3.1\\n"');
+  sh('systemctl', 'exit 0');
   const env = {
     ...process.env,
     STB_ROOT: root,
@@ -332,25 +305,23 @@ test('session-run wayland: installs the KWin fix while Arch ships kwin 6.8.3-3',
     STB_UPDATE_LOG: path.join(root, 'log'),
   };
   fs.mkdirSync(path.join(root, 'etc/stb'), { recursive: true });
-  const live = () => spawnSync('bash', [SCRIPT, 'session-run', 'wayland'], { env, encoding: 'utf8' });
+  const live = () => spawnSync('bash', [SCRIPT, 'provision'], { env, encoding: 'utf8' });
   const calls = () => fs.readFileSync(path.join(root, 'calls'), 'utf8');
 
-  // Offline: refuse to switch (Wayland would only crash).
+  // Offline: the rest of the update still goes ahead (the next one tries again).
   fs.writeFileSync(path.join(root, 'kwin'), '6.8.3-3');
   fs.writeFileSync(path.join(root, 'offline'), '');
   let r = live();
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /@@ ERROR Couldn't install the KWin fix/);
-  assert.ok(!fs.existsSync(path.join(root, 'etc/stb/session')));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /KWin fix not installed/);
 
-  // Online: download, check, install, switch.
+  // Online: download, check, install.
   fs.rmSync(path.join(root, 'offline'));
   r = live();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /@@ STEP Installing the KWin fix/);
   assert.match(calls(), /releases\/tags\/kwin-hotfix/);
   assert.match(calls(), /pacman -U --noconfirm .*kwin-hotfix\.pkg\.tar\.zst/);
-  assert.equal(fs.readFileSync(path.join(root, 'etc/stb/session'), 'utf8'), 'wayland\n');
 
   // Already fixed (or Arch's 6.8.4): nothing to do.
   fs.writeFileSync(path.join(root, 'calls'), '');

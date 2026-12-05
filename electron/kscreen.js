@@ -1,15 +1,26 @@
-// Display control in the Wayland session (KWin), via kscreen-doctor — the Wayland
-// counterpart of display.js (xrandr). One output (the TV); all changes for a title
-// go in ONE kscreen-doctor call so the TV re-syncs once:
-//   • films: refresh rate to suit the frame rate (same rules as display.js) and,
-//     for HDR10/HLG films, the TV's HDR mode on;
-//   • afterwards: back to the mode (and SDR) it had before;
-//   • at start: the TV's biggest resolution (KWin may pick the EDID's "preferred"
-//     1080p), with the UI scaled to match (2× at 4K) so it looks the same, only sharper.
+// Display control (KWin, Wayland) via kscreen-doctor. One output (the TV); all
+// changes for a title go in ONE kscreen-doctor call so the TV re-syncs once:
+//   • at start: the TV's biggest resolution at 60 Hz (KWin may pick the EDID's
+//     "preferred" 1080p or 4K at 30 Hz), the UI scaled to match (2× at 4K), and
+//     HDR on or off as Settings → Picture → HDR on the TV says;
+//   • films: refresh rate to suit the frame rate and, for HDR10/HLG films, the
+//     TV's HDR mode on (if it isn't already);
+//   • afterwards: back to the mode (and SDR) it had before.
 // Pure helpers are unit-tested (test/wayland.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { rateMismatch } from './display.js';
+
+// Match frame rate: films judder when the TV's refresh rate isn't a whole multiple
+// of their frame rate (23.976 fps at 60 Hz). While a film plays the refresh rate
+// (same resolution) is switched to one the film divides evenly into.
+/** How well a refresh rate suits a frame rate: 0 = perfect, larger = worse, Infinity = unusable. */
+export function rateMismatch(rate, fps) {
+  if (!rate || !fps) return Infinity;
+  const k = Math.round(rate / fps);
+  if (k < 1 || k > 3) return Infinity;
+  const err = Math.abs(rate - k * fps); // Hz off from an exact multiple
+  return err > 0.06 ? Infinity : err + (k - 1) * 0.001; // prefer 1×, then 2×
+}
 
 /** `kscreen-doctor -j` → the TV: { name, current: {id, w, h, rate}, modes: [{id, w, h, rate}] } or null. */
 export function parseKscreen(json) {
@@ -53,25 +64,33 @@ export const scaleFor = (h) => Math.max(1, Math.round(h / 1080));
 
 /**
  * The everyday mode: the biggest resolution the TV offers, at the rate closest to
- * 60 Hz (never above 61). null when the current mode already is that size.
+ * 60 Hz (never above 61) — 4K at 60 Hz. null when the current mode already is that.
  */
 export function modeForDesktop(info) {
   if (!info?.current || !info.modes.length) return null;
   const area = (m) => m.w * m.h;
   const biggest = Math.max(...info.modes.map(area));
-  if (area(info.current) >= biggest) return null;
-  const pick = info.modes.filter((m) => area(m) === biggest && m.rate <= 61).sort((a, b) => Math.abs(a.rate - 60) - Math.abs(b.rate - 60))[0];
-  return pick || null;
+  const off = (m) => Math.abs(m.rate - 60);
+  const pick = info.modes.filter((m) => area(m) === biggest && m.rate <= 61).sort((a, b) => off(a) - off(b))[0];
+  if (!pick) return null;
+  // Already the biggest size at as good a rate (e.g. 59.94 vs 60): stay.
+  if (area(info.current) >= biggest && info.current.rate <= 61 && off(info.current) <= off(pick) + 0.1) return null;
+  return pick;
 }
 
-/** kscreen-doctor arguments for the everyday mode and its UI scale ([] when right already). */
-export function desktopArgs(info) {
+/**
+ * kscreen-doctor arguments for the everyday mode, its UI scale and HDR ([] when
+ * right already). hdr: true (always on) | false (off) | null (leave as it is).
+ */
+export function desktopArgs(info, { hdr = null } = {}) {
   if (!info?.current) return [];
   const mode = modeForDesktop(info);
   const scale = scaleFor((mode || info.current).h);
   const a = [];
   if (mode) a.push(`output.${info.name}.mode.${mode.id}`);
   if (scale !== info.scale) a.push(`output.${info.name}.scale.${scale}`);
+  if (hdr === true && info.hdrCapable && !info.hdr) a.push(`output.${info.name}.hdr.enable`, `output.${info.name}.wcg.enable`);
+  if (hdr === false && info.hdr) a.push(`output.${info.name}.hdr.disable`, `output.${info.name}.wcg.disable`);
   return a;
 }
 
@@ -93,8 +112,8 @@ export function restoreArgs(saved) {
 }
 
 /**
- * createKscreenDisplay({ exec }): the same calls main.js makes on X11 —
- * adapt({fps, hdr}) / restoreFilm() for films, desktop() at start, plus dpms(on).
+ * createKscreenDisplay({ exec }): adapt({fps, hdr}) / restoreFilm() for films,
+ * desktop({hdr}) at start and when the HDR setting changes, plus dpms(on).
  */
 /**
  * What the TV says it can do, from its EDID's CTA-861 blocks:
@@ -164,8 +183,11 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
         if (!info) return false;
         const mode = modeForRate(info, fps);
         if (hdr && !info.hdrCapable) hdrStatus = hdrBlame(edid(info.name));
+        // HDR always on: the TV is in HDR already.
+        if (hdr && info.hdr) hdrStatus = 'on';
         const wantHdr = !!hdr && info.hdrCapable && !info.hdr && !film?.hdr;
         let args = filmArgs(info.name, { mode, hdr: wantHdr });
+        if (!args.length) return false; // nothing to change (hdrStatus may still say on)
         let hdrDone = wantHdr;
         if (!(await apply(args))) {
           // HDR refused: still switch the refresh rate on its own.
@@ -193,11 +215,12 @@ export function createKscreenDisplay({ exec, settle = (ms) => new Promise((r) =>
     get hdrStatus() {
       return hdrStatus;
     },
-    /** At start: the TV's biggest resolution and the matching UI scale. */
-    desktop: () =>
+    /** At start (and when the HDR setting changes): 4K at 60 Hz, the UI scale, HDR. */
+    desktop: ({ hdr = null } = {}) =>
       queue(async () => {
+        if (film) return false; // a film's mode is in use: restoreFilm() puts it back
         const info = await query();
-        const args = desktopArgs(info);
+        const args = desktopArgs(info, { hdr });
         if (!args.length) return false;
         const ok = await apply(args);
         if (ok) await settle(1500);

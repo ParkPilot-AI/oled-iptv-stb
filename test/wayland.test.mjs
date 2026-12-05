@@ -156,3 +156,31 @@ test('TV EDID: HDR10 and BT.2020 decide who to blame when KWin offers no HDR', (
   assert.equal(hdrBlame(null), 'unknown');
   assert.equal(hdrBlame(Buffer.alloc(10)), 'unknown');
 });
+
+test('start: 4K at 60 Hz from 4K 30/24, and HDR on or off as set', async () => {
+  const { desktopArgs } = await import('../electron/kscreen.js');
+  const at24 = parseKscreen({ outputs: [{ ...KS.outputs[1], currentModeId: '3', scale: 2 }] });
+  assert.deepEqual(desktopArgs(at24), ['output.HDMI-A-2.mode.1']);
+  const at4k = parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 2 }] });
+  assert.deepEqual(desktopArgs(at4k, { hdr: true }), ['output.HDMI-A-2.hdr.enable', 'output.HDMI-A-2.wcg.enable']);
+  assert.deepEqual(desktopArgs(at4k, { hdr: false }), []);
+  const hdrOn = parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 2, hdr: true }] });
+  assert.deepEqual(desktopArgs(hdrOn, { hdr: true }), []);
+  assert.deepEqual(desktopArgs(hdrOn, { hdr: false }), ['output.HDMI-A-2.hdr.disable', 'output.HDMI-A-2.wcg.disable']);
+  const noHdr = parseKscreen({ outputs: [{ ...KS.outputs[1], scale: 2, hdr: undefined }].map(({ hdr, ...o }) => o) });
+  assert.deepEqual(desktopArgs(noHdr, { hdr: true }), []); // the TV/box can't: nothing to ask
+});
+
+test('HDR always on: an HDR film needs no HDR switch and reports on', async () => {
+  const calls = [];
+  const exec = async (cmd, args) => {
+    calls.push(args);
+    return args[0] === '-j' ? { code: 0, stdout: JSON.stringify({ outputs: [{ ...KS.outputs[1], hdr: true }] }) } : { code: 0 };
+  };
+  const d = createKscreenDisplay({ exec, settle: async () => {} });
+  assert.equal(await d.adapt({ fps: 23.976, hdr: true }), true);
+  assert.deepEqual(calls[1], ['output.HDMI-A-2.mode.4']);
+  assert.equal(d.hdrStatus, 'on');
+  await d.restoreFilm();
+  assert.deepEqual(calls.at(-1), ['output.HDMI-A-2.mode.1']); // HDR stays on
+});

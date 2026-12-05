@@ -1,23 +1,26 @@
-# Start the TV session on the first console only; other consoles stay
-# normal logins for maintenance (Ctrl+Alt+F2).
+# Start the TV session on the first console only; other consoles stay normal
+# logins for maintenance (Ctrl+Alt+F2).
 if [[ -z $DISPLAY && -z $WAYLAND_DISPLAY && $(tty) == /dev/tty1 ]]; then
-  # Display system (Settings → System → Display system): /etc/stb/session holds
-  # "wayland" for the experimental Wayland session with HDR, else Classic (X11).
-  # Safety net: each Wayland start counts as a failure until ONYX sees a key press
-  # (it then clears the count). After 2 failed starts the box uses Classic and
-  # leaves a note that Settings shows.
   state=$HOME/.local/state/onyx
   mkdir -p "$state"
-  fails=$(cat "$state/wayland-fails" 2>/dev/null); [[ $fails =~ ^[0-9]+$ ]] || fails=0
-  if [[ $(cat /etc/stb/session 2>/dev/null) == wayland ]] && command -v kwin_wayland >/dev/null && [[ -x /usr/local/bin/onyx-wayland-session ]]; then
-    if (( fails < 2 )); then
-      echo $((fails + 1)) > "$state/wayland-fails"
-      # Kept in the home folder (not /tmp), so it survives a power cycle and
-      # Settings can show why a start failed. The previous try is kept as .1.
-      [[ -f $state/wayland-session.log ]] && mv -f "$state/wayland-session.log" "$state/wayland-session.log.1"
-      exec /usr/local/bin/onyx-wayland-session >"$state/wayland-session.log" 2>&1
-    fi
-    touch "$state/wayland-fallback"
+  # Kept in the home folder (not /tmp), so it survives a power cycle. The previous
+  # start's log is kept as .1.
+  [[ -f $state/wayland-session.log ]] && mv -f "$state/wayland-session.log" "$state/wayland-session.log.1"
+  if command -v kwin_wayland >/dev/null && /usr/local/bin/onyx-wayland-session >"$state/wayland-session.log" 2>&1; then
+    exit 0
   fi
-  exec startx -- -nocursor -keeptty >/tmp/xsession.log 2>&1
+  # KWin didn't start: say so on the TV (big console font), then try again. The
+  # console login runs this file again when it exits.
+  clear
+  printf '\n  ONYX could not start the picture.\n\n'
+  if ! command -v kwin_wayland >/dev/null; then
+    printf '  KWin is missing. Log in on Ctrl+Alt+F2 and run: sudo stb-update provision\n\n'
+  else
+    printf '  The end of %s:\n\n' "$state/wayland-session.log"
+    grep -E '^====|chooseMode|#[0-9]+ ' "$state/wayland-session.log" 2>/dev/null | tail -n 12 | sed 's/^/    /'
+    printf '\n  Maintenance: Ctrl+Alt+F2, log in as %s.\n' "$USER"
+  fi
+  printf '\n  Trying again in 30 seconds...\n'
+  sleep 30
+  exit 1
 fi

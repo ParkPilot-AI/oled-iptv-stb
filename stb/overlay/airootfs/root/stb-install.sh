@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ONYX set-top box installer (runs in the live USB environment).
-# Wipes ONE chosen disk and installs: minimal Arch + Intel VA-API + mpv +
-# X11/Openbox/picom kiosk session that auto-starts the app on boot.
+# Wipes ONE chosen disk and installs: minimal Arch for the GMKtec K12 (AMD Ryzen,
+# Radeon 780M: VA-API, HDR) + mpv + a KWin Wayland session that starts the app on boot.
 #
 # The screens are centred `dialog` windows in ONYX's colours (the console's
 # 16-colour palette is re-mapped while the installer runs). Everything else a
@@ -384,14 +384,6 @@ step 86 "Setting up the box"
 genfstab -U "$MNT" >> "$MNT/etc/fstab"
 echo "$HOST" > "$MNT/etc/hostname"
 printf 'KEYMAP=%s\nFONT=ter-v32b\n' "${KB/gb/uk}" > "$MNT/etc/vconsole.conf"
-mkdir -p "$MNT/etc/X11/xorg.conf.d"
-cat > "$MNT/etc/X11/xorg.conf.d/00-keyboard.conf" <<EOF
-Section "InputClass"
-    Identifier "keyboard"
-    MatchIsKeyboard "on"
-    Option "XkbLayout" "$KB"
-EndSection
-EOF
 
 # Network: NetworkManager handles Wi-Fi (wpa_supplicant) and Ethernet; DNS via
 # systemd-resolved. The Wi-Fi profile made in the installer is copied over.
@@ -440,11 +432,11 @@ cat > "$MNT/boot/loader/entries/iptv.conf" <<EOF
 title   ONYX
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=PARTUUID=$ROOT_UUID rw quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0 i915.fastboot=1 nowatchdog usbcore.autosuspend=-1
+options root=PARTUUID=$ROOT_UUID rw quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0 nowatchdog usbcore.autosuspend=-1
 EOF
 # Older mkinitcpio without the microcode hook: load it explicitly.
 if ! grep -Eq '^HOOKS=.*\bmicrocode\b' "$MNT/etc/mkinitcpio.conf"; then
-  sed -i 's|^initrd  /initramfs-linux.img|initrd  /intel-ucode.img\ninitrd  /initramfs-linux.img|' "$MNT/boot/loader/entries/iptv.conf"
+  sed -i 's|^initrd  /initramfs-linux.img|initrd  /amd-ucode.img\ninitrd  /initramfs-linux.img|' "$MNT/boot/loader/entries/iptv.conf"
 fi
 # Hide kernel messages on the console.
 echo 'kernel.printk = 3 3 3 3' > "$MNT/etc/sysctl.d/20-quiet-printk.conf"
@@ -453,15 +445,13 @@ step 96 "Setting up the TV session"
 # Kiosk session for user tv.
 H="$MNT/home/tv"
 install -Dm644 "$FILES/bash_profile" "$H/.bash_profile"
-install -Dm644 "$FILES/xinitrc" "$H/.xinitrc"
-install -Dm755 "$FILES/openbox-autostart" "$H/.config/openbox/autostart"
-install -Dm644 "$FILES/openbox-rc.xml" "$H/.config/openbox/rc.xml"
-install -Dm644 "$FILES/picom.conf" "$H/.config/picom/picom.conf"
 install -Dm755 "$FILES/stb-audio.sh" "$MNT/usr/local/bin/stb-audio"
-# Experimental Wayland session (off until chosen in Settings → System).
+# The TV session: KWin (Wayland) with ONYX as its only app.
 install -Dm755 "$FILES/onyx-wayland-session" "$MNT/usr/local/bin/onyx-wayland-session"
 install -Dm755 "$FILES/onyx-wayland-apps" "$MNT/usr/local/bin/onyx-wayland-apps"
 for f in kwinrulesrc kwinrc kdeglobals kscreenlockerrc; do install -Dm644 "$FILES/$f" "$H/.config/$f"; done
+# Keyboard layout for KWin.
+printf '[Layout]\nLayoutList=%s\nUse=true\n' "$KB" > "$H/.config/kxkbrc"
 # Invisible pointer for the Wayland session (KWin shows one until ONYX starts).
 install -Dm644 "$FILES/blank-cursor.theme" "$H/.local/share/icons/onyx-blank/index.theme"
 for f in default left_ptr arrow pointer hand2 text xterm wait watch progress left_ptr_watch crosshair; do install -Dm644 "$FILES/blank-cursor" "$H/.local/share/icons/onyx-blank/cursors/$f"; done

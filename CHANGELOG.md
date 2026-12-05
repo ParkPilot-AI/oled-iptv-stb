@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0 — built for the GMKtec K12
+
+ONYX's box is now the **GMKtec K12** (AMD Ryzen 7 H 255, Radeon 780M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO.
+
+- **Wayland only.** The Classic (X11) session, Settings → System → Display system and the fallback to Classic are gone. Updates remove Openbox, picom and Xorg from existing boxes.
+  - If KWin can't start, the TV shows why and tries again every 30 seconds.
+  - **Hold Back for 8 seconds** now resets the picture instead: KWin's saved screen settings are forgotten, HDR goes to *HDR films only* and the session restarts.
+- **HDR on the TV: Always on** is the new default (Settings → Picture → HDR on the TV: Always on · HDR films only · Off). It applies at once, and at every start.
+- **4K at 60 Hz** at start, even when KWin picks 4K at 24 or 30 Hz. Films still switch the refresh rate to match.
+- **AMD only.** The image installs `amd-ucode`, Mesa's Radeon VA-API driver (H.264, HEVC 10-bit and AV1 in hardware) and RADV, and the firmware for the K12's Radeon, MediaTek Wi-Fi 6E / Bluetooth and Realtek 2.5G Ethernet. Intel drivers, Intel HDR workarounds and the N100 sound firmware are no longer installed. KWin is on the ISO now (no download when first used).
+- **Box health** checks the picture (4K at 60 Hz, HDR as set, and why not: TV input setting or cable) and warns when the graphics can't decode HEVC 10-bit (4K HDR films would stutter).
+- The keyboard layout chosen at install now applies in KWin too.
+
 ## 1.12.0
 
 - **Playback quality**: Settings → Picture → **Playback quality** (Best available · Up to 1080p · Up to 720p). Films and channels your provider lists in several qualities play the best version allowed, everywhere (rows, search, live TV). Higher versions stay as fallbacks if the chosen one won't play.

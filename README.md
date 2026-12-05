@@ -116,7 +116,7 @@ src/
 test/                  unit tests + mpv IPC test; stb/ updater, Wi-Fi and Bluetooth tests;
                        e2e/ mock Xtream server
 stb/                   Arch set-top box: ISO build (build.sh, container-build.sh), installer,
-                       box files (stb-update helper, NetworkManager, BlueZ, audio, openbox)
+                       box files (stb-update helper, NetworkManager, BlueZ, audio, KWin session)
 resources/mpv/         mpv.exe (and yt-dlp.exe) for Windows builds
 ```
 
@@ -252,5 +252,4 @@ The spotlight title never repeats in the first two rows. Until you've watched so
 ## 7. Notes and limits
 
 * Catch-up (`tv_archive`) is parsed but has no UI yet.
-* On Linux, the transparent OSD needs an X11 session with a compositor (Xfce/Xubuntu has one; the `stb/` image uses picom).
-* Wayland compositors (GNOME/KDE Wayland, Hyprland) can refuse to keep the OSD above mpv. Use an X11 session. Key presses still reach the app if mpv takes focus.
+* The `stb/` box runs ONYX in its own KWin Wayland session (window rules keep mpv below the menus). On a Linux desktop for development, the transparent OSD needs an X11 session with a compositor (Xfce/Xubuntu has one); other Wayland compositors can refuse to keep the OSD above mpv.
