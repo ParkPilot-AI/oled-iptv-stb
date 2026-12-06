@@ -2,7 +2,7 @@
 
 ## 2.0.0 — built for the Minisforum AI X1 Pro
 
-ONYX's box is now the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO. Other mini PCs with Radeon 780M/860M/890M graphics (Minisforum AI X1 Pro, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
+ONYX's box is now the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER8 / SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 - **Wayland only.** The Classic (X11) session, Settings → System → Display system and the fallback to Classic are gone. Updates remove Openbox, picom and Xorg from existing boxes.
   - If KWin can't start, the TV shows why and tries again every 30 seconds.

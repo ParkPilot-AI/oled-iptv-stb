@@ -1,6 +1,6 @@
 # ONYX set-top box (Arch Linux auto-installer)
 
-This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Minisforum AI X1 Pro, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
+This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER8 / SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 **What the finished box runs**
 
