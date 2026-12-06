@@ -5,6 +5,8 @@
 // status: 'ok' | 'warn' | 'fail' | 'info'; fix: 'repair' (stb-update provision),
 // 'reboot', or a sentence for the person.
 
+import { parseKscreen, modeForDesktop, readEdid, hdrBlame } from './kscreen.js';
+
 const has = (s, re) => re.test(String(s || ''));
 
 /**
@@ -14,6 +16,8 @@ const has = (s, re) => re.test(String(s || ''));
  *   secureStorage() → Promise<bool>, bluetooth() → Promise<{adapter, reason}>,
  *   resolve(host) → Promise<bool>, kernel: string,
  *   tool(name) → path|null, user: string,
+ *   hdrSetting: 'always' | 'auto' | 'off' (Settings → Picture → HDR on the TV),
+ *   edid(name) → Buffer|null (the TV's EDID; default: sysfs),
  * }
  */
 export async function runHealthChecks(d) {
@@ -48,9 +52,13 @@ export async function runHealthChecks(d) {
   if (!va) add('vaapi', 'Hardware video decoding', 'warn', 'Couldn’t run vainfo (libva-utils).', 'repair');
   else if (va.code === 0 && has(va.stdout, /VAProfileH264|VAProfileHEVC/)) {
     const drv = /Driver version:\s*(.+)/.exec(va.stdout)?.[1]?.trim();
-    const hevc = has(va.stdout, /VAProfileHEVCMain(?:10)?\s*:\s*VAEntrypointVLD/);
-    const av1 = has(va.stdout, /VAProfileAV1Profile0\s*:\s*VAEntrypointVLD/); // N100/N150 and newer
-    add('vaapi', 'Hardware video decoding', 'ok', `${drv || 'VA-API'} · H.264${hevc ? ' + HEVC' : ''}${av1 ? ' + AV1' : ''}`);
+    const hevc = has(va.stdout, /VAProfileHEVCMain\s*:\s*VAEntrypointVLD/);
+    // 4K HDR films are HEVC 10-bit: without it they're decoded on the processor.
+    const hevc10 = has(va.stdout, /VAProfileHEVCMain10\s*:\s*VAEntrypointVLD/);
+    const av1 = has(va.stdout, /VAProfileAV1Profile0\s*:\s*VAEntrypointVLD/);
+    const what = `${drv || 'VA-API'} · H.264${hevc10 ? ' + HEVC 10-bit' : hevc ? ' + HEVC' : ''}${av1 ? ' + AV1' : ''}`;
+    if (hevc && !hevc10) add('vaapi', 'Hardware video decoding', 'warn', `${what}. No HEVC 10-bit: 4K HDR films are decoded on the processor and can stutter.`);
+    else add('vaapi', 'Hardware video decoding', 'ok', what);
   } else
     add(
       'vaapi',
@@ -60,8 +68,32 @@ export async function runHealthChecks(d) {
       'repair'
     );
 
-  // 5b. Sound to the TV. Intel N100/N150 boxes (e.g. Beelink EQ14) need the SOF
-  // firmware for any HDMI sound; without it PipeWire only has a dummy output.
+  // 2b. The picture: 4K at 60 Hz, and HDR as set (KWin, via kscreen-doctor).
+  const ks = await safe(() => d.exec('kscreen-doctor', ['-j'], { timeout: 8000 }));
+  const tv = ks?.code === 0 ? parseKscreen(ks.stdout) : null;
+  if (tv?.current) {
+    const c = tv.current;
+    const what = `${c.w}×${c.h} · ${Math.round(c.rate)} Hz · HDR ${tv.hdr ? 'on' : 'off'}`;
+    const better = modeForDesktop(tv);
+    const want = d.hdrSetting || 'always';
+    if (better) add('picture', 'Picture', 'warn', `${what}. The TV can do ${better.w}×${better.h} at ${Math.round(better.rate)} Hz.`, 'reboot');
+    else if (want !== 'off' && !tv.hdrCapable) {
+      const why = hdrBlame((d.edid || readEdid)(tv.name));
+      add(
+        'picture',
+        'Picture',
+        'warn',
+        `${what}. ${
+          why === 'tv'
+            ? 'The TV isn’t offering HDR on this input: turn on HDMI HDR (or Enhanced format) for this HDMI input in the TV’s settings.'
+            : 'HDR isn’t available on this connection: try another HDMI cable (Premium High Speed) or HDMI input.'
+        }`
+      );
+    } else if (want === 'always' && !tv.hdr) add('picture', 'Picture', 'warn', `${what}. HDR is set to Always on but the TV isn’t in HDR.`, 'reboot');
+    else add('picture', 'Picture', 'ok', what);
+  }
+
+  // 5b. Sound to the TV: an HDMI output (the Radeon's HDMI audio).
   const snd = await safe(() => d.exec('pactl', ['--format=json', 'list', 'sinks'], { timeout: 5000 }));
   if (snd && snd.code === 0) {
     let sinks = [];

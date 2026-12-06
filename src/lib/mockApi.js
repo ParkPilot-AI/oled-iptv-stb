@@ -282,13 +282,13 @@ export function createMockApi() {
     'app:info': () => ({
       version: '1.0.0-web',
       platform: 'web',
-      hardware: { model: 'Beelink EQ14', cpu: 'Intel N150', threads: 4, memGb: 16, lowPower: true },
+      hardware: { model: 'Minisforum AI X1 Pro', cpu: 'AMD Ryzen AI 9 HX 370 w/ Radeon 890M', threads: 24, memGb: 32, lowPower: false },
       mpvPath: null,
       ytdlpPath: '/usr/bin/yt-dlp',
       dataDir: '(browser)',
       build: '2026.11.27-a0acc2f',
       updater: true,
-      session: 'x11',
+      session: 'wayland',
     }),
     'app:quit': () => emit('mock:quit'),
     'system:poweroff': () => emit('mock:quit'),
@@ -500,7 +500,7 @@ export function createMockApi() {
       await wait(500);
       const checks = [
         { id: 'gpu', label: 'Graphics chip', status: 'ok', detail: 'Apps can use the graphics chip.' },
-        { id: 'vaapi', label: 'Hardware video decoding', status: 'ok', detail: 'Intel iHD driver 25.1.0 · H.264 + HEVC' },
+        { id: 'vaapi', label: 'Hardware video decoding', status: 'ok', detail: 'Mesa Gallium driver 26.2.6 for AMD Radeon 780M · H.264 + HEVC 10-bit + AV1' },
         { id: 'keyring', label: 'Password storage', status: 'info', detail: 'No system keyring: playlist passwords are stored obfuscated, not encrypted.' },
         { id: 'clock', label: 'Clock', status: 'ok', detail: 'Set from the internet.' },
         { id: 'disk', label: 'Storage', status: 'ok', detail: '212 GB free.' },
@@ -557,19 +557,6 @@ export function createMockApi() {
       needed: localStorage.getItem('mock:provision') === 'needed',
       missing: ['bluez-utils', 'flatpak', 'bluetooth.service'],
     }),
-    'system:session:run': ({ session }) => {
-      const steps = [
-        [300, { type: 'step', text: "Checking the Wayland session's packages" }],
-        [800, { type: 'step', text: 'Downloading the Wayland session (3 packages and what they need) — a few minutes' }],
-        [1500, { type: 'line', text: 'kwin-6.5.2-1-x86_64 downloading...' }],
-        [2200, { type: 'line', text: '(212/212) installing kwin                    [####################] 100%' }],
-        [2700, { type: 'step', text: `Switching to ${session === 'wayland' ? 'Wayland with HDR' : 'Classic (X11)'}` }],
-        [3000, { type: 'reboot' }],
-        [3100, { type: 'exit', code: 0 }],
-      ];
-      for (const [ms, ev] of steps) setTimeout(() => emit('system:update:progress', ev), ms);
-      return { started: true };
-    },
     'system:provision:run': () => {
       const steps = [
         [300, { type: 'step', text: 'Checking Bluetooth support' }],

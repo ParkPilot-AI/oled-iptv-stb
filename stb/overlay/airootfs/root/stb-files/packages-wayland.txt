@@ -1,4 +1,0 @@
-# Experimental Wayland session with HDR (Settings → System → Display system).
-# Not on the installer ISO: 'stb-update session wayland' downloads these.
-# KWin on its own, kscreen-doctor (libkscreen) for refresh rate / HDR switching.
-kwin libkscreen xorg-xwayland

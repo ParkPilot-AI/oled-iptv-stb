@@ -1,18 +1,18 @@
 # ONYX set-top box (Arch Linux auto-installer)
 
-This kit builds a USB installer. It erases the mini PC's internal disk (tested on a Dell OptiPlex micro with Intel UHD 630; tuned for the Beelink EQ14 with an Intel N150) and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen.
+This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER8 / SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 **What the finished box runs**
 
 | Layer | Choice | Why |
 |---|---|---|
-| Boot | UEFI + systemd-boot, `timeout 0`, quiet kernel, `i915.fastboot` | No menus or text, and no flicker when the display mode is set |
-| Login | getty auto-login on tty1 → `startx`, no display manager | Fastest path from power-on to the app |
-| Session | Xorg + Openbox (no decorations, menus or shortcuts) + picom | picom is needed so the see-through player overlay can sit above mpv |
-| Video | mpv + `intel-media-driver` (VA-API) + Mesa | Hardware decoding of HEVC and H.264 (and AV1 on N100/N150), including 4K |
-| Audio | PipeWire (+ `sof-firmware`/`alsa-ucm-conf` for N100/N150), switched to the plugged-in HDMI port at login | Sound comes out of the TV, not the headphone jack |
-| Low-power boxes | Detected from the processor (N100/N150, Celeron, Pentium Silver) | "High" upscaling uses Standard and menus drop blur, so 4K stays smooth |
-| Network | NetworkManager + wpa_supplicant (Wi-Fi and Ethernet), systemd-resolved | Works with Realtek USB dongles. Boot doesn't wait for the network |
+| Boot | UEFI + systemd-boot, `timeout 0`, quiet kernel, `amd-ucode` | No menus or text |
+| Login | getty auto-login on tty1 → KWin (Wayland), no display manager or desktop | Fastest path from power-on to the app |
+| Session | KWin on its own, ONYX its only app (`onyx-wayland-session`) | HDR, and the see-through player overlay above mpv |
+| Picture | 4K at 60 Hz with HDR on (Settings → Picture → HDR on the TV); films switch the refresh rate to match | `kscreen-doctor` sets the TV's mode, refresh rate and HDR |
+| Video | mpv (`gpu-next`) + Mesa `radeonsi` VA-API | Hardware decoding of H.264, HEVC 10-bit and AV1, including 4K HDR |
+| Audio | PipeWire, switched to the TV's HDMI output at login | Sound comes out of the TV |
+| Network | NetworkManager + wpa_supplicant (MediaTek MT7925 Wi-Fi 7, 2 × 2.5G RTL8125 Ethernet), systemd-resolved | Boot doesn't wait for the network |
 | App | `/opt/oled-iptv`, restarted automatically if it exits or crashes | Behaves like an appliance |
 
 ---
@@ -32,18 +32,17 @@ sudo dd if=stb/out/oled-iptv-installer-*.iso of=/dev/sdX bs=4M status=progress o
 ```
 You can also use balenaEtcher.
 
-## 2. Prepare the OptiPlex BIOS (press F2 at power-on)
+## 2. Prepare the Minisforum AI X1 Pro BIOS (press Del at power-on)
 
-- **Boot mode:** UEFI (not Legacy).
-- **Secure Boot:** Disabled.
-- **SATA/NVMe operation:** AHCI (not RAID). Otherwise the installer can't see the disk.
-- *Optional:* Power Management → **AC Recovery: Power On**, so the box starts by itself when power returns.
+- **Secure Boot:** Disabled (normally already off; check under *Security*).
+- **Boot mode:** UEFI.
+- *Optional:* the power-loss setting (*State After G3* / *AC Power Loss*: **Power On**), so the box starts by itself when power returns.
 
-**Beelink EQ14 instead:** press **Del** at power-on for the BIOS (**F7** is the boot menu in step 3, instead of F12). Secure Boot is normally already off; check it under *Security*. *Optional:* *Chipset → PCH-IO Configuration → State After G3: S0 State* starts the box when power returns. Plug the TV into either HDMI port, and use Ethernet (either port) for 4K streams. The built-in Wi-Fi 6 (Intel AX101) and Bluetooth work without a dongle. Both HDMI ports are HDMI 2.0: 4K at 60 Hz, with 10-bit HDR at 24/30 Hz (films) rather than 60 Hz.
+Plug the TV into the **HDMI 2.1** port, and use either 2.5G Ethernet port for 4K streams. With a second SSD fitted, the installer asks which disk to erase.
 
 ## 3. Install
 
-1. Plug in the USB stick, a keyboard and the TV. Power on and press **F12**, then pick the USB stick.
+1. Plug in the USB stick, a keyboard and the TV. Power on and press **F7**, then pick the USB stick.
 2. The installer starts by itself: centred screens in ONYX's colours, driven with the arrow keys, Enter and Esc. It asks for:
    - your **Wi-Fi** network, picked from a list sorted by signal (or *Other...* to type a hidden one), and its password,
    - which **disk to erase**, picked from a list that never includes the USB stick (you then type `YES`),
@@ -65,7 +64,7 @@ If anything fails, an error screen shows what happened and the last lines of the
 | Restart the app | In the app choose **Settings → Exit app**. It relaunches in 2 seconds |
 | Change Wi-Fi | **Settings → System → Wi-Fi**: scan, pick a network, type the password with the remote. (Shell: `nmcli dev wifi connect "NewNetwork" password "..."`.) |
 | Keep audio on the headphone jack | `echo STB_AUDIO=analog | sudo tee -a /etc/environment` |
-| Logs | `/tmp/oled-iptv.log` (app), `/tmp/xsession.log` (X) |
+| Logs | `/tmp/oled-iptv.log` (app), `~/.local/state/onyx/wayland-session.log` (KWin; the previous start's is `.1`) |
 | Update everything | **Settings → System → Update system**. One button updates the Arch packages (`pacman -Syu`) and the ONYX app (from the newest GitHub release, checksum-verified, old version kept in `/opt/oled-iptv.old`). The app then restarts; a reboot is offered if a new kernel was installed. Log: `/var/log/stb-update.log` |
 | Check hardware decoding | Press **I** while playing. *HW decoding* should say `vaapi` |
 | Pair a controller | **Settings → Controllers → Pair a controller**. (Shell: `bluetoothctl`.) |
@@ -82,7 +81,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 6. Bluetooth controllers
 
-**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. Adapter firmware comes from `linux-firmware` (Intel `ibt-*`, Realtek `rtl_bt/*`, MediaTek, Qualcomm/Atheros).
+**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. The AI X1 Pro's Bluetooth (MediaTek MT7925) firmware comes from `linux-firmware-mediatek`; Intel cards (Beelink SER8 / SER9) from `linux-firmware-intel`, Realtek USB adapters from `linux-firmware-realtek`.
 
 **Service:** `bluetooth.service` is enabled. **BlueZ config:** `/etc/bluetooth/main.conf` is replaced with ours (BlueZ has no `main.conf.d` drop-ins): dual mode, fast reconnect, *JustWorksRepairing = always* (controllers that lost their pairing can re-pair), device privacy, and adapters power on automatically.
 
@@ -92,7 +91,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 **Existing boxes.** `stb-update run` provisions automatically, *but* the update that brings 1.2.0 is performed by the old helper, which doesn't know how. So after that first update ONYX asks once — and **Settings → System** shows **Finish installing the update** until it's done — which runs `stb-update provision` (a full `pacman -Syu --needed` with the new packages). Later updates need nothing extra.
 
-**Retired:** boxes set up with 1.2–1.4.3 had NVIDIA's Flatpak app and what only it needed. `stb-update provision` (run by every update) removes the app and its data, the Flatpak remotes, the sign-in hand-off files (`onyx-open-url`, `onyx-games-exit`, `onyx-browser.desktop`, `mimeapps.list`, `portals.conf`) and the packages `flatpak`, `xdg-desktop-portal-gtk`, `vulkan-tools`, `xorg-xprop` and `upower`.
+**Retired:** boxes set up with 1.2–1.4.3 had NVIDIA's Flatpak app and what only it needed. `stb-update provision` (run by every update) removes the app and its data, the Flatpak remotes, the sign-in hand-off files (`onyx-open-url`, `onyx-games-exit`, `onyx-browser.desktop`, `mimeapps.list`, `portals.conf`) and the packages `flatpak`, `xdg-desktop-portal-gtk`, `vulkan-tools`, `xorg-xprop` and `upower`. Since 2.0 it also removes the Classic (X11) session: `openbox`, `picom`, `xorg-server`, `xorg-xinit`, `xorg-xset`, `xorg-xrandr` and their config files.
 
 **Optional follow-ups, not included:** `xpadneo` (better Xbox One/Series Bluetooth support: rumble, battery, button maps) is a DKMS module, so it isn't installed — the stock driver is enough to navigate ONYX. The Xbox Wireless USB dongle (`xone`) is out of scope; use Bluetooth or a USB cable.
 
@@ -125,19 +124,19 @@ In the bucket, under `installers/`:
 
 The download page can read `…/installers/latest.json` for the version and size.
 
-## Wayland with HDR (experimental)
+## The TV session (Wayland, HDR)
 
-**Settings → System → Display system** switches the box between *Classic (X11)* and *Wayland · HDR (experimental)*; the box restarts. The first switch downloads the session's packages (`packages-wayland.txt`: KWin, libkscreen, Xwayland — a few minutes, needs internet); they aren't on the installer ISO, which must stay under GitHub's 2 GB limit for release files. The Wayland session runs KWin on its own (no desktop) with ONYX as its only app:
+ONYX runs in KWin on its own (no desktop), with ONYX as its only app. There is no X11 session any more.
 
-- **HDR films switch the TV into HDR** (Settings → Picture → HDR on the TV) and back afterwards, in the same switch as Match frame rate, so the TV re-syncs once. SDR menus are mapped into HDR while it's on.
-- mpv uses `gpu-next` and tells KWin the film's colour space; KWin sends the HDR signal. KWin hides HDR on Intel graphics by default, so the session sets `KWIN_DRM_ALLOW_INTEL_COLORSPACE=1`.
-- Windows can't position themselves on Wayland, so mpv stays full screen *below* the menus (KWin window rules in `~/.config/kwinrulesrc`) and the mini-player / trailer preview picture is drawn into a see-through hole the menus leave for it.
-- Refresh rate, HDR and screen-off use `kscreen-doctor` instead of `xrandr`/`xset`.
-- **Safety net:** a Wayland start counts as failed until ONYX sees a key press. After two failed starts the box uses Classic again and Settings says so. If the picture doesn't come back, switch the box off and on at the wall (up to twice). From a maintenance console: `sudo stb-update session x11`.
-- Logs: `/tmp/wayland-session.log` (KWin), `/tmp/oled-iptv.log` (ONYX).
-- **The TV must accept HDR on that input.** On Panasonic TVs, check Menu → Setup → *HDMI HDR Setting* is **On** for the input the box uses.
+- **HDR on the TV** (Settings → Picture): **Always on** (default: the TV stays in HDR and KWin maps the menus and SDR films into it), **HDR films only** (the TV switches to HDR for HDR10/HLG films, in the same switch as Match frame rate, and back afterwards), or **Off**.
+- **4K at 60 Hz:** at start ONYX picks the TV's biggest resolution at 60 Hz, with the menus scaled 2×. Films switch the refresh rate to match (23.976 fps → 23.98 Hz).
+- mpv uses `gpu-next` and tells KWin each film's colour space; KWin sends the HDR signal.
+- Windows can't position themselves on Wayland, so mpv stays full screen *below* the menus (KWin window rules in `~/.config/kwinrulesrc`), and the mini-player / trailer picture shows through a see-through hole the menus leave for it.
+- **If KWin won't start**, the TV shows the end of its log and it tries again every 30 seconds. From a maintenance console: `~/.local/state/onyx/wayland-session.log`.
+- **Black or garbled picture:** hold **Back** on the remote for 8 seconds. ONYX forgets KWin's saved screen settings, sets HDR to *HDR films only* and restarts the session.
+- **The TV must accept HDR on that input.** On Panasonic TVs, check Menu → Setup → *HDMI HDR Setting* is **On** for the input the box uses. A 2017 TV has HDMI 2.0: 4K at 60 Hz in HDR is 8-bit there; films at 24 Hz get full 10-bit.
 
-**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`, including AV1), sound over HDMI, password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
+**Settings → System → Box health** checks the things that have gone wrong on real boxes and says how to fix each: graphics chip access (the `render` group), hardware video decoding (`vainfo`: HEVC 10-bit and AV1), the picture (4K at 60 Hz, HDR as set), sound over HDMI, password keyring, Bluetooth, clock, free space, compressed swap, internet, mpv/yt-dlp and a pending restart after a kernel update. **Repair** runs `stb-update provision`; **Restart** reboots.
 
 Upkeep the box does by itself: compressed swap in RAM (`zram-generator`, half the RAM up to 4 GB), weekly SSD TRIM (`fstrim.timer`), package cache trimmed to the newest version.
 

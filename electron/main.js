@@ -33,7 +33,6 @@ import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
 import { readHardware } from './hardware.js';
 import { packagesFrom, provisionSummary } from './provision.js';
-import { createRateMatcher } from './display.js';
 import os from 'node:os';
 import dns from 'node:dns';
 import * as discover from './discover.js';
@@ -65,32 +64,23 @@ registerImageScheme();
 // Keep animations smooth on integrated GPUs; never throttle the overlay.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
-// Display system on the box: 'x11' (Openbox + picom) or 'wayland' (KWin, with HDR),
-// chosen in Settings → System; the session script sets ONYX_SESSION.
+// The box runs ONYX in a KWin Wayland session (onyx-wayland-session sets
+// ONYX_SESSION). Elsewhere (Windows, a Linux desktop for development) it's an
+// ordinary window.
 const WAYLAND = process.platform === 'linux' && process.env.ONYX_SESSION === 'wayland';
 if (WAYLAND) app.commandLine.appendSwitch('ozone-platform', 'wayland');
-// The Wayland session falls back to X11 if it fails to start twice; the first key
-// press in ONYX proves the picture is up (see stb-files/bash_profile).
-const SESSION_STATE = path.join(os.homedir(), '.local/state/onyx');
-/** The end of the last failed Wayland start's log, for Settings (errors first). */
-function sessionLogTail() {
-  for (const f of ['wayland-session.log', 'wayland-session.log.1']) {
-    try {
-      const lines = fs
-        .readFileSync(path.join(SESSION_STATE, f), 'utf8')
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (lines.length < 2) continue;
-      // Each setup's outcome and the top of its crash's stack trace (onyx-wayland-session).
-      // A known bug the ladder recognised says it all.
-      const known = lines.filter((l) => /^==== known /.test(l));
-      if (known.length) return known.slice(-1).map((l) => l.replace(/^==== /, ''));
-      const key = lines.filter((l) => /^==== .*(exited|every setup)|^#[0-4] |error|fatal|cannot|could not|denied|no such/i.test(l));
-      return (key.length ? key : lines).slice(-12).map((l) => l.slice(0, 160));
-    } catch {}
+/**
+ * Restart the whole TV session (KWin and ONYX), not just the app: a fresh ONYX in
+ * the old KWin session could come up without the remote's key presses.
+ * onyx-wayland-apps sees this flag and ends the session; the console login starts
+ * a new one at once.
+ */
+function restartSession() {
+  try {
+    fs.writeFileSync('/tmp/onyx-restart-session', String(Date.now()));
+  } catch {
+    /* the app alone restarts */
   }
-  return null;
 }
 
 let mainWin = null;
@@ -278,16 +268,6 @@ async function provisionStatus() {
   } catch {
     if (!fs.existsSync('/usr/bin/bluetoothctl')) missing.push('bluez-utils');
   }
-  // The Wayland session's packages count only once it has been chosen.
-  let session = 'x11';
-  try {
-    session = fs.readFileSync('/etc/stb/session', 'utf8').trim();
-  } catch {}
-  if (session === 'wayland') {
-    try {
-      pkgs.push(...packagesFrom(fs.readFileSync(path.join(sys, 'packages-wayland.txt'), 'utf8')));
-    } catch {}
-  }
   if (pkgs.length) {
     // pacman -T prints the ones that aren't installed (exit 127 when any are missing).
     const t = await out('pacman', ['-T', ...pkgs]);
@@ -351,13 +331,14 @@ function mainWindowed(on) {
   }
 }
 
-// Match frame rate (box only): xrandr changes the TV's refresh rate for films.
-const xrandrExec = (cmd, args) =>
+// The TV's mode, refresh rate and HDR (box only): kscreen-doctor (electron/kscreen.js).
+const execCmd = (cmd, args) =>
   new Promise((resolve) =>
     execFile(cmd, args, { timeout: 10000 }, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }))
   );
-const rates = createRateMatcher({ exec: xrandrExec });
-const kdisp = WAYLAND ? createKscreenDisplay({ exec: xrandrExec }) : null; // same exec helper, any command
+const kdisp = WAYLAND ? createKscreenDisplay({ exec: execCmd }) : null;
+/** Settings → Picture → HDR on the TV, for the everyday picture: always on, or off. */
+const desktopHdr = (s) => s?.hdrOutput === 'always';
 const boxDisplay = process.platform === 'linux' && hasUpdater();
 const displayOf = () => (mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay());
 
@@ -367,9 +348,9 @@ const player = new Player({
   // Films: refresh rate (and, on Wayland, HDR) — see Player._maybeMatchRate.
   // Resolves to { hdr: 'on' | 'tv' | 'failed' } on Wayland, for Stream info.
   matchRate: boxDisplay
-    ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }).then(() => ({ hdr: hdr ? kdisp.hdrStatus : null })) : fps ? rates.match(fps) : Promise.resolve(false))
+    ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }).then(() => ({ hdr: hdr ? kdisp.hdrStatus : null })) : Promise.resolve(false))
     : null,
-  restoreRate: async () => (kdisp ? (kdisp.switched ? kdisp.restoreFilm() : false) : rates.switched ? rates.restore() : false),
+  restoreRate: async () => (kdisp?.switched ? kdisp.restoreFilm() : false),
   videoMargins: (mode) => videoMargins(holeFor(mode, displayOf())),
   pipGeometry(mode) {
     const display = mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
@@ -436,15 +417,18 @@ function startRemoteBridge(logoCode, learned) {
       } else sendMain('remote:key', ev);
     },
     onRaw: (ev) => sendMain('remote:raw', ev),
-    // Escape hatch: hold Back for 8 seconds → Classic display system and a restart.
-    // Read straight from the remote, so it works even when the Wayland picture is
-    // black and ONYX can't be seen or focused.
-    onHold: ({ code }) => {
+    // Escape hatch: hold Back for 8 seconds → the TV's picture settings go back to
+    // KWin's defaults (no saved mode, HDR only for HDR films) and the session
+    // restarts. Read straight from the remote, so it works even when the picture
+    // is black and ONYX can't be seen or focused.
+    onHold: async ({ code }) => {
       if (!WAYLAND || !hasUpdater() || !BACK_CODES.has(code)) return;
-      console.warn('[session] Back held: switching to Classic and restarting');
-      execFile('sudo', ['-n', UPDATER, 'session', 'x11'], { timeout: 30000 }, () =>
-        execFile('sudo', ['-n', UPDATER, 'reboot'], { timeout: 10000 }, (err) => err && execFile('systemctl', ['reboot'], () => {}))
-      );
+      console.warn('[session] Back held: resetting the display and restarting the session');
+      fs.rmSync(path.join(os.homedir(), '.config/kwinoutputconfig.json'), { force: true });
+      const s = await store.getSettings().catch(() => null);
+      if (s?.hdrOutput === 'always') await store.updateSettings({ hdrOutput: 'auto' }).catch(() => {});
+      restartSession();
+      setTimeout(() => app.quit(), 200);
     },
   });
 }
@@ -452,7 +436,7 @@ function startRemoteBridge(logoCode, learned) {
 // ---------- USB drives and other external storage (Media section) ----------
 const driveView = (d) => ({ dev: d.dev, name: driveName(d), size: d.size, fstype: d.fstype, mount: d.mount });
 const storage = createStorage({
-  exec: xrandrExec,
+  exec: execCmd,
   onChange: (drives, added) => sendMain('storage:changed', { drives: drives.map(driveView), added: added.map(driveView) }),
 });
 
@@ -461,13 +445,8 @@ const sync = createSyncTracker((ch, data) => sendMain(ch, data));
 catalog.setSyncTracker(sync);
 
 // ---------- sleep: stop playback and switch the picture off ----------
-const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 5000 }, (err) => resolve(!err)));
 async function sleepDisplay(on) {
-  if (kdisp) return kdisp.dpms(!on);
-  if (process.platform !== 'linux' || !process.env.DISPLAY) return false;
-  if (on) return run('xset', ['dpms', 'force', 'off']);
-  await run('xset', ['dpms', 'force', 'on']);
-  return run('xset', ['-dpms']); // back to "never blank" (the app has its own screensaver)
+  return kdisp ? kdisp.dpms(!on) : false;
 }
 
 // ---------- box health check (Settings → System → Box health) ----------
@@ -554,19 +533,6 @@ const handlers = {
       dataDir: store.dataDir(),
       hardware: process.platform === 'linux' ? readHardware() : null,
       session: WAYLAND ? 'wayland' : process.platform === 'linux' ? 'x11' : null,
-      sessionFellBack: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')),
-      sessionLog: fs.existsSync(path.join(SESSION_STATE, 'wayland-fallback')) ? sessionLogTail() : null,
-      // Which setup the Wayland session runs with (onyx-wayland-session): full / hdr = HDR on
-      // Intel allowed; plain / defaults = it only ran without it.
-      sessionVariant: WAYLAND
-        ? (() => {
-            try {
-              return fs.readFileSync(path.join(SESSION_STATE, 'wayland-variant'), 'utf8').trim() || null;
-            } catch {
-              return null;
-            }
-          })()
-        : null,
     };
   },
   'app:quit': () => app.quit(),
@@ -584,21 +550,7 @@ const handlers = {
   'app:restart': () => {
     // On the set-top box an autostart loop relaunches the app; elsewhere relaunch ourselves.
     if (!hasUpdater()) app.relaunch();
-    // Wayland box: restart the whole display session, not just the app — a fresh
-    // ONYX in the old KWin session could come up without the remote's key presses
-    // (only a reboot fixed it). onyx-wayland-apps sees this flag and ends the session;
-    // the console login starts a new one at once.
-    else if (WAYLAND) {
-      try {
-        fs.writeFileSync('/tmp/onyx-restart-session', String(Date.now()));
-        // Boxes still running an older onyx-wayland-apps don't know the flag: end
-        // that loop directly (KWin's session ends with it).
-        const parent = fs.readFileSync(`/proc/${process.ppid}/cmdline`, 'utf8');
-        if (parent.includes('onyx-wayland-apps')) setTimeout(() => process.kill(process.ppid, 'SIGTERM'), 150);
-      } catch {
-        /* the app alone restarts */
-      }
-    }
+    else if (WAYLAND) restartSession();
     setTimeout(() => app.quit(), 200);
   },
   'system:update:check': () => checkUpdates(),
@@ -644,6 +596,8 @@ const handlers = {
     const s = await store.updateSettings(patch);
     if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
     if ('remoteLearned' in patch) remote?.setLearned(s.remoteLearned);
+    // HDR on the TV: always on / films only / off — applies to the picture at once.
+    if ('hdrOutput' in patch && kdisp && hasUpdater()) kdisp.desktop({ hdr: desktopHdr(s) }).catch(() => {});
     // The player overlay applies taught buttons too.
     if ('remoteLearnedKeys' in patch || 'remoteLogoKey' in patch) osdWin?.webContents.send('settings:keys', { remoteLearnedKeys: s.remoteLearnedKeys, remoteLogoKey: s.remoteLogoKey });
     if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
@@ -745,7 +699,7 @@ const handlers = {
   'sync:status': () => ({ tasks: sync.list() }),
   'health:check': async () => {
     if (process.platform !== 'linux' || !hasUpdater()) return { unsupported: true, checks: [], problems: 0 };
-    return runHealthChecks(healthDeps());
+    return runHealthChecks({ ...healthDeps(), hdrSetting: (await store.getSettings()).hdrOutput });
   },
   'system:sleep': async () => {
     await player.stop({ reason: 'sleep' }); // also frees the provider connection
@@ -753,29 +707,9 @@ const handlers = {
     return { screenOff: await sleepDisplay(true) };
   },
   'system:wake': () => sleepDisplay(false),
-  // Display system (box): 'x11' or 'wayland' — takes effect after a restart.
-  'system:session:set': async ({ session: s }) => {
-    if (s !== 'x11' && s !== 'wayland') throw new Error('Unknown display system');
-    // Wayland's packages are downloaded the first time (not on the installer ISO).
-    const r = await helperJson(['session', s], '', 30 * 60000);
-    // A fresh try: forget earlier failed starts and the fallback notice.
-    for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
-    return r;
-  },
-  // The same, as a job with live progress (Settings → Display system dialog).
-  'system:session:run': ({ session: s } = {}) => {
-    if (s !== 'x11' && s !== 'wayland') throw new Error('Unknown display system');
-    for (const f of ['wayland-fails', 'wayland-fallback']) fs.rmSync(path.join(SESSION_STATE, f), { force: true });
-    return runHelper(['session-run', s]);
-  },
   // The player overlay's Home / logo buttons: the menus go there (player docked).
   'ui:navigate': ({ to } = {}) => {
     if (['home', 'guide', 'logo'].includes(to)) sendMain('ui:navigate', { to });
-    return true;
-  },
-  // First key press in the Wayland session: the picture works, so no fallback.
-  'session:alive': () => {
-    if (WAYLAND) fs.rmSync(path.join(SESSION_STATE, 'wayland-fails'), { force: true });
     return true;
   },
   'phonelogin:start': () => phoneLogin.start(),
@@ -848,7 +782,10 @@ app.whenReady().then(async () => {
   handleImageProtocol();
   // Wayland: KWin may start the TV at its "preferred" 1080p; use 4K (UI scaled 2×) —
   // before the windows open, so they're sized for the final screen.
-  if (kdisp && hasUpdater()) await Promise.race([kdisp.desktop().catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  if (kdisp && hasUpdater()) {
+    const s = await store.getSettings().catch(() => null);
+    await Promise.race([kdisp.desktop({ hdr: desktopHdr(s) }).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  }
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
   storage.start();

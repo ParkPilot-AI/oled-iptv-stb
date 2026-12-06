@@ -178,7 +178,7 @@ export const DEFAULT_SETTINGS = {
   remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
-  hdrOutput: 'auto', // auto | off: Wayland session — HDR films switch the TV to HDR
+  hdrOutput: 'always', // always | auto (HDR films only) | off: the TV's HDR mode (box)
   // Sound
   audioLang: 'en', // preferred audio track language ('auto' = the stream's default)
   audioDelayMs: 0,
@@ -203,6 +203,11 @@ export async function getSettings() {
     if (!saved.v3) {
       if (saved.logoSource === 'missing') delete saved.logoSource; // v3: official logos first
       saved.v3 = true;
+    }
+    // v6: HDR on the TV always on (the Minisforum AI X1 Pro box); was HDR films only.
+    if (!saved.v6) {
+      if (!saved.hdrOutput || saved.hdrOutput === 'auto') saved.hdrOutput = 'always';
+      saved.v6 = true;
     }
     // v5: the ONYX remote's button mapping by default (only if nothing was taught).
     if (!saved.v5) {

@@ -483,7 +483,6 @@ const HDR_OUT = {
   unknown: 'Off: HDR not available on this connection',
   failed: 'Off: the TV refused the switch',
   setting: 'Off (Settings → Picture → HDR on the TV)',
-  x11: 'Off: Classic (X11) is SDR only (Display system → Wayland)',
 };
 
 function StreamInfo({ st }) {

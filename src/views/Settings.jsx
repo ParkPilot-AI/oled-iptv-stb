@@ -26,7 +26,7 @@ import { Focusable } from '../components/Focusable.jsx';
 import { TextField } from '../components/VirtualKeyboard.jsx';
 import { UpdateRow } from '../components/SystemUpdate.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
-import { ProvisionRow, JobModal } from '../components/SystemUpdate.jsx';
+import { ProvisionRow } from '../components/SystemUpdate.jsx';
 import { RemoteButtons } from '../components/RemoteButtons.jsx';
 import { ButtonMapping } from '../components/ButtonMapping.jsx';
 import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
@@ -46,7 +46,7 @@ const OPTIONS = {
   hwdec: [
     ['auto-safe', 'Auto (recommended)'],
     ['d3d11va', 'D3D11VA (Windows)'],
-    ['vaapi', 'VA-API (Linux Intel)'],
+    ['vaapi', 'VA-API (Linux)'],
     ['nvdec', 'NVDEC (NVIDIA)'],
     ['no', 'Off (software)'],
   ],
@@ -148,7 +148,8 @@ const OPTIONS = {
     ['off', 'Off'],
   ],
   hdrOutput: [
-    ['auto', 'HDR films switch the TV to HDR'],
+    ['always', 'Always on'],
+    ['auto', 'HDR films only'],
     ['off', 'Off (convert to SDR)'],
   ],
   audioLang: [
@@ -343,7 +344,6 @@ function SyncRow() {
   );
 }
 
-/** Display system (box): Classic (X11) or Wayland with HDR (experimental); restarts the box. */
 function ButtonMappingRow() {
   const [open, setOpen] = useState(false);
   const n = useStore((s) => Object.keys(s.settings?.remoteLearned || {}).length + Object.keys(s.settings?.remoteLearnedKeys || {}).length);
@@ -374,30 +374,6 @@ function screenFit() {
   const fits = Math.abs(w - sw) <= 2 && Math.abs(h - sh) <= 2;
   const px = `${Math.round(sw * devicePixelRatio)}×${Math.round(sh * devicePixelRatio)}`;
   return `${px} · menus ${w}×${h} of ${sw}×${sh}${fits ? ' · fits' : ' · DOESN’T FIT'} · ${devicePixelRatio}×`;
-}
-
-function DisplaySystemRow({ info }) {
-  const wl = info.session === 'wayland';
-  // Same progress dialog as "Finish installing": download (first time), save, restart.
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Action
-        label="Display system"
-        value={
-          !wl
-            ? 'Classic (X11)'
-            : ['plain', 'defaults'].includes(info.sessionVariant)
-              ? 'Wayland · no HDR on this box (experimental)'
-              : 'Wayland · HDR (experimental)'
-        }
-        onSelect={() => setOpen(true)}
-      />
-      {open && <JobModal job={wl ? 'session-x11' : 'session-wayland'} onClose={() => setOpen(false)} />}
-      {info.sessionFellBack && !wl && <InfoRow label="" value="Wayland didn’t start, so the box went back to Classic." />}
-      {info.sessionFellBack && !wl && info.sessionLog?.length > 0 && <pre className="session-log">{info.sessionLog.join('\n')}</pre>}
-    </>
-  );
 }
 
 function Action({ label, value, onSelect, danger }) {
@@ -544,7 +520,7 @@ export function Settings() {
           {C('HDR to SDR', 'toneMapping')}
           {C('HDR brightness', 'hdrPeak')}
           {info?.updater && C('Match frame rate', 'matchRate')}
-          {info?.session === 'wayland' && C('HDR on the TV', 'hdrOutput')}
+          {info?.updater && C('HDR on the TV', 'hdrOutput')}
           {C('Deinterlacing', 'deinterlace')}
           {C('Hardware decoding', 'hwdec')}
           {C('Playback quality', 'maxQuality')}
@@ -669,7 +645,6 @@ export function Settings() {
               <UpdateRow />
               <ProvisionRow />
               <HealthRow />
-              {info?.session && <DisplaySystemRow info={info} />}
             </>
           )}
           <h2>Power</h2>

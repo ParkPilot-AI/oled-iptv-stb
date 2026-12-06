@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { runHealthChecks } from '../electron/health.js';
 
 const VAINFO =
-  'vainfo: Driver version: Intel iHD driver for Intel(R) Gen Graphics - 25.1.0\n      VAProfileH264Main               : VAEntrypointVLD\n      VAProfileHEVCMain               : VAEntrypointVLD\n';
+  'vainfo: Driver version: Mesa Gallium driver 26.2.6 for AMD Radeon 780M Graphics (radeonsi, phoenix)\n      VAProfileH264Main               : VAEntrypointVLD\n      VAProfileHEVCMain               : VAEntrypointVLD\n      VAProfileHEVCMain10             : VAEntrypointVLD\n';
 function deps(over = {}) {
   const out = {
     vainfo: { code: 0, stdout: VAINFO },
@@ -35,7 +35,7 @@ test('a healthy box: everything ok, keyring and Bluetooth are information only',
   const r = await runHealthChecks(deps());
   const c = byId(r);
   assert.equal(r.problems, 0);
-  assert.equal(c.vaapi.detail, 'Intel iHD driver for Intel(R) Gen Graphics - 25.1.0 · H.264 + HEVC');
+  assert.equal(c.vaapi.detail, 'Mesa Gallium driver 26.2.6 for AMD Radeon 780M Graphics (radeonsi, phoenix) · H.264 + HEVC 10-bit');
   assert.ok(!c.sound); // no pactl: no sound check
   assert.equal(c.keyring.status, 'info');
   assert.ok(!c.reboot);
@@ -70,7 +70,7 @@ test('missing tools are warnings, not crashes', async () => {
   assert.ok(!c.vulkan && !c.portal && !c.links && !c.games);
 });
 
-test('Beelink EQ14: AV1 decoding and HDMI sound (SOF) are checked', async () => {
+test('AV1 decoding and HDMI sound are checked', async () => {
   const sinks = (names) => ({ code: 0, stdout: JSON.stringify(names.map((n) => ({ name: n, description: n }))) });
   const va = { code: 0, stdout: VAINFO + '      VAProfileAV1Profile0            : VAEntrypointVLD\n' };
   const ok = byId(
@@ -80,8 +80,38 @@ test('Beelink EQ14: AV1 decoding and HDMI sound (SOF) are checked', async () => 
       })
     )
   );
-  assert.match(ok.vaapi.detail, /H\.264 \+ HEVC \+ AV1$/);
+  assert.match(ok.vaapi.detail, /H\.264 \+ HEVC 10-bit \+ AV1$/);
   assert.deepEqual([ok.sound.status, ok.sound.detail], ['ok', '2 HDMI outputs ready.']);
   const none = byId(await runHealthChecks(deps({ out: { pactl: sinks(['auto_null']) } })));
   assert.deepEqual([none.sound.status, none.sound.fix], ['fail', 'repair']);
+});
+
+test('no HEVC 10-bit decoding (e.g. Intel HD 530): a warning about 4K HDR films', async () => {
+  const va = { code: 0, stdout: VAINFO.replace(/.*HEVCMain10.*\n/, '') };
+  const c = byId(await runHealthChecks(deps({ out: { vainfo: va } })));
+  assert.equal(c.vaapi.status, 'warn');
+  assert.match(c.vaapi.detail, /No HEVC 10-bit/);
+});
+
+test('picture: 4K at 60 Hz with HDR as set', async () => {
+  const mode = (id, w, h, refreshRate) => ({ id: String(id), size: { width: w, height: h }, refreshRate });
+  const out = (o) => ({
+    code: 0,
+    stdout: JSON.stringify({
+      outputs: [
+        { name: 'HDMI-A-1', enabled: true, currentModeId: '1', modes: [mode(1, 3840, 2160, 60), mode(2, 3840, 2160, 30), mode(3, 1920, 1080, 60)], ...o },
+      ],
+    }),
+  });
+  const check = async (o, extra = {}) => byId(await runHealthChecks({ ...deps({ out: { 'kscreen-doctor -j': out(o) } }), ...extra })).picture;
+  assert.deepEqual(await check({ hdr: true }).then((p) => [p.status, p.detail]), ['ok', '3840×2160 · 60 Hz · HDR on']);
+  const at30 = await check({ hdr: true, currentModeId: '2' });
+  assert.equal(at30.status, 'warn');
+  assert.match(at30.detail, /can do 3840×2160 at 60 Hz/);
+  assert.equal((await check({ hdr: false })).status, 'warn'); // Always on, but SDR
+  assert.equal((await check({ hdr: false }, { hdrSetting: 'auto' })).status, 'ok'); // HDR films only
+  const noHdr = await check({}, { edid: () => null }); // no 'hdr' key: KWin can't do HDR here
+  assert.equal(noHdr.status, 'warn');
+  assert.match(noHdr.detail, /HDMI cable/);
+  assert.ok(!byId(await runHealthChecks(deps())).picture); // no kscreen-doctor: no check
 });

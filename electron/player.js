@@ -605,7 +605,7 @@ export class Player {
     const item = this.state?.item;
     if (!s || !item || !this.ui.matchRate) return;
     if (this.windowMode !== 'full' || !['movie', 'episode', 'file'].includes(item.kind)) return;
-    // Wayland session: HDR10/HLG films also switch the TV into HDR (same re-sync).
+    // HDR10/HLG films also switch the TV into HDR (same re-sync), unless it's on already.
     const hdr = this.ui.session === 'wayland' && s.settings.hdrOutput !== 'off' && /^(pq|hlg)$/.test(this.state.info?.gamma || '');
     const rate = s.settings.matchRate !== 'off';
     if (!rate && !hdr) return;
@@ -614,7 +614,7 @@ export class Player {
     this._rateKey = key;
     if (/^(pq|hlg)$/.test(this.state.info?.gamma || '')) {
       // Stream info: whether the TV went into HDR (and why not).
-      this.state.info.hdrOut = this.ui.session !== 'wayland' ? 'x11' : s.settings.hdrOutput === 'off' ? 'setting' : 'pending';
+      this.state.info.hdrOut = s.settings.hdrOutput === 'off' ? 'setting' : 'pending';
     }
     this.ui
       .matchRate({ fps: rate ? fps : null, hdr })
