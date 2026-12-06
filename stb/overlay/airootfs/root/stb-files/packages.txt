@@ -2,10 +2,10 @@
 # downloads them, plus every dependency, into an offline repo on the USB
 # stick) and by the installer.
 
-# Built for the Beelink SER9 (AMD Ryzen AI 7 H 350, Radeon 860M). Split
-# firmware: amdgpu (graphics, video decoding, HDMI), Intel (the AX200 Wi-Fi 6 and
-# Bluetooth card Beelink fits), Realtek (2.5G Ethernet), MediaTek (the MT7922 /
-# RZ616 card in other Radeon boxes: GMKtec K12, Minisforum).
+# Built for the Minisforum AI X1 Pro (AMD Ryzen AI 9 HX 370, Radeon 890M). Split
+# firmware: amdgpu (graphics, video decoding, HDMI), MediaTek (its MT7925 Wi-Fi 7
+# and Bluetooth 5.4 card), Realtek (its two RTL8125 2.5G Ethernet ports), Intel
+# (the AX200 card in other Radeon boxes: Beelink SER8 / SER9).
 base linux mkinitcpio amd-ucode sudo terminus-font
 linux-firmware-amdgpu linux-firmware-intel linux-firmware-realtek linux-firmware-mediatek
 
@@ -35,7 +35,7 @@ pacman-contrib jq curl
 
 # Bluetooth game controllers (Settings → Controllers). Drivers come from the
 # mainline kernel: Xbox One/Series pads over Bluetooth use hid-microsoft/hid-generic,
-# over USB xpad. The SER9's Bluetooth (Intel AX200) firmware is in linux-firmware-intel above.
+# over USB xpad. The AI X1 Pro's Bluetooth (MediaTek MT7925) firmware is in linux-firmware-mediatek above.
 bluez bluez-utils
 
 # Compressed swap in RAM (/etc/systemd/zram-generator.conf).

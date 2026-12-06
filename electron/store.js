@@ -204,7 +204,7 @@ export async function getSettings() {
       if (saved.logoSource === 'missing') delete saved.logoSource; // v3: official logos first
       saved.v3 = true;
     }
-    // v6: HDR on the TV always on (the Beelink SER9 box); was HDR films only.
+    // v6: HDR on the TV always on (the Minisforum AI X1 Pro box); was HDR films only.
     if (!saved.v6) {
       if (!saved.hdrOutput || saved.hdrOutput === 'auto') saved.hdrOutput = 'always';
       saved.v6 = true;

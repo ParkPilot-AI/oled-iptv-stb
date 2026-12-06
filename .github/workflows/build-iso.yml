@@ -101,4 +101,4 @@ jobs:
           fi
           gh release create "$TAG" "${assets[@]}" \
             --title "ONYX installer ISO ($TAG)" \
-            --latest --notes "Installed boxes: Settings → Update system. New install: $get Write it to a USB stick: sudo dd if=<file>.iso of=/dev/sdX bs=4M status=progress oflag=sync — then start the box from it (F7 for the boot menu on the Beelink SER9). See stb/README.md."
+            --latest --notes "Installed boxes: Settings → Update system. New install: $get Write it to a USB stick: sudo dd if=<file>.iso of=/dev/sdX bs=4M status=progress oflag=sync — then start the box from it (F7 for the boot menu on the Minisforum AI X1 Pro). See stb/README.md."

@@ -1,15 +1,15 @@
 # Changelog
 
-## 2.0.0 — built for the Beelink SER9
+## 2.0.0 — built for the Minisforum AI X1 Pro
 
-ONYX's box is now the **Beelink SER9** (AMD Ryzen AI 7 H 350, Radeon 860M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
+ONYX's box is now the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO. Other mini PCs with Radeon 780M/860M/890M graphics (Minisforum AI X1 Pro, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 - **Wayland only.** The Classic (X11) session, Settings → System → Display system and the fallback to Classic are gone. Updates remove Openbox, picom and Xorg from existing boxes.
   - If KWin can't start, the TV shows why and tries again every 30 seconds.
   - **Hold Back for 8 seconds** now resets the picture instead: KWin's saved screen settings are forgotten, HDR goes to *HDR films only* and the session restarts.
 - **HDR on the TV: Always on** is the new default (Settings → Picture → HDR on the TV: Always on · HDR films only · Off). It applies at once, and at every start.
 - **4K at 60 Hz** at start, even when KWin picks 4K at 24 or 30 Hz. Films still switch the refresh rate to match.
-- **AMD only.** The image installs `amd-ucode`, Mesa's Radeon VA-API driver (H.264, HEVC 10-bit and AV1 in hardware) and RADV, and the firmware for the SER9's Radeon, Intel AX200 Wi-Fi / Bluetooth and Realtek 2.5G Ethernet (plus MediaTek, for other 780M boxes). Intel graphics drivers, Intel HDR workarounds and the N100 sound firmware are no longer installed. KWin is on the ISO now (no download when first used).
+- **AMD only.** The image installs `amd-ucode`, Mesa's Radeon VA-API driver (H.264, HEVC 10-bit and AV1 in hardware) and RADV, and the firmware for the AI X1 Pro's Radeon, MediaTek Wi-Fi 7 / Bluetooth and Realtek 2.5G Ethernet (plus Intel, for the Beelink SER8 / SER9). Intel graphics drivers, Intel HDR workarounds and the N100 sound firmware are no longer installed. KWin is on the ISO now (no download when first used).
 - **Box health** checks the picture (4K at 60 Hz, HDR as set, and why not: TV input setting or cable) and warns when the graphics can't decode HEVC 10-bit (4K HDR films would stutter).
 - The keyboard layout chosen at install now applies in KWin too.
 

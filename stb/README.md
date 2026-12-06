@@ -1,6 +1,6 @@
 # ONYX set-top box (Arch Linux auto-installer)
 
-This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Beelink SER9** (AMD Ryzen AI 7 H 350, Radeon 860M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
+This kit builds a USB installer. It erases one of the mini PC's internal disks and installs a minimal Arch Linux system that boots straight into ONYX, with no desktop or login screen. It is built for the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1) and only installs what that box needs. Other mini PCs with Radeon 780M/860M/890M graphics (Minisforum AI X1 Pro, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
 
 **What the finished box runs**
 
@@ -12,7 +12,7 @@ This kit builds a USB installer. It erases one of the mini PC's internal disks a
 | Picture | 4K at 60 Hz with HDR on (Settings → Picture → HDR on the TV); films switch the refresh rate to match | `kscreen-doctor` sets the TV's mode, refresh rate and HDR |
 | Video | mpv (`gpu-next`) + Mesa `radeonsi` VA-API | Hardware decoding of H.264, HEVC 10-bit and AV1, including 4K HDR |
 | Audio | PipeWire, switched to the TV's HDMI output at login | Sound comes out of the TV |
-| Network | NetworkManager + wpa_supplicant (Intel AX200 Wi-Fi 6, 2.5G RTL8125 Ethernet), systemd-resolved | Boot doesn't wait for the network |
+| Network | NetworkManager + wpa_supplicant (MediaTek MT7925 Wi-Fi 7, 2 × 2.5G RTL8125 Ethernet), systemd-resolved | Boot doesn't wait for the network |
 | App | `/opt/oled-iptv`, restarted automatically if it exits or crashes | Behaves like an appliance |
 
 ---
@@ -32,13 +32,13 @@ sudo dd if=stb/out/oled-iptv-installer-*.iso of=/dev/sdX bs=4M status=progress o
 ```
 You can also use balenaEtcher.
 
-## 2. Prepare the Beelink SER9 BIOS (press Del at power-on)
+## 2. Prepare the Minisforum AI X1 Pro BIOS (press Del at power-on)
 
 - **Secure Boot:** Disabled (normally already off; check under *Security*).
 - **Boot mode:** UEFI.
 - *Optional:* the power-loss setting (*State After G3* / *AC Power Loss*: **Power On**), so the box starts by itself when power returns.
 
-Plug the TV into the **HDMI** port, and use the 2.5G Ethernet port for 4K streams. The SER9 has two M.2 2280 SSD slots (system and storage); with a second drive fitted, the installer asks which disk to erase.
+Plug the TV into the **HDMI 2.1** port, and use either 2.5G Ethernet port for 4K streams. With a second SSD fitted, the installer asks which disk to erase.
 
 ## 3. Install
 
@@ -81,7 +81,7 @@ Plug the dongle in **before** booting the installer. Scans can take up to 20 s.
 
 ## 6. Bluetooth controllers
 
-**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. The SER9's Bluetooth (Intel AX200) firmware comes from `linux-firmware-intel`; MediaTek cards (other 780M boxes) from `linux-firmware-mediatek`, Realtek USB adapters from `linux-firmware-realtek`.
+**Packages** (in `packages.txt`, so they're in the offline installer repo too): `bluez` and `bluez-utils`. Controller drivers are in the stock kernel: `xpad` (Xbox USB), `hid-microsoft`/`hid-playstation`/`hid-nintendo` and BlueZ's HID input for Bluetooth pads. The AI X1 Pro's Bluetooth (MediaTek MT7925) firmware comes from `linux-firmware-mediatek`; Intel cards (Beelink SER8 / SER9) from `linux-firmware-intel`, Realtek USB adapters from `linux-firmware-realtek`.
 
 **Service:** `bluetooth.service` is enabled. **BlueZ config:** `/etc/bluetooth/main.conf` is replaced with ours (BlueZ has no `main.conf.d` drop-ins): dual mode, fast reconnect, *JustWorksRepairing = always* (controllers that lost their pairing can re-pair), device privacy, and adapters power on automatically.
 

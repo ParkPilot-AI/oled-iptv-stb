@@ -282,7 +282,7 @@ export function createMockApi() {
     'app:info': () => ({
       version: '1.0.0-web',
       platform: 'web',
-      hardware: { model: 'Beelink SER9', cpu: 'AMD Ryzen AI 7 H 350 w/ Radeon 860M Graphics', threads: 16, memGb: 32, lowPower: false },
+      hardware: { model: 'Minisforum AI X1 Pro', cpu: 'AMD Ryzen AI 9 HX 370 w/ Radeon 890M', threads: 24, memGb: 32, lowPower: false },
       mpvPath: null,
       ytdlpPath: '/usr/bin/yt-dlp',
       dataDir: '(browser)',
