@@ -209,7 +209,7 @@ object Images {
         if (!file.exists()) {
             val c = Net.open(src)
             val bytes = try {
-                if (c.responseCode !in 200..299) return WebHost.text(c.responseCode, "Image unavailable")
+                if (c.responseCode !in 200..299) return WebHost.text(if (c.responseCode >= 400) c.responseCode else 502, "Image unavailable")
                 c.inputStream.use { it.readBytes() }
             } finally {
                 c.disconnect()

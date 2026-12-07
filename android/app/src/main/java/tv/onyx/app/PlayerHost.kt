@@ -111,13 +111,8 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
             .setTargetBufferBytes(192 * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
-        val sel = DefaultTrackSelector(ctx).apply {
-            // Let the TV / receiver take Dolby and DTS as they are (passthrough).
-            parameters = buildUponParameters()
-                .setTunnelingEnabled(false)
-                .setAllowAudioMixedChannelCountAdaptiveness(true)
-                .build()
-        }
+        val sel = DefaultTrackSelector(ctx)
+        sel.setParameters(sel.buildUponParameters().setTunnelingEnabled(false).setAllowAudioMixedChannelCountAdaptiveness(true).build())
         selector = sel
         val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
         val p = ExoPlayer.Builder(ctx, renderers)
@@ -201,16 +196,18 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
     private fun selectAudio(id: Int?) {
         val ref = id?.let { audioRefs[it] } ?: return
         val sel = selector ?: return
-        sel.parameters = sel.buildUponParameters()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-            .setOverrideForType(TrackSelectionOverride(ref.group.mediaTrackGroup, ref.index))
-            .build()
+        sel.setParameters(
+            sel.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setOverrideForType(TrackSelectionOverride(ref.group.mediaTrackGroup, ref.index))
+                .build(),
+        )
     }
 
     private fun selectSub(id: Int?) {
         val sel = selector ?: return
         val ref = id?.let { subRefs[it] }
-        sel.parameters = if (ref == null) {
+        val params = if (ref == null) {
             sel.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         } else {
             sel.buildUponParameters()
@@ -218,6 +215,7 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
                 .setOverrideForType(TrackSelectionOverride(ref.group.mediaTrackGroup, ref.index))
                 .build()
         }
+        sel.setParameters(params)
         if (ref == null) video.setCues(emptyList())
     }
 

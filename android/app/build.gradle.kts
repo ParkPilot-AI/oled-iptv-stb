@@ -7,8 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val pkg = groovy.json.JsonSlurper().parse(rootDir.resolve("../package.json")) as Map<*, *>
-val appVersion = pkg["version"] as String
+val appVersion = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(rootDir.resolve("../package.json").readText())!!.groupValues[1]
 // versionCode from the version: 2.1.3 → 20103 (+ CI build number, if any, for sideload updates).
 val code = appVersion.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
     .let { (it.getOrElse(0) { 0 } * 10000 + it.getOrElse(1) { 0 } * 100 + it.getOrElse(2) { 0 }) * 100 }
