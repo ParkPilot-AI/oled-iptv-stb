@@ -2519,6 +2519,18 @@ html.wl,
 html.wl body {
   background: transparent;
 }
+/* Android: the WebView's own focus ring (drawn in the app's accent colour) around
+   whatever has focus — the whole page when nothing in it does. ONYX draws its own. */
+html.android,
+html.android body,
+html.android #root,
+html.android :focus,
+html.android :focus-visible {
+  outline: none !important;
+}
+html.android {
+  -webkit-tap-highlight-color: transparent;
+}
 /* Wayland, full-screen video: the menus stay mapped but show nothing (the video and
    its overlay are what you see). */
 html.wl.video-full #root {
