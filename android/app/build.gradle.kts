@@ -22,7 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "tv.onyx.app"
-        minSdk = 28
+        // Android 7.1+: Fire OS 6 (older Fire TV Sticks) as well as the Shield.
+        minSdk = 25
         targetSdk = 35
         versionCode = code + buildNo
         versionName = appVersion
