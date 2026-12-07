@@ -39,7 +39,9 @@ export function writeJsonSync(file, data) {
 
 // ---------- secrets ----------
 // Electron >= 40 prefers the async safeStorage API; fall back to the sync one on older versions.
-const hasAsync = typeof safeStorage.encryptStringAsync === 'function';
+// On Linux the async API waits on Electron's key service, which can never answer without
+// a keyring (ONYX's own desktop session); the direct API answers at once there.
+const hasAsync = typeof safeStorage.encryptStringAsync === 'function' && process.platform !== 'linux';
 // Asking can hang for good on Linux when no keyring answers on D-Bus, so give up after
 // a few seconds (and remember: the answer doesn't change while ONYX runs).
 let securePromise = null;
@@ -64,7 +66,19 @@ async function decryptSecret(s) {
   if (!s) return '';
   if (s.enc !== 'safe') return Buffer.from(s.v, 'base64').toString('utf8');
   const buf = Buffer.from(s.v, 'base64');
-  return hasAsync ? (await safeStorage.decryptStringAsync(buf)).result : safeStorage.decryptString(buf);
+  try {
+    return await withTimeout(
+      Promise.resolve().then(async () => (hasAsync ? (await safeStorage.decryptStringAsync(buf)).result : safeStorage.decryptString(buf))),
+      6000
+    );
+  } catch {
+    throw new Error('ONYX couldn’t read the saved password. Edit the playlist and enter the password again.');
+  }
+}
+
+function withTimeout(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((_, reject) => (t = setTimeout(() => reject(new Error('timed out')), ms)))]).finally(() => clearTimeout(t));
 }
 
 // ---------- profiles ----------
