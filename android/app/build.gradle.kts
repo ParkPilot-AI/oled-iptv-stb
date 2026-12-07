@@ -70,6 +70,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-ui:$media3")
+    implementation("androidx.core:core:1.13.1")
 }
 
 tasks.register("checkWebBuild") {

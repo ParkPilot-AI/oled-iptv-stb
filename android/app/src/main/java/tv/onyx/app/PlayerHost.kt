@@ -174,6 +174,8 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
             }
             name == "aid" -> selectAudio((value as? Number)?.toInt())
             name == "sid" -> selectSub((value as? Number)?.toInt())
+            name == "sub-scale" -> video.setSubStyle(scale = (value as? Number)?.toFloat())
+            name == "sub-border-style" -> video.setSubStyle(box = value == "background-box")
             name.startsWith("video-margin-ratio-") -> video.setMargin(name.removePrefix("video-margin-ratio-"), (value as? Number)?.toFloat() ?: 0f)
             else -> {} // mpv-only options (audio device, subtitle style …)
         }

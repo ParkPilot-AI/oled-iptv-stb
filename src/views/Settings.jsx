@@ -382,6 +382,38 @@ function PhoneKeysRow({ saveTmdbKey, saveAiKey }) {
   );
 }
 
+/**
+ * Android: a newer ONYX APK (the release the CI publishes) — downloaded and handed
+ * to Android's installer, which asks to confirm.
+ */
+function AndroidUpdateRow({ version }) {
+  const [state, setStateLocal] = useState({ busy: '', latest: null, url: null });
+  const check = async () => {
+    setStateLocal({ busy: 'Checking…' });
+    try {
+      const r = await api.invoke('android:update:check');
+      setStateLocal({ busy: '', latest: r.latest, url: r.newer ? r.url : null });
+      if (!r.newer) toast(`ONYX ${version} is the newest`);
+    } catch (e) {
+      setStateLocal({ busy: '' });
+      toast(e.message || 'Couldn’t check for updates', 5000);
+    }
+  };
+  const install = async () => {
+    setStateLocal((s) => ({ ...s, busy: 'Downloading…' }));
+    try {
+      await api.invoke('android:update:install', { url: state.url });
+      setStateLocal((s) => ({ ...s, busy: '' }));
+    } catch (e) {
+      setStateLocal((s) => ({ ...s, busy: '' }));
+      toast(e.message || 'Update failed', 6000);
+    }
+  };
+  if (state.url)
+    return <Action label={`Install ONYX ${state.latest}`} value={state.busy || 'Download and install ›'} onSelect={() => !state.busy && install()} />;
+  return <Action label="Check for updates" value={state.busy || (state.latest ? 'Up to date' : '')} onSelect={() => !state.busy && check()} />;
+}
+
 function ButtonMappingRow() {
   const [open, setOpen] = useState(false);
   const n = useStore((s) => Object.keys(s.settings?.remoteLearned || {}).length + Object.keys(s.settings?.remoteLearnedKeys || {}).length);
@@ -423,16 +455,29 @@ function Action({ label, value, onSelect, danger }) {
   );
 }
 
-const TABS = [
-  { id: 'general', label: 'General' },
-  { id: 'picture', label: 'Picture' },
-  { id: 'sound', label: 'Sound' },
-  { id: 'subs', label: 'Subtitles' },
-  { id: 'controllers', label: 'Controllers' },
-  { id: 'library', label: 'Library' },
-  { id: 'system', label: 'System' },
-];
-const memory = { tab: 'general' };
+/**
+ * One short page per topic. Android (Shield, Fire TV): Quit instead of Power, and
+ * only what its player supports. The box also has Controllers (Bluetooth pairing).
+ */
+function tabsFor(info) {
+  const android = info?.platform === 'android';
+  return [
+    { id: 'theme', label: 'Theme' },
+    { id: 'playback', label: 'Playback' },
+    { id: 'parental', label: 'Parental' },
+    { id: 'image', label: 'Image' },
+    { id: 'output', label: 'Output' },
+    { id: 'listening', label: 'Listening' },
+    { id: 'subs', label: 'Subtitles' },
+    { id: 'playlist', label: 'Playlist' },
+    { id: 'artwork', label: 'Artwork' },
+    { id: 'ai', label: 'AI' },
+    ...(info?.updater ? [{ id: 'controllers', label: 'Controllers' }] : []),
+    { id: 'updates', label: 'Updates' },
+    { id: 'power', label: android ? 'Quit' : 'Power' },
+  ];
+}
+const memory = { tab: 'theme' };
 
 const PICTURE_RESET = {
   brightness: 0,
@@ -455,7 +500,10 @@ export function Settings() {
   const catalog = useStore((s) => s.catalog);
   const profiles = useStore((s) => s.profiles);
   const [info, setInfo] = useState(null);
-  const [tab, setTab] = useState(memory.tab);
+  const TABS = tabsFor(info);
+  const [tabState, setTab] = useState(memory.tab);
+  const tab = TABS.some((t) => t.id === tabState) ? tabState : TABS[0].id;
+  const android = info?.platform === 'android';
   const body = useRef(null);
   useEffect(() => {
     api.invoke('app:info').then(setInfo);
@@ -499,220 +547,221 @@ export function Settings() {
   const C = (label, k) => <Cycle label={label} k={k} settings={settings} update={update} />;
   const ms = (v) => (v === 0 ? 'In sync' : `${v > 0 ? '+' : ''}${v} ms`);
 
+  const col = (children, group = 'settings-a') => (
+    <div className="settings-col" data-focus-group={group} data-focus-trap="down">
+      {children}
+    </div>
+  );
+
   const pages = {
-    general: (
+    theme: col(
       <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          <h2>Playback</h2>
-          {C('Live stream format', 'liveFormat')}
-          {C('Hide on-screen controls after', 'osdTimeoutSec')}
-          {C('Screensaver when paused', 'screensaverMin')}
-          <Toggle label="Back keeps live TV playing in a corner" on={settings.pipOnBack !== false} onChange={(on) => update({ pipOnBack: on })} />
-          <h2>Parental</h2>
-          {!viewer?.kids && <AdultRows settings={settings} />}
-          <h2>Profiles</h2>
-          <ProfileRows />
-          <TextField
-            label="Custom mpv path"
-            value={settings.mpvPath}
-            onChange={(v) => update({ mpvPath: v })}
-            placeholder={info?.mpvPath ? `Using ${info.mpvPath}` : 'mpv not found'}
-          />
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <h2>Screen</h2>
-          {C('Screen fit: menus', 'overscan')}
-          {C('Screen fit: player', 'osdOverscan')}
-          {C('Theme', 'theme')}
-          {C('Start in fullscreen', 'startFullscreen')}
-          <Action label="Toggle fullscreen now" onSelect={() => api.invoke('app:toggleFullscreen')} />
-          <h2>Menu</h2>
-          <RemoteButtonsRow />
-          <ButtonMappingRow />
-          <Toggle
-            label="Duplicate titles: best quality only"
-            on={settings.dedupe !== false}
-            onChange={(on) => update({ dedupe: on }).then(() => refreshView())}
-          />
-          <Toggle label="Button hints" on={settings.showHints !== false} onChange={(on) => update({ showHints: on })} />
-          <Toggle label="Navigation sounds" on={settings.uiSounds !== false} onChange={(on) => update({ uiSounds: on })} />
-          <Toggle label="Controller rumble" on={settings.rumble !== false} onChange={(on) => update({ rumble: on })} />
-        </div>
+        <h2>Theme</h2>
+        {C('Theme', 'theme')}
+        {C('Screen fit: menus', 'overscan')}
+        {C('Screen fit: player', 'osdOverscan')}
+        <InfoRow label="Screen" value={screenFit()} />
+        <Toggle label="Button hints" on={settings.showHints !== false} onChange={(on) => update({ showHints: on })} />
+        <Toggle label="Navigation sounds" on={settings.uiSounds !== false} onChange={(on) => update({ uiSounds: on })} />
       </>
     ),
-    picture: (
+    playback: col(
       <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          <h2>Adjustments</h2>
-          <Slider label="Brightness" k="brightness" settings={settings} update={update} />
-          <Slider label="Contrast" k="contrast" settings={settings} update={update} />
-          <Slider label="Colour" k="saturation" settings={settings} update={update} />
-          <Slider label="Gamma" k="gamma" settings={settings} update={update} />
-          <Action label="Reset picture settings" onSelect={() => update(PICTURE_RESET).then(() => toast('Picture settings reset'))} />
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <h2>Image</h2>
-          {C('Aspect ratio', 'aspect')}
-          {C('Upscaling', 'upscaling')}
-          {C('Debanding', 'deband')}
-          {C('HDR to SDR', 'toneMapping')}
-          {C('HDR brightness', 'hdrPeak')}
-          {info?.updater && C('Match frame rate', 'matchRate')}
-          {info?.updater && C('HDR on the TV', 'hdrOutput')}
-          {C('Deinterlacing', 'deinterlace')}
-          {C('Hardware decoding', 'hwdec')}
-          {C('Playback quality', 'maxQuality')}
-        </div>
+        <h2>Playback</h2>
+        {C('Playback quality', 'maxQuality')}
+        <Toggle
+          label="Duplicate titles: best quality only"
+          on={settings.dedupe !== false}
+          onChange={(on) => update({ dedupe: on }).then(() => refreshView())}
+        />
+        {C('Live stream format', 'liveFormat')}
+        {C('Hide on-screen controls after', 'osdTimeoutSec')}
+        {C('Screensaver when paused', 'screensaverMin')}
+        <Toggle label="Back keeps live TV playing in a corner" on={settings.pipOnBack !== false} onChange={(on) => update({ pipOnBack: on })} />
+        {info?.updater && (
+          <>
+            <RemoteButtonsRow />
+            <ButtonMappingRow />
+          </>
+        )}
       </>
     ),
-    sound: (
+    parental: col(
       <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          <h2>Output</h2>
-          <AudioOutputRow settings={settings} update={update} />
-          {C('Speakers', 'speakers')}
-          {C('Dolby / DTS passthrough', 'passthrough')}
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <h2>Listening</h2>
-          {C('Audio language', 'audioLang')}
-          {C('Volume levelling', 'nightMode')}
-          <Slider label="Lip-sync delay" k="audioDelayMs" settings={settings} update={update} min={-500} max={500} step={25} format={ms} />
-        </div>
+        <h2>Parental</h2>
+        {!viewer?.kids && <AdultRows settings={settings} />}
+        <h2>Who's watching</h2>
+        <ProfileRows />
       </>
     ),
-    subs: (
+    image: col(
       <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          <h2>Subtitles</h2>
-          <Toggle label="Subtitles" on={settings.subMode === 'on'} onChange={(on) => update({ subMode: on ? 'on' : 'off' })} />
-          {C('Preferred language', 'subLang')}
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <h2>Appearance</h2>
-          {C('Size', 'subSize')}
-          {C('Background', 'subBackground')}
-        </div>
+        <h2>Image</h2>
+        {(info?.updater || android) && C('Match frame rate', 'matchRate')}
+        {info?.updater && C('HDR on the TV', 'hdrOutput')}
+        {!android && (
+          <>
+            {C('Aspect ratio', 'aspect')}
+            {C('Upscaling', 'upscaling')}
+            {C('Debanding', 'deband')}
+            {C('HDR to SDR', 'toneMapping')}
+            {C('HDR brightness', 'hdrPeak')}
+            {C('Deinterlacing', 'deinterlace')}
+            {C('Hardware decoding', 'hwdec')}
+            <Action label="Reset picture settings" onSelect={() => update(PICTURE_RESET).then(() => toast('Picture settings reset'))} />
+          </>
+        )}
+        {android && <InfoRow label="HDR" value="HDR10, HLG and Dolby Vision go to the TV as they are" />}
+      </>
+    ),
+    output: col(
+      <>
+        <h2>Output</h2>
+        {android ? (
+          <InfoRow label="Sound" value="Through this device’s own sound settings · Dolby and DTS go to the TV or receiver as they are" />
+        ) : (
+          <>
+            <AudioOutputRow settings={settings} update={update} />
+            {C('Speakers', 'speakers')}
+            {C('Dolby / DTS passthrough', 'passthrough')}
+          </>
+        )}
+      </>
+    ),
+    listening: col(
+      <>
+        <h2>Listening</h2>
+        {C('Audio language', 'audioLang')}
+        {!android && (
+          <>
+            {C('Volume levelling', 'nightMode')}
+            <Slider label="Lip-sync delay" k="audioDelayMs" settings={settings} update={update} min={-500} max={500} step={25} format={ms} />
+          </>
+        )}
+      </>
+    ),
+    subs: col(
+      <>
+        <h2>Subtitles</h2>
+        <Toggle label="Subtitles" on={settings.subMode === 'on'} onChange={(on) => update({ subMode: on ? 'on' : 'off' })} />
+        {C('Preferred language', 'subLang')}
+        {C('Size', 'subSize')}
+        {C('Background', 'subBackground')}
+      </>
+    ),
+    playlist: col(
+      <>
+        <h2>Playlist · {profile?.name}</h2>
+        <Action label="Switch or edit playlists" onSelect={() => setState({ boot: 'login' })} />
+        <Action
+          label="Refresh channels & library now"
+          value={catalog ? `Updated ${new Date(catalog.fetchedAt).toLocaleString()}` : ''}
+          onSelect={() => activateProfile(pid, { force: true })}
+        />
+        <Action
+          label="Refresh TV guide now"
+          value={job.busy.epg ? 'Refreshing…' : epgStatus}
+          onSelect={() =>
+            job.run('epg', async () => {
+              const r = await loadEpg(pid, true);
+              if (!r.ok) throw new Error(`Guide refresh failed: ${r.error}`);
+              toast('Guide refreshed');
+            })
+          }
+        />
+        {C('Auto-refresh library', 'catalogTtlHours')}
+        {C('Auto-refresh guide', 'epgTtlHours')}
+        <SyncRow />
+        <Action
+          label="Clear cached data & images"
+          value={job.busy.clear ? 'Clearing…' : ''}
+          onSelect={() =>
+            job.run('clear', async () => {
+              if (
+                !(await confirmDialog({
+                  title: 'Clear caches?',
+                  message: 'Channel lists, guide data and posters will be downloaded again.',
+                  confirmLabel: 'Clear',
+                  danger: true,
+                }))
+              )
+                return;
+              toast('Clearing…');
+              await api.invoke('cache:clear', { profileId: pid });
+              activateProfile(getState().profileId, { force: true });
+            })
+          }
+        />
+      </>
+    ),
+    artwork: col(
+      <>
+        <h2>Artwork</h2>
+        <TextField label="TMDB API key" value={settings.tmdbKey || ''} mask onChange={saveTmdbKey} placeholder="Free at themoviedb.org → Settings → API" />
+        <PhoneKeysRow saveTmdbKey={saveTmdbKey} saveAiKey={saveAiKey} />
+        {C('Movie & series artwork', 'artSource')}
+        {C('Channel logos', 'logoSource')}
+        {!android && C('Trailers', 'trailers')}
+        <Action
+          label="Re-match channel logos now"
+          value={job.busy.logos ? 'Matching…' : ''}
+          onSelect={() =>
+            job.run('logos', async () => {
+              toast('Matching channel logos…');
+              const r = await api.invoke('art:refreshLogos', { profileId: pid });
+              if (!r) throw new Error("Couldn't update channel logos (check the connection)");
+              toast(`Channel logos updated · ${r.hits.toLocaleString()} of ${r.total.toLocaleString()} matched`);
+            })
+          }
+        />
+        <p className="credits-note">
+          Movie and TV artwork from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Channel logos from tv-logo/tv-logos
+          (github.com/tv-logo/tv-logos, for personal use) and the iptv-org open database.
+        </p>
+      </>
+    ),
+    ai: col(
+      <>
+        <h2>AI (Claude)</h2>
+        <TextField label="Anthropic API key" value={settings.aiKey || ''} mask onChange={saveAiKey} placeholder="console.anthropic.com → API keys" />
+        <PhoneKeysRow saveTmdbKey={saveTmdbKey} saveAiKey={saveAiKey} />
+        {settings.aiKey && <Toggle label="English titles, AI search & picks" on={settings.ai !== false} onChange={(v) => update({ ai: v })} />}
+        <p className="credits-note">
+          Film and series names and descriptions in British English, search suggestions as you type, and a “Picked For You” row on Home. Uses your own Anthropic
+          API key (pay-as-you-go; results are cached). Titles you watch and favourite are sent to Anthropic to make picks.
+        </p>
       </>
     ),
     controllers: <ControllerSettings />,
-    library: (
+    updates: col(
       <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          <h2>Playlist · {profile?.name}</h2>
-          <Action label="Switch or edit playlists" onSelect={() => setState({ boot: 'login' })} />
-          <Action
-            label="Refresh channels & library now"
-            value={catalog ? `Updated ${new Date(catalog.fetchedAt).toLocaleString()}` : ''}
-            onSelect={() => activateProfile(pid, { force: true })}
-          />
-          <Action
-            label="Refresh TV guide now"
-            value={job.busy.epg ? 'Refreshing…' : epgStatus}
-            onSelect={() =>
-              job.run('epg', async () => {
-                const r = await loadEpg(pid, true);
-                if (!r.ok) throw new Error(`Guide refresh failed: ${r.error}`);
-                toast('Guide refreshed');
-              })
-            }
-          />
-          {C('Auto-refresh library', 'catalogTtlHours')}
-          {C('Auto-refresh guide', 'epgTtlHours')}
-          <Action
-            label="Clear cached data & images"
-            value={job.busy.clear ? 'Clearing…' : ''}
-            onSelect={() =>
-              job.run('clear', async () => {
-                if (
-                  !(await confirmDialog({
-                    title: 'Clear caches?',
-                    message: 'Channel lists, guide data and posters will be downloaded again.',
-                    confirmLabel: 'Clear',
-                    danger: true,
-                  }))
-                )
-                  return;
-                toast('Clearing…');
-                await api.invoke('cache:clear', { profileId: pid });
-                activateProfile(getState().profileId, { force: true });
-              })
-            }
-          />
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <SyncRow />
-          <h2>Artwork</h2>
-          <TextField label="TMDB API key" value={settings.tmdbKey || ''} mask onChange={saveTmdbKey} placeholder="Free at themoviedb.org → Settings → API" />
-          <PhoneKeysRow saveTmdbKey={saveTmdbKey} saveAiKey={saveAiKey} />
-          {C('Movie & series artwork', 'artSource')}
-          {C('Channel logos', 'logoSource')}
-          {C('Trailers', 'trailers')}
-          <Action
-            label="Re-match channel logos now"
-            value={job.busy.logos ? 'Matching…' : ''}
-            onSelect={() =>
-              job.run('logos', async () => {
-                toast('Matching channel logos…');
-                const r = await api.invoke('art:refreshLogos', { profileId: pid });
-                if (!r) throw new Error("Couldn't update channel logos (check the connection)");
-                toast(`Channel logos updated · ${r.hits.toLocaleString()} of ${r.total.toLocaleString()} matched`);
-              })
-            }
-          />
-          <h2>AI (Claude)</h2>
-          <TextField label="Anthropic API key" value={settings.aiKey || ''} mask onChange={saveAiKey} placeholder="console.anthropic.com → API keys" />
-          {settings.aiKey && <Toggle label="English titles, AI search & picks" on={settings.ai !== false} onChange={(v) => update({ ai: v })} />}
-          <p className="credits-note">
-            Film and series names and descriptions in British English, search suggestions as you type, and a “Picked For You” row on Home. Uses your own
-            Anthropic API key (pay-as-you-go; results are cached). Titles you watch and favourite are sent to Anthropic to make picks.
-          </p>
-          <p className="credits-note">
-            Movie and TV artwork from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Channel logos from tv-logo/tv-logos
-            (github.com/tv-logo/tv-logos, for personal use) and the iptv-org open database.
-          </p>
-        </div>
+        <h2>Updates</h2>
+        <InfoRow label="Version" value={info ? `${info.version}${info.build ? ` · build ${info.build}` : ''}` : ''} />
+        {android && <AndroidUpdateRow version={info?.version} />}
+        {info?.updater && (
+          <>
+            <UpdateRow />
+            <ProvisionRow />
+            <NetworkRow />
+            <HealthRow />
+          </>
+        )}
       </>
     ),
-    system: (
-      <>
-        <div className="settings-col" data-focus-group="settings-a" data-focus-trap="down">
-          {info?.updater && (
-            <>
-              <h2>Box</h2>
-              <NetworkRow />
-              <UpdateRow />
-              <ProvisionRow />
-              <HealthRow />
-            </>
-          )}
+    power: col(
+      android ? (
+        <>
+          <h2>Quit</h2>
+          <Action label="Quit ONYX" value="Back to the home screen" danger onSelect={() => api.invoke('app:quit')} />
+        </>
+      ) : (
+        <>
           <h2>Power</h2>
           <Action label="Sleep" value="Stops playback, screen off · any key wakes" onSelect={() => sleep()} />
           {info?.updater && <Action label="Restart" value="Reboot the box" onSelect={() => reboot()} />}
           <Action label="Power Off" danger onSelect={() => powerOff()} />
-        </div>
-        <div className="settings-col" data-focus-group="settings-b" data-focus-trap="down">
-          <h2>About ONYX</h2>
-          <InfoRow label="Version" value={info ? `${info.version}${info.build ? ` · build ${info.build}` : ''} · ${info.platform}` : ''} />
-          <InfoRow label="Screen" value={screenFit()} />
-          {info?.hardware?.cpu && (
-            <InfoRow
-              label="This box"
-              value={[
-                info.hardware.model,
-                info.hardware.cpu,
-                info.hardware.memGb ? `${info.hardware.memGb} GB` : null,
-                info.hardware.lowPower ? 'low-power tuning on' : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            />
-          )}
-          <InfoRow label="mpv" value={info?.mpvPath || 'Not found — see README'} />
-          <InfoRow label="yt-dlp (trailers)" value={info ? info.ytdlpPath || 'yt-dlp not found' : ''} />
-          <InfoRow label="Credential storage" value={profiles.secureStorage ? 'OS keystore (encrypted)' : 'Obfuscated (no keystore)'} />
-        </div>
-      </>
+        </>
+      )
     ),
   };
 

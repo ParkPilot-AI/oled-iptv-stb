@@ -6,7 +6,9 @@ import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
+import android.graphics.Color
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 
 /**
@@ -39,6 +41,23 @@ class VideoLayer(context: Context) : FrameLayout(context) {
     }
 
     fun setCues(cues: List<Cue>) = subtitles.setCues(cues)
+
+    /** Settings → Subtitles: size (mpv's sub-scale) and a box behind the text or an outline. */
+    fun setSubStyle(scale: Float? = null, box: Boolean? = null) {
+        scale?.let { subtitles.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f * it.coerceIn(0.5f, 2.5f)) }
+        box?.let {
+            subtitles.setStyle(
+                CaptionStyleCompat(
+                    Color.WHITE,
+                    if (it) Color.argb(0xB3, 0, 0, 0) else Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    if (it) CaptionStyleCompat.EDGE_TYPE_NONE else CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                    Color.BLACK,
+                    null,
+                ),
+            )
+        }
+    }
 
     /** One side of the mpv-style margins (0..1 of the screen). */
     fun setMargin(side: String, ratio: Float) {
