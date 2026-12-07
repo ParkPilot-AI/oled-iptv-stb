@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.0
+
+- **Settings in seven groups**: General (theme, playback), Picture, Sound (output, listening), Subtitles, Library (playlist, artwork, AI), Parental and System (updates, power). The box also keeps Controllers.
+- **The power menu is Sleep or Quit** — from Settings → System and from Back on the first screen. Quit closes ONYX (on the box it starts again by itself); there's no power off or restart in the menus any more.
+
 ## 2.3.1
 
 - **Android: the amber border around the player is gone.** It was the system's focus ring in the app's accent colour; the pages no longer draw it and the app no longer has an amber accent for Android to use.

@@ -460,22 +460,23 @@ export async function reboot() {
   }
 }
 
-/** "Power Off": shuts the set-top box down (closes the app on a normal PC). */
+/** The power menu (Back on the first screen, the power button): Sleep or Quit. */
 export async function powerOff() {
-  const info = await api.invoke('app:info').catch(() => ({}));
-  const box = !!info?.updater;
   const ok = await confirmDialog({
-    title: 'Power off?',
-    message: box ? 'The box will shut down. Press its power button to turn it back on.' : 'ONYX will close.',
-    confirmLabel: 'Power Off',
+    title: 'Sleep or quit?',
+    message: 'Sleep stops playback and turns the picture off (any button wakes it). Quit closes ONYX.',
+    confirmLabel: 'Quit',
     altLabel: 'Sleep',
-    danger: true,
   });
   if (ok === 'alt') return sleep();
-  if (!ok) return;
+  if (ok) return quitApp();
+}
+
+/** Close ONYX (on the set-top box it starts again by itself). */
+export async function quitApp() {
   try {
-    await api.invoke('system:poweroff');
+    await api.invoke('app:quit');
   } catch (e) {
-    toast(`Couldn't power off: ${e.message}`, 6000);
+    toast(`Couldn't quit: ${e.message}`, 6000);
   }
 }

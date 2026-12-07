@@ -299,9 +299,9 @@ try {
     await main.waitForTimeout(1200);
     await shot(main, '4-settings');
     for (const [i, name] of [
-      [3, 'image'],
-      [10, 'updates'],
-      [11, 'quit'],
+      [1, 'picture'],
+      [4, 'library'],
+      [6, 'system'],
     ]) {
       await main.evaluate(() => document.querySelector('.pill-tabs button, .pill-tabs .pill, [data-focus-group=settings-tabs] .focusable')?.focus());
       for (let k = 0; k < i; k++) await main.keyboard.press('ArrowRight');
