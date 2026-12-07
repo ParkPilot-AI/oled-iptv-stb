@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+
+- **Android: the amber border around the player is gone.** It was the system's focus ring in the app's accent colour; the pages no longer draw it and the app no longer has an amber accent for Android to use.
+
 ## 2.3.0
 
 - **Simpler Settings**: one short page per topic — Theme, Playback, Parental, Image, Output, Listening, Subtitles, Playlist, Artwork, AI, Updates and Quit (Power on the box, which also keeps Controllers for Bluetooth pairing).

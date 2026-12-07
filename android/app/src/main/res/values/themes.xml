@@ -4,6 +4,8 @@
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowAnimationStyle">@null</item>
-        <item name="android:colorAccent">#F59E0B</item>
+        <!-- Not amber: Android and the WebView draw focus with the accent colour; ONYX
+             shows focus itself. -->
+        <item name="android:colorAccent">@android:color/transparent</item>
     </style>
 </resources>
