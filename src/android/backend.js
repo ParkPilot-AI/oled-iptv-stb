@@ -267,7 +267,9 @@ window.__onyxServe = async (id, channel, arg) => {
 
 // Leaving the app (Home button): save where the film got to.
 window.__onyxPause = () => {
-  if (player.state && !player.state.paused && player.state.kind !== 'live') player.command({ type: 'toggle-pause' }).catch(() => {});
+  const st = player.state;
+  if (st?.kind === 'live') player.stop({ reason: 'background' }).catch(() => {});
+  else if (st && !st.paused) player.command({ type: 'toggle-pause' }).catch(() => {});
   store.flushDocs?.();
 };
 window.__onyxStop = () => player.stop({ reason: 'user' });

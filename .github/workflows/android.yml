@@ -104,3 +104,11 @@ jobs:
           else
             gh release create "$tag" "${{ steps.apk.outputs.file }}" --title "ONYX for Android TV ${{ steps.apk.outputs.version }}" --notes "$notes" --latest=false
           fi
+          # A fixed address for the Shield's Downloader app: …/releases/download/android/ONYX.apk
+          cp "${{ steps.apk.outputs.file }}" out/ONYX.apk
+          if gh release view android >/dev/null 2>&1; then
+            gh release upload android out/ONYX.apk --clobber
+            gh release edit android --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --latest=false
+          else
+            gh release create android out/ONYX.apk --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --notes "$notes Always the newest build." --latest=false
+          fi

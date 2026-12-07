@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — ONYX for Android TV (NVIDIA Shield)
+
+- **New: an Android TV app**, built for the NVIDIA Shield (Pro). Same menus as the box: profiles and "Who's watching?", Home, Live TV with the TV guide, Films, Series, search, favourites and Continue Watching, plus the player overlay with audio and subtitle choice.
+  - Video plays in Media3 ExoPlayer: hardware decoding, HDR10 and Dolby Vision to the TV, Dolby and DTS passed to the TV or receiver, and the TV's refresh rate matched to each film.
+  - Remote, Shield controller and TV remote (HDMI-CEC) buttons work as on the box. Volume stays with the Shield.
+  - Install: on the Shield, open the Downloader app and enter `github.com/ParkPilot-AI/oled-iptv-stb/releases/download/android/ONYX.apk`. New builds install over the old one.
+  - Not in this version: trailers, downloads and phone login, and the box-only settings (updates, Wi-Fi, Bluetooth, button mapping, Box health, screen fit).
+- Developers: `npm run build:android` builds the UI into `android/`; the Gradle app is in `android/`. `scripts/android-sim.mjs` checks the Android UI in Chromium with a pretend native side.
+
 ## 2.0.0 — built for the Minisforum AI X1 Pro
 
 ONYX's box is now the **Minisforum AI X1 Pro** (AMD Ryzen AI 9 HX 370, Radeon 890M, HDMI 2.1), and it always runs on Wayland with HDR. Install it from the new ISO. Other mini PCs with Radeon 780M/860M/890M graphics (Beelink SER8 / SER9, GMKtec K12, Minisforum UM870 Slim / UM890 Pro) work too.
