@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+- **Android: no more border around the screen.** Android TV drew its own focus highlight around the whole menus and player overlay; ONYX shows focus itself, so it's off now.
+
 ## 2.2.0
 
 - **Paste API keys from your phone**: Settings → Library → **Paste API keys from your phone** shows a QR code. Scan it on a phone on the same Wi-Fi, paste the TMDB and/or Anthropic key there and press Send: the TV checks the keys and saves them. No more typing long keys with the remote.
