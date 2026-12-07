@@ -3,7 +3,7 @@ name: Linux desktop package (Arch / Omarchy)
 # ONYX for Arch Linux desktops: the Electron app (electron-builder --linux dir)
 # packaged with makepkg (linux/arch/PKGBUILD). Every build is an artifact; builds
 # of main are published as the release "linux" (never "latest": the set-top box's
-# updater uses the latest release). Install: sudo pacman -U <url of onyx-tv.pkg.tar.zst>
+# updater uses the latest release). Install: download onyx-tv.pkg.tar.zst, then sudo pacman -U it
 
 on:
   push:
@@ -67,7 +67,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           title="ONYX for Arch Linux (newest: ${{ steps.pkg.outputs.version }})"
-          notes="ONYX for Arch Linux desktops (Omarchy / Hyprland and others). Install or update: sudo pacman -U https://github.com/${{ github.repository }}/releases/download/linux/onyx-tv.pkg.tar.zst"
+          notes="ONYX for Arch Linux desktops (Omarchy / Hyprland and others). Install or update: curl -LO https://github.com/${{ github.repository }}/releases/download/linux/onyx-tv.pkg.tar.zst && sudo pacman -U onyx-tv.pkg.tar.zst"
           if gh release view linux >/dev/null 2>&1; then
             gh release upload linux "${{ steps.pkg.outputs.file }}" out/onyx-tv.pkg.tar.zst --clobber
             gh release edit linux --title "$title" --notes "$notes" --latest=false

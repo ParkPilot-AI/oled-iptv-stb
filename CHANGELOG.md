@@ -1,12 +1,16 @@
 # Changelog
 
+## 2.5.1
+
+- **Linux desktop: ONYX no longer sticks on "Starting…".** It waited for a password keyring that isn't there in ONYX's own session. It now keeps logins the same way as the box, and stops waiting for a keyring after a few seconds anywhere.
+- Install notes: download the package first, then `sudo pacman -U onyx-tv.pkg.tar.zst` (pacman won't install an unsigned package straight from a URL).
+
 ## 2.5.0
 
 - **ONYX for Arch Linux desktops (Omarchy and others)**: an Arch package (`onyx-tv`). It installs two ways to start ONYX:
   - **ONYX TV** on the login screen: ONYX full screen on the TV, like the set-top box. It has HDR, 4K at 60 Hz and frame-rate matching. A laptop's own screen goes off while a TV is connected. Quitting ONYX goes back to the login screen.
   - **ONYX** in the app launcher: ONYX in a window on your desktop, full screen by itself on Hyprland. This way there's no HDR.
-  - Install or update: `sudo pacman -U https://github.com/ParkPilot-AI/oled-iptv-stb/releases/download/linux/onyx-tv.pkg.tar.zst`
-- On a laptop, picture settings (HDR, frame rate) now apply to the TV, not the laptop's built-in screen.
+  - On a laptop, picture settings (HDR, frame rate) now apply to the TV, not the laptop's built-in screen.
 
 ## 2.4.0
 

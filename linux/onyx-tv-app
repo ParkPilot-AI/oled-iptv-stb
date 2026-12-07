@@ -20,4 +20,5 @@ fi
 
 # The window rules and the see-through menus are the set-top box's Wayland mode.
 export ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
-exec /opt/onyx-tv/oled-iptv-player --ozone-platform=wayland "$@" >"$state/onyx.log" 2>&1
+# ONYX's KWin has its own D-Bus with no keyring on it: keep secrets the box's way.
+exec /opt/onyx-tv/oled-iptv-player --ozone-platform=wayland --password-store=basic "$@" >"$state/onyx.log" 2>&1
