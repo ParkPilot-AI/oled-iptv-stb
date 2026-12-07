@@ -6,3 +6,12 @@ resources/mpv/win/*
 resources/mpv/linux/*
 !resources/mpv/**/README.md
 stb/out/
+
+# Android: the web build copied into the app, and Gradle output
+android/app/src/main/assets/web/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

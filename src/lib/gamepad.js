@@ -87,6 +87,8 @@ let running = false;
  */
 export function startGamepadNav({ enabled = () => true, target = window } = {}) {
   if (running || typeof window === 'undefined' || !navigator.getGamepads) return () => {};
+  // Android: controllers' buttons arrive as key presses from the native side.
+  if (window.iptv?.platform === 'android') return () => {};
   running = true;
   const states = new Map(); // pad index → key state
   let raf = 0;

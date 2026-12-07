@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build:demo": "vite build --mode demo"
+    "build:demo": "vite build --mode demo",
+    "build:android": "vite build --mode android"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

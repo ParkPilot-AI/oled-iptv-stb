@@ -1,0 +1,273 @@
+// ONYX's back end on Android (NVIDIA Shield): the same modules the desktop app runs
+// in Electron's main process (electron/*.js: Xtream client, catalogue + TV guide,
+// profiles, favourites, progress, the player session), running in the main page,
+// with Node and Electron APIs replaced by small shims (src/android/shims) and the
+// native side (window.OnyxNative): files, the network proxy, Keystore, and the
+// video player (Media3 ExoPlayer, driven through src/android/mpv.js).
+import './globals.js';
+import * as store from '../../electron/store.js';
+import * as catalog from '../../electron/catalog.js';
+import { authenticate, normalizeServer } from '../../electron/xtream.js';
+import { Player } from '../../electron/player.js';
+import * as ai from '../../electron/ai.js';
+import { getArtwork, testTmdbKey, clearArtworkCache } from '../../electron/artwork.js';
+import * as adult from '../../electron/adult.js';
+import * as viewers from '../../electron/viewers.js';
+import { createSyncTracker } from '../../electron/sync.js';
+import * as discover from '../../electron/discover.js';
+import { holeFor, videoMargins } from '../../electron/pip.js';
+import { readHardware } from './hardware.js';
+
+const N = window.OnyxNative;
+
+// ---------- events to the pages ----------
+const listeners = new Map(); // channel → Set(cb), this (main) page
+export function on(channel, cb) {
+  if (!listeners.has(channel)) listeners.set(channel, new Set());
+  listeners.get(channel).add(cb);
+  return () => listeners.get(channel)?.delete(cb);
+}
+export function sendMain(channel, data) {
+  for (const cb of listeners.get(channel) || []) {
+    try {
+      cb(data);
+    } catch (e) {
+      console.error(`[${channel}]`, e);
+    }
+  }
+}
+const toOsd = (channel, data) => N.toOsd(channel, JSON.stringify(data ?? null));
+
+// ---------- player ----------
+const display = () => ({ bounds: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }, scaleFactor: 1 });
+
+const player = new Player({
+  resourcesPath: '',
+  // The video is a native surface below the (see-through) pages, like mpv below
+  // KWin's windows on the box: the same "video margins" place it.
+  session: 'wayland',
+  matchRate: async ({ fps, hdr }) => JSON.parse(N.matchRate(fps || 0, !!hdr) || 'null'),
+  restoreRate: async () => N.restoreRate(),
+  videoMargins: (mode) => videoMargins(holeFor(mode, display())),
+  pipGeometry: () => '',
+  windowed(mode, item) {
+    N.showOsd(false);
+    sendMain('player:window', { mode, item, hole: holeFor(mode, display()) });
+  },
+  showOsd() {
+    sendMain('player:window', { mode: 'full' });
+    N.showOsd(true);
+  },
+  hideOsd() {
+    N.showOsd(false);
+  },
+  toOsd,
+  onClosed(summary) {
+    sendMain('player:closed', summary);
+  },
+});
+
+// Remote buttons the page never gets as keys (native side): to the player overlay
+// while a video is full screen, otherwise to the menus.
+window.__onyxRemote = (ev) => {
+  if (player.active && player.windowMode === 'full') toOsd('player:key', ev.key);
+  else sendMain('remote:key', ev);
+};
+
+// ---------- background sync ("Updating…") ----------
+const sync = createSyncTracker((ch, data) => sendMain(ch, data));
+catalog.setSyncTracker(sync);
+
+const activeViewerObj = async () => {
+  const db = await store.loadViewers();
+  return db.list?.find?.((v) => v.id === db.activeId) || null;
+};
+const unsupported = () => {
+  throw new Error('Not available on Android');
+};
+const LIVE_KEYS = new Set(['subMode', 'subLang', 'subSize', 'subColor', 'subBg', 'audioLang', 'audioDevice']);
+
+const handlers = {
+  'app:info': async () => ({
+    version: N.version(),
+    platform: 'android',
+    build: null,
+    updater: false,
+    dataDir: store.dataDir(),
+    hardware: readHardware(),
+    session: 'android',
+  }),
+  'app:quit': () => N.exit(),
+  'app:restart': () => location.reload(),
+  'system:poweroff': () => N.exit(),
+
+  'profiles:list': () => store.listProfiles(),
+  'profiles:save': async (p) => {
+    const server = normalizeServer(p.server);
+    let password = p.password;
+    if (!password && p.id) password = (await store.getCredentials(p.id)).password;
+    const auth = await authenticate({ server, username: p.username, password });
+    const saved = await store.saveProfile({ ...p, server });
+    return { profile: saved, auth };
+  },
+  'profiles:delete': (id) => store.deleteProfile(id),
+  'profiles:activate': async (id) => {
+    await store.setActiveProfile(id);
+    return authenticate(await store.getCredentials(id)).catch((e) => ({ error: e.message }));
+  },
+
+  'settings:get': async () => adult.publicSettings(await store.getSettings()),
+  'settings:update': async (patch) => {
+    patch = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => !adult.PROTECTED_KEYS.includes(k)));
+    const s = await store.updateSettings(patch);
+    if ('remoteLearnedKeys' in patch || 'remoteLogoKey' in patch)
+      toOsd('settings:keys', { remoteLearnedKeys: s.remoteLearnedKeys, remoteLogoKey: s.remoteLogoKey });
+    if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
+    if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
+    if ('theme' in patch) {
+      const db = await store.loadViewers();
+      viewers.saveViewer(db, { id: db.activeId, theme: patch.theme });
+      await store.saveViewers();
+    }
+    return adult.publicSettings(s);
+  },
+  'adult:show': async (arg) => {
+    if (arg?.show && (await activeViewerObj())?.kids) throw new Error('Not available on a Kids profile');
+    return adult.publicSettings(await store.updateSettings(adult.showAdultPatch(await store.getSettings(), arg || {})));
+  },
+  'adult:pin': async (arg) => adult.publicSettings(await store.updateSettings(adult.pinPatch(await store.getSettings(), arg || {}))),
+
+  'viewers:list': async () => viewers.publicViewers(await store.loadViewers()),
+  'viewers:activate': async ({ id, pin } = {}) => {
+    const db = await store.loadViewers();
+    const v = viewers.checkViewerPin(db, id, pin);
+    if (db.activeId !== id && player.active) await player.stop({ reason: 'viewer' });
+    db.activeId = id;
+    await store.saveViewers();
+    store.setActiveViewer(id);
+    const s = v.theme ? await store.updateSettings({ theme: v.theme }) : await store.getSettings();
+    return { viewer: viewers.publicViewer(v), settings: adult.publicSettings(s) };
+  },
+  'viewers:save': async ({ id, name, kids, pin } = {}) => {
+    const db = await store.loadViewers();
+    viewers.assertCanManage(db, id, pin);
+    const v = viewers.saveViewer(db, { id, name, kids });
+    await store.saveViewers();
+    return viewers.publicViewer(v);
+  },
+  'viewers:pin': async ({ id, pin, current } = {}) => {
+    const db = await store.loadViewers();
+    viewers.assertCanManage(db, id, current);
+    viewers.setViewerPin(db, id, { pin, current });
+    await store.saveViewers();
+    return viewers.publicViewers(db);
+  },
+  'viewers:remove': async ({ id, pin } = {}) => {
+    const db = await store.loadViewers();
+    viewers.assertCanManage(db, id, pin);
+    viewers.removeViewer(db, id);
+    await store.saveViewers();
+    store.setActiveViewer(db.activeId);
+    return viewers.publicViewers(db);
+  },
+  'viewers:askOnStart': async ({ on: v } = {}) => {
+    const db = await store.loadViewers();
+    viewers.assertCanManage(db);
+    db.askOnStart = !!v;
+    await store.saveViewers();
+    return viewers.publicViewers(db);
+  },
+
+  // Volume: the Shield's own (the remote's volume buttons work the same way).
+  'volume:change': async ({ action }) => {
+    const r = JSON.parse(N.volume(String(action)) || 'null');
+    if (r) {
+      sendMain('volume:changed', r);
+      toOsd('volume:changed', r);
+    }
+    return r;
+  },
+  'audio:outputs': async () => ({ outputs: [], current: 'auto' }),
+
+  'catalog:load': ({ profileId, force }) => catalog.loadCatalog(profileId, { force }, sendMain),
+  'epg:load': ({ profileId, force }) => catalog.loadEpg(profileId, { force }, sendMain),
+  'epg:nowNext': ({ profileId, ids, at }) => catalog.epgNowNext(profileId, ids, at),
+  'epg:range': ({ profileId, epgId, from, limit }) => catalog.epgRange(profileId, epgId, from, limit),
+  'epg:grid': ({ profileId, ids, from, to }) => catalog.epgGrid(profileId, ids, from, to),
+  'epg:short': ({ profileId, streamId }) => catalog.shortEpg(profileId, streamId),
+  'vod:info': ({ profileId, item }) => catalog.vodInfo(profileId, item),
+  'series:info': ({ profileId, item }) => catalog.seriesInfo(profileId, item),
+  'cache:clear': async ({ profileId }) => {
+    await catalog.clearCaches(profileId);
+    N.clearImageCache();
+    await clearArtworkCache();
+    await ai.clearAiCache();
+  },
+
+  'art:get': (q) => getArtwork(q),
+  'art:testKey': (key) => testTmdbKey(key),
+  'art:refreshLogos': async ({ profileId }) => {
+    if ((await store.getSettings()).logoSource === 'off') throw new Error('Channel logos are set to "Provider logos only"');
+    return catalog.refreshLogos(profileId, sendMain, { force: true });
+  },
+  'ai:testKey': (key) => ai.testAiKey(key),
+  'ai:english': ({ text }) => ai.englishText(text),
+  'ai:suggest': ({ query }) => ai.suggest(query),
+  'ai:recommend': (q) => ai.recommend(q),
+  'discover:lists': ({ kind, names }) => discover.getLists(kind, names),
+  'discover:recs': ({ item }) => discover.getRecommendations(item),
+  'discover:details': ({ kind, tmdbId }) => discover.getDetails(kind, tmdbId),
+  'sync:status': () => ({ tasks: sync.list() }),
+  'health:check': () => ({ unsupported: true, checks: [], problems: 0 }),
+  'system:sleep': async () => {
+    await player.stop({ reason: 'sleep' });
+    sendMain('power:sleeping', true);
+    return { screenOff: false };
+  },
+  'system:wake': () => true,
+  'ui:navigate': ({ to } = {}) => {
+    if (['home', 'guide', 'logo'].includes(to)) sendMain('ui:navigate', { to });
+    return true;
+  },
+  'trailer:get': async () => ({ available: false }),
+  'doc:get': ({ profileId, name }) => store.getDoc(profileId, name),
+  'doc:set': ({ profileId, name, data }) => store.setDoc(profileId, name, data),
+
+  'player:play': (args) => {
+    if ((args?.items || []).some((it) => it.kind === 'file')) throw new Error('Local files aren’t available on Android yet');
+    return player.play(args);
+  },
+  'player:command': (cmd) => player.command(cmd),
+  'player:playlist': () => player.session?.items ?? [],
+  'storage:drives': async () => [],
+  'net:status': unsupported,
+  'bt:status': unsupported,
+  'system:update:check': unsupported,
+  'phonelogin:start': unsupported,
+  'trailer:play': unsupported,
+};
+
+/** Results cross to the pages as JSON (like Electron's IPC): no shared objects. */
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+export async function invoke(channel, arg) {
+  const h = handlers[channel];
+  if (!h) throw new Error(`Not available on Android (${channel})`);
+  return clone(await h(arg));
+}
+
+// The player overlay page (a second WebView) calls in through the native side.
+window.__onyxServe = async (id, channel, arg) => {
+  try {
+    N.reply(id, true, JSON.stringify((await invoke(channel, arg)) ?? null));
+  } catch (e) {
+    N.reply(id, false, JSON.stringify(String(e?.message || e)));
+  }
+};
+
+// Leaving the app (Home button): save where the film got to.
+window.__onyxPause = () => {
+  if (player.state && !player.state.paused && player.state.kind !== 'live') player.command({ type: 'toggle-pause' }).catch(() => {});
+  store.flushDocs?.();
+};
+window.__onyxStop = () => player.stop({ reason: 'user' });
