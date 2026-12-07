@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+
+- **Paste API keys from your phone**: Settings → Library → **Paste API keys from your phone** shows a QR code. Scan it on a phone on the same Wi-Fi, paste the TMDB and/or Anthropic key there and press Send: the TV checks the keys and saves them. No more typing long keys with the remote.
+- **Android (Shield, Fire TV): "Type it on your phone"** now works there too, for adding a playlist as well as for the keys.
+
 ## 2.1.2
 
 - **Android: saving works.** Adding a playlist stopped at "Couldn't write …/profiles.json": the app's storage check compared two spellings of the same folder (Android's /data/user/0 is a link to /data/data) and refused every file.

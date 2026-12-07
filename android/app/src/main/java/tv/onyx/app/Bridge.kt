@@ -94,6 +94,13 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
         return true
     }
 
+    // ---------- typing on a phone (PhoneServer.kt) ----------
+    @JavascriptInterface fun phoneStart(): String = PhoneServer.start(activity)
+
+    @JavascriptInterface fun phoneStop() = PhoneServer.stop()
+
+    @JavascriptInterface fun phoneReply(id: String, code: Int, html: String) = PhoneServer.reply(id, code, html)
+
     // ---------- the two pages ----------
     /** Main page → overlay page: an event (player state, volume …). */
     @JavascriptInterface fun toOsd(channel: String, json: String) {

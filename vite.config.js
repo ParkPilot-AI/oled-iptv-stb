@@ -17,6 +17,7 @@ const androidAliases = [
   ['node:url', 'android/shims/url.js'],
   ['node:worker_threads', 'android/shims/worker_threads.js'],
   ['node:child_process', 'android/shims/child_process.js'],
+  ['node:http', 'android/shims/http.js'],
   ['electron', 'android/shims/electron.js'],
   // electron/player.js's mpv → the native player; hardware → the native side.
   ['./mpv.js', 'android/mpv.js'],
