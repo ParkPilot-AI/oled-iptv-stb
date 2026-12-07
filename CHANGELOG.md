@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+
+- **Android: saving works.** Adding a playlist stopped at "Couldn't write …/profiles.json": the app's storage check compared two spellings of the same folder (Android's /data/user/0 is a link to /data/data) and refused every file.
+
 ## 2.1.1
 
 - **Android: installs on older Fire TV Sticks** (Fire OS 6, Android 7.1) and other Android 7.1+ TV boxes; before, those showed "There was a problem parsing the package". The UI is also built for older built-in browser engines.

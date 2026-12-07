@@ -16,7 +16,8 @@ import java.io.File
  */
 @UnstableApi
 class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
-    private val root: File = File(activity.filesDir, "onyx").apply { mkdirs() }
+    // Canonical: /data/user/0 is a link to /data/data, and file() compares canonical paths.
+    private val root: File = File(activity.filesDir, "onyx").apply { mkdirs() }.canonicalFile
 
     // ---------- app ----------
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
@@ -40,7 +41,7 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
 
     // ---------- files (the app's private storage only) ----------
     private fun file(p: String): File? {
-        val f = File(p).canonicalFile
+        val f = File(p).let { if (it.isAbsolute) it else File(root, p) }.canonicalFile
         return if (f.path == root.path || f.path.startsWith(root.path + File.separator)) f else null
     }
 
