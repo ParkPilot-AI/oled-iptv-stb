@@ -9,10 +9,19 @@ mkdir -p "$state"
 # a TV is connected, and comes back in your normal desktop).
 if [[ -n ${ONYX_TV_SESSION:-} ]] && command -v kscreen-doctor >/dev/null; then
   outs=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
-  tv=$(awk '/^Output:/ && / connected/ && $3 !~ /^(eDP|LVDS|DSI)/{print $3; exit}' <<<"$outs")
+  # "name connected|disconnected" per output. kscreen-doctor puts the state on the
+  # Output line or (Plasma 6) on its own line below it: read both.
+  list=$(awk '
+    function emit() { if (n != "") print n, (c ? "connected" : "disconnected") }
+    /^Output:/{emit(); n=$3; c=0; for (i = 4; i <= NF; i++) if ($i == "connected") c=1; next}
+    /^[ \t]+connected[ \t]*$/{c=1}
+    END{emit()}' <<<"$outs")
+  echo "==== outputs: $(tr '\n' ' ' <<<"$list")" >>"$state/session.log"
+  tv=$(awk '$2 == "connected" && $1 !~ /^(eDP|LVDS|DSI)/{print $1; exit}' <<<"$list")
   if [[ -n $tv ]]; then
     args=("output.$tv.enable" "output.$tv.priority.1")
-    for p in $(awk '/^Output:/{print $3}' <<<"$outs" | grep -E '^(eDP|LVDS|DSI)'); do args+=("output.$p.disable"); done
+    for p in $(awk '$1 ~ /^(eDP|LVDS|DSI)/{print $1}' <<<"$list"); do args+=("output.$p.disable"); done
+    echo "==== TV: $tv (kscreen-doctor ${args[*]})" >>"$state/session.log"
     kscreen-doctor "${args[@]}" >>"$state/session.log" 2>&1
     sleep 1
   fi

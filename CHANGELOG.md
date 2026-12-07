@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.2
+
+- **Linux desktop: ONYX no longer sticks on "Connecting…".** Reading the saved password waited for a keyring in the same way. On Linux ONYX now reads it directly. If a saved password can't be read, ONYX says so and asks you to enter it again, rather than waiting.
+- **Linux desktop on a laptop: ONYX goes to the TV.** In the ONYX TV session, newer KDE versions describe screens in a different layout, so the TV wasn't recognised and ONYX stayed on the laptop screen. Both layouts are read now, and `session.log` records which screen was picked. Started from the app launcher on Hyprland, ONYX opens on the TV rather than on whichever screen has focus.
+
 ## 2.5.1
 
 - **Linux desktop: ONYX no longer sticks on "Starting…".** It waited for a password keyring that isn't there in ONYX's own session. It now keeps logins the same way as the box, and stops waiting for a keyring after a few seconds anywhere.

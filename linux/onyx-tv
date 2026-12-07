@@ -13,19 +13,23 @@ conf=$state/kwin-config
 mkdir -p "$conf"
 cp -f "$APP"/kwin/{kwinrc,kwinrulesrc,kdeglobals,kscreenlockerrc} "$conf/"
 
-# Window size (logical pixels) and scale: the focused monitor on Hyprland.
-w=1920 h=1080 scale=1
+# Window size (logical pixels) and scale: on Hyprland, the TV (any screen that isn't
+# a laptop's own panel), else the focused screen. ONYX opens on that screen.
+w=1920 h=1080 scale=1 mon=
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
-  read -r mw mh ms < <(hyprctl monitors | awk '
-    /^Monitor /{m=1; w=h=s=0}
-    m && /^\t[0-9]+x[0-9]+@/{split($1,a,"[x@]"); w=a[1]; h=a[2]}
-    m && /scale:/{s=$2}
-    m && /focused: yes/{print w, h, s; exit}')
+  read -r mon mw mh ms < <(hyprctl monitors | awk '
+    function emit() { if (n != "") { line = n " " w " " h " " s; if (n !~ /^(eDP|LVDS|DSI)/ && tv == "") tv = line; if (f) foc = line } }
+    /^Monitor /{emit(); n=$2; w=h=s=f=0}
+    /^\t[0-9]+x[0-9]+@/{split($1,a,"[x@]"); w=a[1]; h=a[2]}
+    /^\tscale:/{s=$2}
+    /^\tfocused: yes/{f=1}
+    END{emit(); print (tv != "" ? tv : foc)}')
   if [[ -n ${mw:-} && ${ms:-0} != 0 ]]; then
     scale=$ms
     w=$(awk -v a="$mw" -v s="$ms" 'BEGIN{printf "%d", a/s}')
     h=$(awk -v a="$mh" -v s="$ms" 'BEGIN{printf "%d", a/s}')
   fi
+  [[ -n $mon ]] && hyprctl dispatch focusmonitor "$mon" >/dev/null
   # The keyboard layout you use in Hyprland, inside ONYX's KWin too.
   kb=$(hyprctl getoption input:kb_layout 2>/dev/null | awk '/^str:/{print $2}')
   [[ -n $kb && $kb != '[[EMPTY]]' ]] && printf '[Layout]\nLayoutList=%s\nUse=true\n' "$kb" >"$conf/kxkbrc"
@@ -47,6 +51,7 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     kpid=$(pgrep -P "$session" -x kwin_wayland || true)
     if [[ -n $kpid ]] && hyprctl clients | grep -q "pid: $kpid\$"; then
       hyprctl dispatch focuswindow "pid:$kpid" >/dev/null
+      [[ -n $mon ]] && hyprctl dispatch movewindow "mon:$mon" >/dev/null
       hyprctl dispatch fullscreen 0 >/dev/null
       break
     fi
