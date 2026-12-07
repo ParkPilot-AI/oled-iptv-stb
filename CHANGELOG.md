@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+- **Android: no more border around the screen.** Android TV drew its own focus highlight around the whole menus and player overlay; ONYX shows focus itself, so it's off now.
+
 ## 2.1.2
 
 - **Android: saving works.** Adding a playlist stopped at "Couldn't write …/profiles.json": the app's storage check compared two spellings of the same folder (Android's /data/user/0 is a link to /data/data) and refused every file.

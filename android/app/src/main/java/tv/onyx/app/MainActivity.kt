@@ -3,6 +3,7 @@ package tv.onyx.app
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -42,7 +43,10 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        }
         val video = VideoLayer(this)
         root.addView(video, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         main = newWebView(osdPage = false)
@@ -65,6 +69,9 @@ class MainActivity : Activity() {
         setBackgroundColor(Color.TRANSPARENT)
         isFocusable = true
         isFocusableInTouchMode = true
+        // Android TV draws a highlight around a focused view that has no focus style of
+        // its own: around the whole page here. The pages show focus themselves.
+        if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
         settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
