@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ONYX
+GenericName=IPTV player
+Comment=Live TV, films and series from your Xtream Codes provider
+Exec=/opt/onyx-tv/onyx-tv
+Icon=onyx-tv
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+Keywords=iptv;tv;xtream;
+StartupNotify=false

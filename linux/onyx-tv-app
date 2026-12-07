@@ -1,0 +1,23 @@
+#!/bin/bash
+# Started by ONYX's KWin (onyx-tv in a desktop window, onyx-tv-session on the TV);
+# KWin closes when ONYX quits.
+if [[ -n ${ONYX_USER_CONFIG_HOME:-} ]]; then export XDG_CONFIG_HOME=$ONYX_USER_CONFIG_HOME; else unset XDG_CONFIG_HOME; fi
+state=${XDG_STATE_HOME:-$HOME/.local/state}/onyx-tv
+mkdir -p "$state"
+
+# TV session on a laptop: the TV is the only screen (the laptop panel goes off while
+# a TV is connected, and comes back in your normal desktop).
+if [[ -n ${ONYX_TV_SESSION:-} ]] && command -v kscreen-doctor >/dev/null; then
+  outs=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+  tv=$(awk '/^Output:/ && / connected/ && $3 !~ /^(eDP|LVDS|DSI)/{print $3; exit}' <<<"$outs")
+  if [[ -n $tv ]]; then
+    args=("output.$tv.enable" "output.$tv.priority.1")
+    for p in $(awk '/^Output:/{print $3}' <<<"$outs" | grep -E '^(eDP|LVDS|DSI)'); do args+=("output.$p.disable"); done
+    kscreen-doctor "${args[@]}" >>"$state/session.log" 2>&1
+    sleep 1
+  fi
+fi
+
+# The window rules and the see-through menus are the set-top box's Wayland mode.
+export ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+exec /opt/onyx-tv/oled-iptv-player --ozone-platform=wayland "$@" >"$state/onyx.log" 2>&1

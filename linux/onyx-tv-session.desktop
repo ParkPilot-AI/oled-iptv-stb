@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ONYX TV
+Comment=ONYX full screen on the TV (HDR, 4K 60 Hz, frame-rate matching)
+Exec=/opt/onyx-tv/onyx-tv-session
+DesktopNames=KDE

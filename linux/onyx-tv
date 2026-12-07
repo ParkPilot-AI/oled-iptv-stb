@@ -1,0 +1,55 @@
+#!/bin/bash
+# ONYX on a Linux desktop (Omarchy / Hyprland, GNOME, KDE …).
+#
+# ONYX stacks three windows — the video (mpv), the menus (see-through where the
+# video shows) and the player overlay — which needs a compositor that keeps them in
+# order. So it runs in its own small KWin, as a window on your desktop: the same
+# setup as the ONYX set-top box (window rules in /opt/onyx-tv/kwin). On Hyprland
+# that window goes full screen by itself; elsewhere use the desktop's full-screen key.
+set -u
+APP=/opt/onyx-tv
+state=${XDG_STATE_HOME:-$HOME/.local/state}/onyx-tv
+conf=$state/kwin-config
+mkdir -p "$conf"
+cp -f "$APP"/kwin/{kwinrc,kwinrulesrc,kdeglobals,kscreenlockerrc} "$conf/"
+
+# Window size (logical pixels) and scale: the focused monitor on Hyprland.
+w=1920 h=1080 scale=1
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
+  read -r mw mh ms < <(hyprctl monitors | awk '
+    /^Monitor /{m=1; w=h=s=0}
+    m && /^\t[0-9]+x[0-9]+@/{split($1,a,"[x@]"); w=a[1]; h=a[2]}
+    m && /scale:/{s=$2}
+    m && /focused: yes/{print w, h, s; exit}')
+  if [[ -n ${mw:-} && ${ms:-0} != 0 ]]; then
+    scale=$ms
+    w=$(awk -v a="$mw" -v s="$ms" 'BEGIN{printf "%d", a/s}')
+    h=$(awk -v a="$mh" -v s="$ms" 'BEGIN{printf "%d", a/s}')
+  fi
+  # The keyboard layout you use in Hyprland, inside ONYX's KWin too.
+  kb=$(hyprctl getoption input:kb_layout 2>/dev/null | awk '/^str:/{print $2}')
+  [[ -n $kb && $kb != '[[EMPTY]]' ]] && printf '[Layout]\nLayoutList=%s\nUse=true\n' "$kb" >"$conf/kxkbrc"
+fi
+
+# KWin reads its config from here; ONYX gets your own config folder back (onyx-tv-app).
+export ONYX_USER_CONFIG_HOME=${XDG_CONFIG_HOME:-}
+export XDG_CONFIG_HOME=$conf
+export XDG_SESSION_TYPE=wayland
+
+dbus-run-session kwin_wayland --width "$w" --height "$h" --scale "$scale" --exit-with-session="$APP/onyx-tv-app" \
+  >"$state/kwin.log" 2>&1 &
+session=$!
+
+# Hyprland: full screen for ONYX's window once it's up.
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  for _ in $(seq 40); do
+    sleep 0.25
+    kpid=$(pgrep -P "$session" -x kwin_wayland || true)
+    if [[ -n $kpid ]] && hyprctl clients | grep -q "pid: $kpid\$"; then
+      hyprctl dispatch focuswindow "pid:$kpid" >/dev/null
+      hyprctl dispatch fullscreen 0 >/dev/null
+      break
+    fi
+  done
+fi
+wait "$session"

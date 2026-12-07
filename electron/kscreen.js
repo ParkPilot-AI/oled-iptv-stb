@@ -31,7 +31,9 @@ export function parseKscreen(json) {
     return null;
   }
   const outs = (cfg?.outputs || []).filter((o) => o.connected !== false);
-  const o = outs.find((x) => x.enabled) || outs[0];
+  // A laptop's own panel (eDP) comes after the TV.
+  const tv = (x) => !/^(eDP|LVDS|DSI)/i.test(x.name || '');
+  const o = outs.find((x) => x.enabled && tv(x)) || outs.find((x) => x.enabled) || outs[0];
   if (!o?.name) return null;
   const modes = (o.modes || []).map((m) => ({
     id: String(m.id),
