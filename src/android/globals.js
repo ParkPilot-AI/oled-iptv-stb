@@ -2,6 +2,27 @@
 import { Buffer } from './shims/buffer.js';
 
 globalThis.Buffer ??= Buffer;
+
+// Older Android WebViews (e.g. on Fire TV) can't iterate a stream with for-await,
+// which the TV guide download uses (electron/workers/catalog-worker.js).
+if (typeof ReadableStream !== 'undefined' && !ReadableStream.prototype[Symbol.asyncIterator]) {
+  ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
+    const reader = this.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  };
+}
+if (globalThis.crypto && !crypto.randomUUID) {
+  crypto.randomUUID = () =>
+    '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+}
 globalThis.process ??= { pid: 1, platform: 'android', env: {}, versions: {}, resourcesPath: '' };
 
 // The page can't reach other servers itself (no CORS on IPTV panels): GET requests
