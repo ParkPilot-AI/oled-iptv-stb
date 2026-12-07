@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- **Android: installs on older Fire TV Sticks** (Fire OS 6, Android 7.1) and other Android 7.1+ TV boxes; before, those showed "There was a problem parsing the package". The UI is also built for older built-in browser engines.
+
 ## 2.1.0 — ONYX for Android TV (NVIDIA Shield)
 
 - **New: an Android TV app**, built for the NVIDIA Shield (Pro). Same menus as the box: profiles and "Who's watching?", Home, Live TV with the TV guide, Films, Series, search, favourites and Continue Watching, plus the player overlay with audio and subtitle choice.

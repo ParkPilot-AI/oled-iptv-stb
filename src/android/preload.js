@@ -20,6 +20,22 @@ function localEvents() {
   };
 }
 
+// Older Android WebViews (Fire OS 6/7): what the UI uses that they may lack.
+if (N) {
+  for (const T of [Array, String]) {
+    if (!T.prototype.at)
+      Object.defineProperty(T.prototype, 'at', {
+        configurable: true,
+        writable: true,
+        value(i) {
+          const n = Math.trunc(i) || 0;
+          return this[n < 0 ? this.length + n : n];
+        },
+      });
+  }
+  if (!window.structuredClone) window.structuredClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+}
+
 if (N && !window.iptv) {
   // The video is a native surface below this page: everything the page doesn't
   // paint stays see-through (the box's Wayland mode, html.wl).

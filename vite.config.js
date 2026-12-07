@@ -54,7 +54,8 @@ export default defineConfig(({ command, mode }) => ({
     // Android: straight into the app's assets (android/app/src/main/assets/web).
     outDir: mode === 'android' ? 'android/app/src/main/assets/web' : 'dist',
     emptyOutDir: true,
-    target: 'chrome120',
+    // Android: older Fire TV Sticks have an older built-in browser engine.
+    target: mode === 'android' ? 'chrome69' : 'chrome120',
     sourcemap: false,
   },
   server: { port: 5173, strictPort: true },
