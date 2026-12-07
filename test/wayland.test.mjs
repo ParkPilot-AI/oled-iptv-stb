@@ -184,3 +184,15 @@ test('HDR always on: an HDR film needs no HDR switch and reports on', async () =
   await d.restoreFilm();
   assert.deepEqual(calls.at(-1), ['output.HDMI-A-2.mode.1']); // HDR stays on
 });
+
+test('parseKscreen: on a laptop the TV wins over the built-in panel', () => {
+  const ks = {
+    outputs: [
+      { id: 1, name: 'eDP-1', connected: true, enabled: true, currentModeId: '1', modes: [mode(1, 1920, 1080, 60)] },
+      { id: 2, name: 'HDMI-A-1', connected: true, enabled: true, currentModeId: '2', modes: [mode(2, 3840, 2160, 60)], hdr: false },
+    ],
+  };
+  assert.equal(parseKscreen(ks).name, 'HDMI-A-1');
+  ks.outputs[1].connected = false;
+  assert.equal(parseKscreen(ks).name, 'eDP-1');
+});

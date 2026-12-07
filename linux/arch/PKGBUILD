@@ -1,0 +1,35 @@
+# ONYX for Arch Linux desktops (Omarchy / Hyprland and others).
+# Packages the Electron build in release/linux-unpacked (electron-builder --linux dir);
+# CI (.github/workflows/linux-desktop.yml) builds it and runs makepkg here.
+pkgname=onyx-tv
+pkgver=${ONYX_VERSION:-0.0.0}
+pkgrel=1
+pkgdesc='ONYX: a TV-style player for Xtream Codes IPTV (live TV, guide, films, series)'
+arch=(x86_64)
+url='https://github.com/ParkPilot-AI/oled-iptv-stb'
+license=(custom)
+# mpv plays the video; ONYX's windows run in their own KWin (see onyx-tv).
+depends=(mpv kwin libkscreen dbus gtk3 nss alsa-lib libxss libxtst libdrm mesa libcups libsecret)
+optdepends=('libva-mesa-driver: hardware video decoding (AMD)'
+            'intel-media-driver: hardware video decoding (Intel)'
+            'nvidia-utils: hardware video decoding (NVIDIA)')
+options=(!strip !debug)
+
+package() {
+  local root=$startdir/../..
+  install -d "$pkgdir/opt/onyx-tv"
+  cp -a "$root/release/linux-unpacked/." "$pkgdir/opt/onyx-tv/"
+  install -Dm755 "$root/linux/onyx-tv" "$pkgdir/opt/onyx-tv/onyx-tv"
+  install -Dm755 "$root/linux/onyx-tv-app" "$pkgdir/opt/onyx-tv/onyx-tv-app"
+  install -Dm755 "$root/linux/onyx-tv-session" "$pkgdir/opt/onyx-tv/onyx-tv-session"
+  local f
+  for f in kwinrc kwinrulesrc kdeglobals kscreenlockerrc; do
+    install -Dm644 "$root/stb/overlay/airootfs/root/stb-files/$f" "$pkgdir/opt/onyx-tv/kwin/$f"
+  done
+  install -d "$pkgdir/usr/bin"
+  ln -s /opt/onyx-tv/onyx-tv "$pkgdir/usr/bin/onyx-tv"
+  ln -s /opt/onyx-tv/onyx-tv-session "$pkgdir/usr/bin/onyx-tv-session"
+  install -Dm644 "$root/linux/onyx-tv-session.desktop" "$pkgdir/usr/share/wayland-sessions/onyx-tv.desktop"
+  install -Dm644 "$root/linux/onyx-tv.desktop" "$pkgdir/usr/share/applications/onyx-tv.desktop"
+  install -Dm644 "$root/linux/onyx-tv.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/onyx-tv.png"
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0
+
+- **ONYX for Arch Linux desktops (Omarchy and others)**: an Arch package (`onyx-tv`). It installs two ways to start ONYX:
+  - **ONYX TV** on the login screen: ONYX full screen on the TV, like the set-top box. It has HDR, 4K at 60 Hz and frame-rate matching. A laptop's own screen goes off while a TV is connected. Quitting ONYX goes back to the login screen.
+  - **ONYX** in the app launcher: ONYX in a window on your desktop, full screen by itself on Hyprland. This way there's no HDR.
+  - Install or update: `sudo pacman -U https://github.com/ParkPilot-AI/oled-iptv-stb/releases/download/linux/onyx-tv.pkg.tar.zst`
+- On a laptop, picture settings (HDR, frame rate) now apply to the TV, not the laptop's built-in screen.
+
 ## 2.4.0
 
 - **Settings in seven groups**: General (theme, playback), Picture, Sound (output, listening), Subtitles, Library (playlist, artwork, AI), Parental and System (updates, power). The box also keeps Controllers.

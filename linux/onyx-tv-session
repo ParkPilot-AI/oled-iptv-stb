@@ -1,0 +1,18 @@
+#!/bin/bash
+# "ONYX TV" login session: ONYX full screen on the TV, the same way as the ONYX
+# set-top box (KWin straight on the graphics card, no desktop), so HDR, 4K at 60 Hz
+# and frame-rate matching work. Pick it on the login screen, or run onyx-tv-session
+# from a text console (Ctrl+Alt+F3). Quitting ONYX ends the session.
+#
+# A laptop's own screen is switched off in this session while a TV is connected
+# (onyx-tv-app), so everything goes to the TV.
+set -u
+APP=/opt/onyx-tv
+state=${XDG_STATE_HOME:-$HOME/.local/state}/onyx-tv
+conf=$state/kwin-session
+mkdir -p "$conf"
+cp -f "$APP"/kwin/{kwinrc,kwinrulesrc,kdeglobals,kscreenlockerrc} "$conf/"
+export ONYX_USER_CONFIG_HOME=${XDG_CONFIG_HOME:-} XDG_CONFIG_HOME=$conf
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE ONYX_TV_SESSION=1
+echo "==== $(date -u) ONYX TV session ($(kwin_wayland --version 2>/dev/null | head -n1))" >>"$state/session.log"
+exec dbus-run-session kwin_wayland --drm --exit-with-session="$APP/onyx-tv-app" >>"$state/session.log" 2>&1

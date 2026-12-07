@@ -1,0 +1,76 @@
+name: Linux desktop package (Arch / Omarchy)
+
+# ONYX for Arch Linux desktops: the Electron app (electron-builder --linux dir)
+# packaged with makepkg (linux/arch/PKGBUILD). Every build is an artifact; builds
+# of main are published as the release "linux" (never "latest": the set-top box's
+# updater uses the latest release). Install: sudo pacman -U <url of onyx-tv.pkg.tar.zst>
+
+on:
+  push:
+    branches: [main, 'feature/linux-*']
+    paths: ['linux/**', 'src/**', 'electron/**', 'package.json', 'package-lock.json', 'electron-builder.yml', 'stb/overlay/airootfs/root/stb-files/kwin*', '.github/workflows/linux-desktop.yml']
+  pull_request:
+    paths: ['linux/**', 'electron/**', 'electron-builder.yml', '.github/workflows/linux-desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pkg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: archlinux:latest
+    steps:
+      - name: Build tools
+        run: pacman -Syu --noconfirm --needed base-devel git nodejs npm github-cli zstd
+
+      - uses: actions/checkout@v4
+
+      - name: Build the app
+        run: |
+          git config --global --add safe.directory "$PWD"
+          npm ci --no-audit --no-fund
+          npx vite build
+          npx electron-builder --linux dir --publish never
+
+      - name: Package (makepkg)
+        id: pkg
+        run: |
+          v=$(node -p "require('./package.json').version")
+          useradd -m builder
+          chown -R builder "$PWD"
+          cd linux/arch
+          sudo -u builder env ONYX_VERSION="$v" makepkg -f --nodeps --noconfirm
+          f=$(ls onyx-tv-*.pkg.tar.zst | head -n1)
+          mkdir -p ../../out
+          cp "$f" ../../out/
+          cp "$f" ../../out/onyx-tv.pkg.tar.zst
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "file=out/$f" >> "$GITHUB_OUTPUT"
+          ls -l ../../out
+          tar -tvf "$f" | grep -E 'opt/onyx-tv/(onyx-tv|onyx-tv-app|onyx-tv-session|oled-iptv-player|kwin/kwinrulesrc)$|usr/share/(applications|wayland-sessions)'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onyx-tv-${{ steps.pkg.outputs.version }}-arch
+          path: ${{ steps.pkg.outputs.file }}
+
+      - name: Publish (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="ONYX for Arch Linux (newest: ${{ steps.pkg.outputs.version }})"
+          notes="ONYX for Arch Linux desktops (Omarchy / Hyprland and others). Install or update: sudo pacman -U https://github.com/${{ github.repository }}/releases/download/linux/onyx-tv.pkg.tar.zst"
+          if gh release view linux >/dev/null 2>&1; then
+            gh release upload linux "${{ steps.pkg.outputs.file }}" out/onyx-tv.pkg.tar.zst --clobber
+            gh release edit linux --title "$title" --notes "$notes" --latest=false
+          else
+            gh release create linux "${{ steps.pkg.outputs.file }}" out/onyx-tv.pkg.tar.zst --title "$title" --notes "$notes" --latest=false
+          fi
