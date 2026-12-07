@@ -33,9 +33,10 @@ CI (`.github/workflows/android.yml`) builds every push; builds of `main` are pub
 as the release `android-v<version>` and as `android/ONYX.apk` (never the repository's
 "latest" release, which the set-top box updater uses).
 
-Signing: set the repository secrets `ONYX_KEYSTORE_B64` (base64 of a PKCS#12 keystore
-with the key alias `onyx`) and `ONYX_KEYSTORE_PASSWORD`. Without them CI signs with a
-debug key kept in the Actions cache.
+Signing: the repository secrets `ONYX_KEYSTORE_B64` (base64 of a PKCS#12 keystore with
+the key alias `onyx`) and `ONYX_KEYSTORE_PASSWORD`. Android only installs an update
+signed with the same key as the installed app, so only builds signed with it are
+published; without the secrets CI builds a debug-signed APK as an artifact only.
 
 ## Check the UI without a Shield
 

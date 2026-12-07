@@ -3,6 +3,7 @@
 ## 2.3.1
 
 - **Android: the amber border around the player is gone.** It was the system's focus ring in the app's accent colour; the pages no longer draw it and the app no longer has an amber accent for Android to use.
+- **Android updates install over the old app from now on.** APKs are signed with ONYX's own permanent key (repository secrets), and only those are published; the earlier builds were signed with a temporary key, which is why an update said "The package conflicts with an existing package". One last uninstall is needed to switch.
 
 ## 2.3.0
 
