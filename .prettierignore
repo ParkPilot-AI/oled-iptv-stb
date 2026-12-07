@@ -4,3 +4,5 @@ node_modules
 stb/out
 package-lock.json
 electron/data
+android/app/src/main/assets
+android/app/build

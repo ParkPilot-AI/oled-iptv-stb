@@ -41,5 +41,7 @@ export function imgUrl(src, width = 480) {
   if (!src) return '';
   if (!isDesktop) return /^(https?:|data:)/i.test(src) ? src : ''; // browser demo uses data: art
   if (!/^https?:\/\//i.test(src)) return '';
+  // Android: the app's own image cache (native side, same origin as the page).
+  if (window.iptv.platform === 'android') return `/img?w=${width}&u=${encodeURIComponent(src)}`;
   return `imgcache://img/?w=${width}&u=${encodeURIComponent(src)}`;
 }

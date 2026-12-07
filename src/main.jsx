@@ -1,3 +1,5 @@
+// Android: window.iptv (the native app's back end) before anything else loads.
+import '@onyx/platform';
 import { createRoot } from 'react-dom/client';
 import './styles/global.css';
 import App from './App.jsx';

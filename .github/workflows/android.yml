@@ -1,0 +1,114 @@
+name: Android APK (NVIDIA Shield)
+
+# Builds ONYX for Android TV: the UI (vite --mode android) into the app's assets,
+# then the APK with Gradle. Every build is an artifact; builds of main are also
+# published as the release "android-v<version>" (never marked "latest": the
+# set-top box's updater uses the latest release).
+
+on:
+  push:
+    branches: [main, 'feature/android-*']
+    paths:
+      ['android/**', 'src/**', 'electron/**', 'package.json', 'package-lock.json', 'vite.config.js', 'scripts/android-sim.mjs', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'src/**', 'electron/**', 'package.json', 'vite.config.js', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the UI for Android
+        run: npm run build:android
+
+      - name: Check the UI with a pretend native side (Chromium)
+        run: |
+          npm i -g playwright@1 >/dev/null
+          playwright install --with-deps chromium >/dev/null
+          PLAYWRIGHT="$(npm root -g)/playwright/index.mjs" node scripts/android-sim.mjs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # Without the signing secrets, keep the same debug key between builds, so the
+      # Shield accepts each new APK as an update.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: onyx-debug-keystore
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ONYX_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/onyx.p12"
+            echo "ONYX_KEYSTORE=$RUNNER_TEMP/onyx.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ONYX_KEYSTORE_B64 secret: the APK is signed with a throwaway debug key (updates will need a reinstall)."
+          fi
+
+      - name: Build the APK
+        env:
+          ONYX_KEYSTORE_PASSWORD: ${{ secrets.ONYX_KEYSTORE_PASSWORD }}
+          ONYX_BUILD_NUMBER: ${{ github.run_number }}
+        run: gradle -p android --no-daemon assembleRelease
+
+      - name: Name it
+        id: apk
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/ONYX-$v.apk"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "file=out/ONYX-$v.apk" >> "$GITHUB_OUTPUT"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ONYX-${{ steps.apk.outputs.version }}-apk
+          path: ${{ steps.apk.outputs.file }}
+
+      - name: Publish (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-v${{ steps.apk.outputs.version }}"
+          notes="ONYX for Android TV (NVIDIA Shield). Install: on the Shield, open the Downloader app and enter this page's address, or sideload the APK."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${{ steps.apk.outputs.file }}" --clobber
+          else
+            gh release create "$tag" "${{ steps.apk.outputs.file }}" --title "ONYX for Android TV ${{ steps.apk.outputs.version }}" --notes "$notes" --latest=false
+          fi
+          # A fixed address for the Shield's Downloader app: …/releases/download/android/ONYX.apk
+          cp "${{ steps.apk.outputs.file }}" out/ONYX.apk
+          if gh release view android >/dev/null 2>&1; then
+            gh release upload android out/ONYX.apk --clobber
+            gh release edit android --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --latest=false
+          else
+            gh release create android out/ONYX.apk --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --notes "$notes Always the newest build." --latest=false
+          fi
