@@ -40,12 +40,17 @@ export function writeJsonSync(file, data) {
 // ---------- secrets ----------
 // Electron >= 40 prefers the async safeStorage API; fall back to the sync one on older versions.
 const hasAsync = typeof safeStorage.encryptStringAsync === 'function';
-async function secureAvailable() {
-  try {
-    return hasAsync ? await safeStorage.isAsyncEncryptionAvailable() : safeStorage.isEncryptionAvailable();
-  } catch {
-    return false;
-  }
+// Asking can hang for good on Linux when no keyring answers on D-Bus, so give up after
+// a few seconds (and remember: the answer doesn't change while ONYX runs).
+let securePromise = null;
+export function secureAvailable({ timeoutMs = 4000 } = {}) {
+  securePromise ??= Promise.race([
+    Promise.resolve()
+      .then(() => (hasAsync ? safeStorage.isAsyncEncryptionAvailable() : safeStorage.isEncryptionAvailable()))
+      .catch(() => false),
+    new Promise((resolve) => setTimeout(() => resolve(false), timeoutMs)),
+  ]).then((ok) => !!ok);
+  return securePromise;
 }
 async function encryptSecret(plain) {
   if (await secureAvailable()) {

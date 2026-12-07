@@ -3,8 +3,11 @@
 ## Install or update
 
 ```sh
-sudo pacman -U https://github.com/ParkPilot-AI/oled-iptv-stb/releases/download/linux/onyx-tv.pkg.tar.zst
+curl -LO https://github.com/ParkPilot-AI/oled-iptv-stb/releases/download/linux/onyx-tv.pkg.tar.zst
+sudo pacman -U onyx-tv.pkg.tar.zst
 ```
+
+(Download first: pacman only installs unsigned packages from a local file.)
 
 The package pulls in mpv, KWin (only ONYX uses it) and kscreen. ONYX keeps its settings in `~/.config/ONYX`.
 
