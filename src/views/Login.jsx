@@ -9,7 +9,7 @@ import { useBack } from '../nav/keys.js';
 import { Wordmark } from '../components/Logo.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
 import { UpdateRow } from '../components/SystemUpdate.jsx';
-import { encodeQr, qrPath } from '../lib/qr.js';
+import { PhoneQr } from '../components/PhoneQr.jsx';
 
 /** Profile picker + add/edit playlist form. */
 export function Login() {
@@ -167,39 +167,6 @@ function ProfileForm({ initial, onSaved, onCancel, canCancel }) {
       </div>
       <PhoneQr />
     </div>
-  );
-}
-
-/** QR code for typing the playlist details on a phone (served on the home network). */
-function PhoneQr() {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    let live = true;
-    api
-      .invoke('phonelogin:start')
-      .then((r) => live && setUrl(r?.url || null))
-      .catch(() => {});
-    // A new code after each send (the old one is single-use).
-    const off = api.on('phonelogin:submit', () => api.invoke('phonelogin:start').then((r) => live && setUrl(r?.url || null)));
-    return () => {
-      live = false;
-      off();
-      api.invoke('phonelogin:stop').catch(() => {});
-    };
-  }, []);
-  if (!url) return null;
-  const qr = encodeQr(url);
-  const n = qr.size + 8;
-  return (
-    <aside className="phone-qr">
-      <svg viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
-        <rect width={n} height={n} fill="#fff" />
-        <path d={qrPath(qr)} fill="#000" />
-      </svg>
-      <h3>Type it on your phone</h3>
-      <p>Scan with your phone’s camera (same Wi-Fi), fill in the details there, and they appear here.</p>
-      <small>{url.replace(/\/[0-9a-f]+$/, '/…')}</small>
-    </aside>
   );
 }
 

@@ -64,3 +64,20 @@ test('one-time form: wrong path 404, GET form, POST fills the TV, link then expi
     pl.stop();
   }
 });
+
+test('API keys from the phone: at least one, spaces dropped, own event kind', async () => {
+  const { parseKeys } = await import('../electron/phonelogin.js');
+  assert.match(parseKeys('tmdbKey=&aiKey=').error, /at least one/);
+  assert.deepEqual(parseKeys('tmdbKey=%20abc%20def%0A&aiKey=').fields, { tmdbKey: 'abcdef' });
+  const got = [];
+  const pl = createPhoneLogin({ onSubmit: (f, _u, kind) => got.push([kind, f]), address: () => '127.0.0.1', host: '127.0.0.1' });
+  const { url } = await pl.start({ kind: 'keys' });
+  try {
+    assert.match(await (await fetch(url)).text(), /Anthropic API key/);
+    const r = await fetch(url, { method: 'POST', body: 'tmdbKey=t1&aiKey=sk-ant-x', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(got, [['keys', { tmdbKey: 't1', aiKey: 'sk-ant-x' }]]);
+  } finally {
+    pl.stop();
+  }
+});

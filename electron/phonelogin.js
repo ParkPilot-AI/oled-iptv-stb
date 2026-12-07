@@ -1,7 +1,8 @@
-// "Type it on your phone": while the playlist form is open, a tiny one-time web
-// form is served on the home network. The TV shows its address as a QR code; what
-// the phone sends fills in the form on the TV (the person still presses Save).
-// Only the random path is answered; it changes after every successful send.
+// "Type it on your phone": while the playlist form (or Settings → API keys from your
+// phone) is open, a tiny one-time web form is served on the home network. The TV
+// shows its address as a QR code; what the phone sends goes to the TV (a playlist
+// still needs Save & connect; keys are checked and saved). Only the random path is
+// answered; it changes after every successful send.
 import http from 'node:http';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -36,6 +37,16 @@ export function parseSubmission(body) {
   return { fields: f };
 }
 
+/** API keys pasted on the phone (Settings): at least one. */
+export function parseKeys(body) {
+  const p = new URLSearchParams(body);
+  const clean = (v, n) => (v || '').replace(/\s+/g, '').slice(0, n);
+  const f = { tmdbKey: clean(p.get('tmdbKey'), 300), aiKey: clean(p.get('aiKey'), 300) };
+  if (!f.tmdbKey && !f.aiKey) return { error: 'Paste at least one key.' };
+  for (const k of Object.keys(f)) if (!f[k]) delete f[k];
+  return { fields: f };
+}
+
 const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ONYX · Add playlist</title>
 <style>
@@ -48,36 +59,87 @@ button{margin-top:1.75rem;width:100%;padding:1rem;border:0;border-radius:.8rem;b
 .ok{font-size:1.2rem;color:#f5f5f5}.err{color:#ff6b6b}
 </style></head><body><main><h1>ONYX</h1>${body}</main></body></html>`;
 
-const FORM = (error = '') =>
-  page(`<p>Add an Xtream Codes playlist. It goes straight to your TV.</p>
-${error ? `<p class="err">${error}</p>` : ''}
-<form method="post" autocomplete="off">
-<label for="n">Name (optional)</label><input id="n" name="name" placeholder="Living room">
+const KINDS = {
+  playlist: {
+    intro: 'Add an Xtream Codes playlist. It goes straight to your TV.',
+    fields: `<label for="n">Name (optional)</label><input id="n" name="name" placeholder="Living room">
 <label for="s">Server URL</label><input id="s" name="server" inputmode="url" placeholder="http://provider.tv:8080" required autocapitalize="off" autocorrect="off">
 <label for="u">Username</label><input id="u" name="username" required autocapitalize="off" autocorrect="off">
-<label for="p">Password</label><input id="p" name="password" type="password" required>
+<label for="p">Password</label><input id="p" name="password" type="password" required>`,
+    parse: parseSubmission,
+    done: 'Check the TV and press <b>Save &amp; connect</b>.',
+  },
+  keys: {
+    intro: 'Paste your API keys. They go straight to your TV, which checks and saves them. Leave a box empty to keep that key as it is.',
+    fields: `<label for="t">TMDB API key (artwork)</label><input id="t" name="tmdbKey" placeholder="From themoviedb.org → Settings → API" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="a">Anthropic API key (Claude)</label><input id="a" name="aiKey" placeholder="sk-ant-…" autocapitalize="off" autocorrect="off" spellcheck="false">`,
+    parse: parseKeys,
+    done: 'The TV is checking the keys now.',
+  },
+};
+
+const FORM = (kind, error = '') =>
+  page(`<p>${KINDS[kind].intro}</p>
+${error ? `<p class="err">${error}</p>` : ''}
+<form method="post" autocomplete="off">
+${KINDS[kind].fields}
 <button type="submit">Send to TV</button></form>`);
 
-const DONE = page('<p class="ok">Sent ✓</p><p>Check the TV and press <b>Save &amp; connect</b>.</p>');
+const DONE = (kind) => page(`<p class="ok">Sent ✓</p><p>${KINDS[kind].done}</p>`);
+const EXPIRED = () => page('<p>This link has expired. Scan the code on the TV again.</p>');
 
 /**
- * createPhoneLogin({ onSubmit(fields), address?() }) → { start() → {url}|{error}, stop() }.
+ * The form logic without the web server (also used on Android, where the native
+ * side runs the server): start(kind) makes a fresh one-use path; respond() answers
+ * one request → { code, html, fields? } (fields: what was sent, the path is then used up).
+ */
+export function createPhoneForms() {
+  const st = { kind: 'playlist', token: null };
+  return {
+    get kind() {
+      return st.kind;
+    },
+    get token() {
+      return st.token;
+    },
+    start(kind = 'playlist') {
+      st.kind = KINDS[kind] ? kind : 'playlist';
+      st.token = crypto.randomBytes(12).toString('hex');
+      return st.token;
+    },
+    stop() {
+      st.token = null;
+    },
+    respond({ method, path, body = '' }) {
+      if (!st.token || path !== `/${st.token}`) return { code: 404, html: EXPIRED() };
+      if (method === 'GET') return { code: 200, html: FORM(st.kind) };
+      if (method !== 'POST') return { code: 405, html: page('<p>Not allowed.</p>') };
+      if (body.length > MAX_BODY) return { code: 413, html: FORM(st.kind, 'Too long.') };
+      const kind = st.kind;
+      const r = KINDS[kind].parse(body);
+      if (r.error) return { code: 400, html: FORM(kind, r.error) };
+      st.token = crypto.randomBytes(12).toString('hex'); // one use per code
+      return { code: 200, html: DONE(kind), fields: r.fields, kind };
+    },
+  };
+}
+
+/**
+ * createPhoneLogin({ onSubmit(fields, url, kind), address? }) →
+ * { start({kind}) → {url}|{error}, stop() }. kind: 'playlist' (default) | 'keys'.
  */
 export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0.0' }) {
   let server = null;
-  let token = null;
   let port = 0;
-  const newToken = () => (token = crypto.randomBytes(12).toString('hex'));
-  const url = () => `http://${address()}:${port}/${token}`;
+  const forms = createPhoneForms();
+  const url = () => `http://${address()}:${port}/${forms.token}`;
 
   const handler = (req, res) => {
-    const send = (code, html) => {
+    const send = ({ code, html }) => {
       res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' });
       res.end(html);
     };
-    if (req.url !== `/${token}`) return send(404, page('<p>This link has expired. Scan the code on the TV again.</p>'));
-    if (req.method === 'GET') return send(200, FORM());
-    if (req.method !== 'POST') return send(405, page('<p>Not allowed.</p>'));
+    if (req.method !== 'POST') return send(forms.respond({ method: req.method, path: req.url }));
     let body = '';
     let tooBig = false;
     req.setEncoding('utf8');
@@ -90,19 +152,16 @@ export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0
     });
     req.on('end', () => {
       if (tooBig) return;
-      const r = parseSubmission(body);
-      if (r.error) return send(400, FORM(r.error));
-      newToken(); // one use per code
-      onSubmit(r.fields, url());
-      send(200, DONE);
+      const r = forms.respond({ method: 'POST', path: req.url, body });
+      send(r);
+      if (r.fields) onSubmit(r.fields, url(), r.kind);
     });
   };
 
   return {
-    async start() {
+    async start({ kind = 'playlist' } = {}) {
       if (!address()) return { error: 'Not connected to a network' };
       if (!server) {
-        newToken();
         server = http.createServer(handler);
         await new Promise((resolve, reject) => {
           server.once('error', reject);
@@ -110,12 +169,13 @@ export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0
         });
         port = server.address().port;
       }
+      forms.start(kind);
       return { url: url() };
     },
     stop() {
       server?.close();
       server = null;
-      token = null;
+      forms.stop();
     },
   };
 }

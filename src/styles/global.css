@@ -2610,6 +2610,21 @@ html.wl.has-hole #root {
 .button-mapping {
   width: min(46rem, 90vw);
 }
+/* Settings → Paste API keys from your phone */
+.phone-keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.phone-keys .phone-qr {
+  margin: 1rem 0 1.4rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+.phone-qr-error {
+  color: var(--muted);
+  margin: 1rem 0;
+}
 .mapping-list {
   display: grid;
   grid-template-columns: 1fr 1fr;

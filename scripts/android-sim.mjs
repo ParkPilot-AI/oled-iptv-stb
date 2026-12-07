@@ -162,6 +162,9 @@ await ctx.addInitScript(() => {
     volume: () => JSON.stringify({ volume: 40, muted: false }),
     clearImageCache: () => true,
     exit: () => {},
+    phoneStart: () => JSON.stringify({ ip: '192.168.1.50', port: 41234 }),
+    phoneStop: () => {},
+    phoneReply: (id, code, html) => (window.__phoneReplies = [...(window.__phoneReplies || []), { id, code, html }]),
     request: () => {},
     mpv(json) {
       const [cmd, ...args] = JSON.parse(json);
@@ -267,6 +270,26 @@ try {
   assert.ok(native.osdShown.at(-1) === false, 'overlay hidden after stop');
   assert.ok(native.mpv.some((c) => c[0] === 'quit'));
   await shot(main, '3-after-stop');
+
+  // Settings → Paste API keys from your phone: the form answers through the page.
+  const phone = await main.evaluate(async () => {
+    const got = [];
+    window.iptv.on('phonelink:keys', (k) => got.push(k));
+    const { url } = await window.iptv.invoke('phonelogin:start', { kind: 'keys' });
+    const path = new URL(url).pathname;
+    window.__onyxPhone('a', 'GET', path, '');
+    window.__onyxPhone('b', 'POST', path, 'tmdbKey=abc123&aiKey=');
+    window.__onyxPhone('c', 'GET', path, ''); // used up
+    await new Promise((r) => setTimeout(r, 50));
+    return { url, replies: window.__phoneReplies.map((r) => [r.id, r.code, /Anthropic API key/.test(r.html)]), got };
+  });
+  assert.match(phone.url, /^http:\/\/192\.168\.1\.50:41234\/[0-9a-f]{24}$/);
+  assert.deepEqual(phone.replies, [
+    ['a', 200, true],
+    ['b', 200, false],
+    ['c', 404, false],
+  ]);
+  assert.deepEqual(phone.got, [{ tmdbKey: 'abc123' }]);
 
   const errs = errors();
   if (errs.length) console.log('console:\n' + errs.join('\n'));

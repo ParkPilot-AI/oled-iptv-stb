@@ -493,7 +493,8 @@ function healthDeps() {
 }
 
 // ---------- playlist sign-in from a phone (QR code on the TV) ----------
-const phoneLogin = createPhoneLogin({ onSubmit: (fields) => sendMain('phonelogin:submit', fields) });
+// Phone forms: a playlist (Login) or API keys (Settings).
+const phoneLogin = createPhoneLogin({ onSubmit: (fields, _url, kind) => sendMain(kind === 'keys' ? 'phonelink:keys' : 'phonelogin:submit', fields) });
 
 // ---------- Bluetooth controllers ----------
 const bluetooth = createBluetooth({ hasUpdater, helper: (args) => helperJson(args), openExternal: (u) => shell.openExternal(u) });
@@ -712,7 +713,7 @@ const handlers = {
     if (['home', 'guide', 'logo'].includes(to)) sendMain('ui:navigate', { to });
     return true;
   },
-  'phonelogin:start': () => phoneLogin.start(),
+  'phonelogin:start': (arg) => phoneLogin.start(arg || {}),
   'phonelogin:stop': () => phoneLogin.stop(),
   'bt:status': () => bluetooth.status(),
   'bt:scan': ({ seconds } = {}) => bluetooth.scan(seconds),

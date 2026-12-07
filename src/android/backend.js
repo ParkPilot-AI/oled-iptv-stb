@@ -17,6 +17,7 @@ import { createSyncTracker } from '../../electron/sync.js';
 import * as discover from '../../electron/discover.js';
 import { holeFor, videoMargins } from '../../electron/pip.js';
 import { readHardware } from './hardware.js';
+import { createPhoneForms } from '../../electron/phonelogin.js';
 
 const N = window.OnyxNative;
 
@@ -66,6 +67,16 @@ const player = new Player({
     sendMain('player:closed', summary);
   },
 });
+
+// ---------- typing on a phone (playlist, API keys): a one-use form on the home network ----------
+// The native side runs the little web server (PhoneServer.kt) and asks this page
+// what to answer; the forms are the box's (electron/phonelogin.js).
+const phoneForms = createPhoneForms();
+window.__onyxPhone = (id, method, path, body) => {
+  const r = phoneForms.respond({ method, path, body });
+  N.phoneReply(id, r.code, r.html);
+  if (r.fields) sendMain(r.kind === 'keys' ? 'phonelink:keys' : 'phonelogin:submit', r.fields);
+};
 
 // Remote buttons the page never gets as keys (native side): to the player overlay
 // while a video is full screen, otherwise to the menus.
@@ -243,7 +254,15 @@ const handlers = {
   'net:status': unsupported,
   'bt:status': unsupported,
   'system:update:check': unsupported,
-  'phonelogin:start': unsupported,
+  'phonelogin:start': ({ kind } = {}) => {
+    const srv = JSON.parse(N.phoneStart() || '{}');
+    if (srv.error) return { error: srv.error };
+    return { url: `http://${srv.ip}:${srv.port}/${phoneForms.start(kind)}` };
+  },
+  'phonelogin:stop': () => {
+    N.phoneStop();
+    phoneForms.stop();
+  },
   'trailer:play': unsupported,
 };
 
