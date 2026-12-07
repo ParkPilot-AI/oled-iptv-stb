@@ -94,6 +94,9 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
         return true
     }
 
+    // ---------- updates (Updater.kt) ----------
+    @JavascriptInterface fun installUpdate(url: String) = Updater.install(activity, url)
+
     // ---------- typing on a phone (PhoneServer.kt) ----------
     @JavascriptInterface fun phoneStart(): String = PhoneServer.start(activity)
 

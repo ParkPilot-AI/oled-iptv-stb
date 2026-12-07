@@ -291,6 +291,26 @@ try {
   ]);
   assert.deepEqual(phone.got, [{ tmdbKey: 'abc123' }]);
 
+  // Settings (screenshots only): the pages Android shows.
+  if (shots) {
+    await main.keyboard.press('ArrowLeft');
+    for (let i = 0; i < 8; i++) await main.keyboard.press('ArrowDown');
+    await main.keyboard.press('Enter');
+    await main.waitForTimeout(1200);
+    await shot(main, '4-settings');
+    for (const [i, name] of [
+      [3, 'image'],
+      [10, 'updates'],
+      [11, 'quit'],
+    ]) {
+      await main.evaluate(() => document.querySelector('.pill-tabs button, .pill-tabs .pill, [data-focus-group=settings-tabs] .focusable')?.focus());
+      for (let k = 0; k < i; k++) await main.keyboard.press('ArrowRight');
+      await main.keyboard.press('Enter');
+      await main.waitForTimeout(600);
+      await shot(main, `5-settings-${name}`);
+    }
+  }
+
   const errs = errors();
   if (errs.length) console.log('console:\n' + errs.join('\n'));
   console.log('android-sim: all checks passed');

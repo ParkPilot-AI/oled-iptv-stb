@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.0
+
+- **Simpler Settings**: one short page per topic — Theme, Playback, Parental, Image, Output, Listening, Subtitles, Playlist, Artwork, AI, Updates and Quit (Power on the box, which also keeps Controllers for Bluetooth pairing).
+  - Gone: Start in fullscreen, Custom mpv path, picture sliders, controller rumble and the About page (the version is under Updates). On the box, Wi-Fi, Box health and the remote's button pages are under Updates and Playback.
+  - Android shows only what its player supports: no mpv picture or sound options; Match frame rate, Subtitles size and background work there now.
+- **Android: Settings → Updates → Check for updates** downloads the newest ONYX and opens Android's installer (it installs over the old one; the first time, allow ONYX to install apps).
+- **Android: Settings → Quit** closes ONYX and goes back to the home screen.
+
+## 2.2.1
+
+- **Android: no more border around the screen.** Android TV drew its own focus highlight around the whole menus and player overlay; ONYX shows focus itself, so it's off now.
+
 ## 2.2.0
 
 - **Paste API keys from your phone**: Settings → Library → **Paste API keys from your phone** shows a QR code. Scan it on a phone on the same Wi-Fi, paste the TMDB and/or Anthropic key there and press Send: the TV checks the keys and saves them. No more typing long keys with the remote.

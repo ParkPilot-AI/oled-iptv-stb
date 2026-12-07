@@ -96,7 +96,7 @@ const activeViewerObj = async () => {
 const unsupported = () => {
   throw new Error('Not available on Android');
 };
-const LIVE_KEYS = new Set(['subMode', 'subLang', 'subSize', 'subColor', 'subBg', 'audioLang', 'audioDevice']);
+const LIVE_KEYS = new Set(['subMode', 'subLang', 'subSize', 'subBackground', 'audioLang']);
 
 const handlers = {
   'app:info': async () => ({
@@ -250,6 +250,24 @@ const handlers = {
   },
   'player:command': (cmd) => player.command(cmd),
   'player:playlist': () => player.session?.items ?? [],
+  // Updates: the newest APK is the release "android" (see .github/workflows/android.yml).
+  'android:update:check': async () => {
+    const res = await fetch('https://api.github.com/repos/ParkPilot-AI/oled-iptv-stb/releases/tags/android', {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!res.ok) throw new Error(`Couldn’t check for updates (HTTP ${res.status})`);
+    const rel = await res.json();
+    const latest = /(\d+\.\d+\.\d+)/.exec(rel.name || '')?.[1] || null;
+    const asset = (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
+    const current = N.version();
+    return { current, latest, url: asset?.browser_download_url || null, newer: !!(latest && asset && newerVersion(latest, current)) };
+  },
+  'android:update:install': ({ url } = {}) =>
+    new Promise((resolve, reject) => {
+      if (!/^https:\/\/github\.com\/ParkPilot-AI\/oled-iptv-stb\/releases\/download\//.test(url || '')) return reject(new Error('Not an ONYX download'));
+      window.__onyxUpdateDone = (ok, msg) => (ok ? resolve(true) : reject(new Error(msg || 'Update failed')));
+      N.installUpdate(url);
+    }),
   'storage:drives': async () => [],
   'net:status': unsupported,
   'bt:status': unsupported,
@@ -265,6 +283,14 @@ const handlers = {
   },
   'trailer:play': unsupported,
 };
+
+/** "2.10.0" > "2.9.3" */
+export function newerVersion(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
 
 /** Results cross to the pages as JSON (like Electron's IPC): no shared objects. */
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
