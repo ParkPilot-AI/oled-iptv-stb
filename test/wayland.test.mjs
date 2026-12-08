@@ -92,6 +92,8 @@ test('mpv on Wayland: gpu-next, its own app id, HDR hint', () => {
   assert.ok(a.includes('--vo=gpu-next'));
   assert.ok(a.includes('--wayland-app-id=onyx-mpv'));
   assert.ok(a.includes('--target-colorspace-hint=auto'));
+  // mpv takes the last --title: not "ONYX", which the menus window's rules match.
+  assert.equal(a.filter((x) => x.startsWith('--title=')).pop(), '--title=ONYX video');
   assert.ok(!a.includes('--vo=gpu'));
   assert.ok(buildMpvArgs({ ipcPath: '/tmp/x' }).includes('--vo=gpu'));
 });

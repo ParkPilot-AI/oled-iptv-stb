@@ -2302,6 +2302,11 @@ small {
   color: var(--muted);
   font-size: 0.85rem;
 }
+.phone-qr small.phone-qr-hint {
+  display: block;
+  margin-top: 0.7rem;
+  line-height: 1.35;
+}
 
 /* ---------- Who's watching? ---------- */
 .avatar {

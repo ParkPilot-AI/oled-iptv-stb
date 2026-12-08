@@ -25,6 +25,7 @@ import * as adult from './adult.js';
 import { createBluetooth } from './bluetooth.js';
 import { pipRect, mpvGeometry, holeFor, videoMargins } from './pip.js';
 import { createKscreenDisplay } from './kscreen.js';
+import { createHyprland, isHyprland, MENUS_TITLE, OSD_TITLE } from './hyprland.js';
 import { createStorage, driveName } from './storage.js';
 import { startRemote } from './remote.js';
 import { createPhoneLogin } from './phonelogin.js';
@@ -69,6 +70,9 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 // ordinary window.
 const WAYLAND = process.platform === 'linux' && process.env.ONYX_SESSION === 'wayland';
 if (WAYLAND) app.commandLine.appendSwitch('ozone-platform', 'wayland');
+// Straight on Hyprland (no KWin, see electron/hyprland.js): mpv is the TV's one
+// full-screen window and the menus / overlay float above it.
+const HYPR = WAYLAND && isHyprland();
 /**
  * Restart the whole TV session (KWin and ONYX), not just the app: a fresh ONYX in
  * the old KWin session could come up without the remote's key presses.
@@ -102,6 +106,10 @@ const webPreferences = {
 };
 
 function lockDown(win) {
+  // Window titles are fixed ("ONYX", "ONYX overlay"): the compositor's window rules
+  // and Hyprland's focus calls find the windows by title, and both pages are
+  // titled "ONYX".
+  win.on('page-title-updated', (e) => e.preventDefault());
   // No navigation, no popups: this is an appliance UI.
   win.webContents.on('will-navigate', (e, url) => {
     if (!DEV_URL || !url.startsWith(DEV_URL)) e.preventDefault();
@@ -120,7 +128,7 @@ function refitMainWindow() {
   clearTimeout(refitTimer);
   refitTimer = setTimeout(() => {
     if (!mainWin || mainWin.isDestroyed()) return;
-    const b = screen.getDisplayMatching(mainWin.getBounds()).bounds;
+    const b = displayOf().bounds;
     const cur = mainWin.getBounds();
     if (cur.width === b.width && cur.height === b.height && cur.x === b.x && cur.y === b.y) return;
     console.log(`[window] refit menus ${cur.width}×${cur.height} → ${b.width}×${b.height}`);
@@ -146,19 +154,19 @@ async function createMainWindow() {
     // space on Wayland, which made the menus larger than the screen (the overlay,
     // frameless, was the right size).
     ...(WAYLAND ? { transparent: true, backgroundColor: '#00000000', frame: false, hasShadow: false } : { backgroundColor: '#000000' }),
-    fullscreen: WAYLAND || settings.startFullscreen,
+    fullscreen: HYPR ? false : WAYLAND || settings.startFullscreen,
     autoHideMenuBar: true,
-    title: 'ONYX',
+    title: MENUS_TITLE,
     webPreferences,
   });
   lockDown(mainWin);
   mainWin.once('ready-to-show', () => {
     mainWin.show();
-    mainWin.focus();
+    focusWin(mainWin);
   });
   // Wayland: the menus stay mapped (see-through) under a full-screen video, so if
   // they get focus the player overlay takes it back — keys belong to the player.
-  if (WAYLAND) mainWin.on('focus', () => player.active && player.windowMode === 'full' && osdWin?.isVisible() && osdWin.focus());
+  if (WAYLAND) mainWin.on('focus', () => player.active && player.windowMode === 'full' && osdWin?.isVisible() && focusWin(osdWin));
   mainWin.on('closed', () => {
     mainWin = null;
     app.quit();
@@ -169,8 +177,8 @@ async function createMainWindow() {
 function createOsdWindow() {
   osdWin = new BrowserWindow({
     show: false,
-    title: 'ONYX overlay', // KWin keeps this window above the video (kwinrulesrc)
-    fullscreen: WAYLAND,
+    title: OSD_TITLE, // KWin keeps this window above the video (kwinrulesrc); Hyprland: electron/hyprland.js
+    fullscreen: WAYLAND && !HYPR,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -308,6 +316,17 @@ function helperJson(args, input = '', timeoutMs = 60000) {
   });
 }
 
+/**
+ * Focus one of ONYX's windows. On Hyprland, through the compositor: Electron's
+ * focus() does nothing on Wayland, and focusing is what raises the menus or the
+ * overlay above the full-screen video there.
+ */
+function focusWin(win) {
+  if (!win || win.isDestroyed()) return;
+  win.focus();
+  if (hypr) hypr.focus(win === osdWin ? OSD_TITLE : MENUS_TITLE).catch(() => {});
+}
+
 function sendMain(channel, data) {
   if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send(channel, data);
 }
@@ -336,21 +355,40 @@ const execCmd = (cmd, args) =>
   new Promise((resolve) =>
     execFile(cmd, args, { timeout: 10000 }, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }))
   );
-const kdisp = WAYLAND ? createKscreenDisplay({ exec: execCmd }) : null;
+const hypr = HYPR ? createHyprland({ exec: execCmd }) : null;
+const kdisp = WAYLAND && !HYPR ? createKscreenDisplay({ exec: execCmd }) : null;
+// Who sets the TV's refresh rate and HDR for films: KWin on the box, Hyprland here.
+const tvDisplay = hypr || (process.platform === 'linux' && hasUpdater() ? kdisp : null);
 /** Settings → Picture → HDR on the TV, for the everyday picture: always on, or off. */
 const desktopHdr = (s) => s?.hdrOutput === 'always';
 const boxDisplay = process.platform === 'linux' && hasUpdater();
-const displayOf = () => (mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay());
+/**
+ * The screen ONYX is on. Hyprland: the TV, by its place in the layout (a Wayland
+ * window can't know where it is, so matching the window's bounds could pick the
+ * laptop's own panel and size the overlay for it).
+ */
+function displayOf() {
+  const r = hypr?.rect;
+  if (r) {
+    const all = screen.getAllDisplays();
+    const d = all.find((x) => x.bounds.x === r.x && x.bounds.y === r.y) || all.find((x) => x.bounds.width === r.width && x.bounds.height === r.height);
+    if (d) return d;
+  }
+  return mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
+}
 
 const player = new Player({
   resourcesPath: process.resourcesPath,
   session: WAYLAND ? 'wayland' : 'x11',
+  // Hyprland: one mpv for the whole run (the TV's full-screen window).
+  keepMpv: HYPR,
   // Films: refresh rate (and, on Wayland, HDR) — see Player._maybeMatchRate.
   // Resolves to { hdr: 'on' | 'tv' | 'failed' } on Wayland, for Stream info.
-  matchRate: boxDisplay
-    ? ({ fps, hdr }) => (kdisp ? kdisp.adapt({ fps, hdr }).then(() => ({ hdr: hdr ? kdisp.hdrStatus : null })) : Promise.resolve(false))
-    : null,
-  restoreRate: async () => (kdisp?.switched ? kdisp.restoreFilm() : false),
+  matchRate:
+    boxDisplay || hypr
+      ? ({ fps, hdr }) => (tvDisplay ? tvDisplay.adapt({ fps, hdr }).then(() => ({ hdr: hdr ? tvDisplay.hdrStatus : null })) : Promise.resolve(false))
+      : null,
+  restoreRate: async () => (tvDisplay?.switched ? tvDisplay.restoreFilm() : false),
   videoMargins: (mode) => videoMargins(holeFor(mode, displayOf())),
   pipGeometry(mode) {
     const display = mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
@@ -361,7 +399,7 @@ const player = new Player({
     mainWindowed(true);
     if (mainWin) {
       mainWin.show();
-      mainWin.focus();
+      focusWin(mainWin);
     }
     if (psbId == null) psbId = powerSaveBlocker.start('prevent-display-sleep');
     sendMain('player:window', { mode, item, hole: WAYLAND ? holeFor(mode, displayOf()) : null });
@@ -370,13 +408,13 @@ const player = new Player({
     mainWindowed(false);
     sendMain('player:window', { mode: 'full' });
     if (!osdWin) createOsdWindow();
-    const display = mainWin ? screen.getDisplayMatching(mainWin.getBounds()) : screen.getPrimaryDisplay();
+    const display = displayOf();
     osdWin.setBounds(display.bounds);
     osdWin.setAlwaysOnTop(true, 'screen-saver');
     if (!osdWin.isVisible()) osdWin.show();
-    osdWin.focus();
+    focusWin(osdWin);
     // mpv's window appears asynchronously and may grab focus; take it back.
-    for (const ms of [250, 800, 1600]) setTimeout(() => player.active && osdWin?.focus(), ms);
+    for (const ms of [250, 800, 1600]) setTimeout(() => player.active && osdWin?.isVisible() && focusWin(osdWin), ms);
     // X11: the menus hide under a full-screen video. Wayland: they stay mapped and
     // turn see-through instead (html.video-full) — hiding and showing them again
     // lost the mini-player's see-through corner, so docked live TV had sound only.
@@ -388,7 +426,7 @@ const player = new Player({
     mainWindowed(false);
     if (mainWin) {
       mainWin.show();
-      mainWin.focus();
+      focusWin(mainWin);
     }
     if (psbId != null) {
       powerSaveBlocker.stop(psbId);
@@ -446,7 +484,8 @@ catalog.setSyncTracker(sync);
 
 // ---------- sleep: stop playback and switch the picture off ----------
 async function sleepDisplay(on) {
-  return kdisp ? kdisp.dpms(!on) : false;
+  const d = hypr || kdisp;
+  return d ? d.dpms(!on) : false;
 }
 
 // ---------- box health check (Settings → System → Box health) ----------
@@ -531,6 +570,9 @@ const handlers = {
         }
       })(),
       updater: hasUpdater(),
+      // Settings → Image: Match frame rate / HDR on the TV (the box, or Hyprland).
+      tvControl: hasUpdater() || HYPR,
+      compositor: HYPR ? 'hyprland' : null,
       dataDir: store.dataDir(),
       hardware: process.platform === 'linux' ? readHardware() : null,
       session: WAYLAND ? 'wayland' : process.platform === 'linux' ? 'x11' : null,
@@ -598,9 +640,10 @@ const handlers = {
     if ('remoteLogoCode' in patch) remote?.setLogoCode(s.remoteLogoCode);
     if ('remoteLearned' in patch) remote?.setLearned(s.remoteLearned);
     // HDR on the TV: always on / films only / off — applies to the picture at once.
-    if ('hdrOutput' in patch && kdisp && hasUpdater()) kdisp.desktop({ hdr: desktopHdr(s) }).catch(() => {});
+    if ('hdrOutput' in patch) (hypr || (kdisp && hasUpdater() ? kdisp : null))?.desktop({ hdr: desktopHdr(s) }).catch(() => {});
     // The player overlay applies taught buttons too.
-    if ('remoteLearnedKeys' in patch || 'remoteLogoKey' in patch) osdWin?.webContents.send('settings:keys', { remoteLearnedKeys: s.remoteLearnedKeys, remoteLogoKey: s.remoteLogoKey });
+    if ('remoteLearnedKeys' in patch || 'remoteLogoKey' in patch)
+      osdWin?.webContents.send('settings:keys', { remoteLearnedKeys: s.remoteLearnedKeys, remoteLogoKey: s.remoteLogoKey });
     if ('aiKey' in patch || 'ai' in patch) catalog.reapplyEnglish(sendMain).catch(() => {});
     if (Object.keys(patch).some((k) => LIVE_KEYS.has(k))) await player.applySettings(s);
     if ('theme' in patch) {
@@ -768,7 +811,7 @@ for (const [channel, fn] of Object.entries(handlers)) {
 app.on('second-instance', () => {
   if (mainWin) {
     if (!player.active) mainWin.show();
-    mainWin.focus();
+    focusWin(mainWin);
   }
 });
 
@@ -783,9 +826,16 @@ app.whenReady().then(async () => {
   handleImageProtocol();
   // Wayland: KWin may start the TV at its "preferred" 1080p; use 4K (UI scaled 2×) —
   // before the windows open, so they're sized for the final screen.
-  if (kdisp && hasUpdater()) {
+  const desk = hypr || (kdisp && hasUpdater() ? kdisp : null);
+  if (desk) {
     const s = await store.getSettings().catch(() => null);
-    await Promise.race([kdisp.desktop({ hdr: desktopHdr(s) }).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+    await Promise.race([desk.desktop({ hdr: desktopHdr(s) }).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  }
+  if (hypr) {
+    // Rules first, then mpv (the TV's full-screen window, black for now), then
+    // the menus, which open above it.
+    await Promise.race([hypr.setup().catch(() => false), new Promise((r) => setTimeout(r, 4000))]);
+    await Promise.race([player.warm(), new Promise((r) => setTimeout(r, 8000))]);
   }
   await createMainWindow();
   createOsdWindow(); // pre-warm so the first playback overlay appears instantly
@@ -798,10 +848,13 @@ app.whenReady().then(async () => {
   // Keys only reach a focused window. If focus ends up nowhere (a window closed or
   // hid — mpv, a trailer — and the compositor gave it to no one), the
   // remote did nothing and no button was highlighted. Give it back to ONYX.
-  setInterval(() => {
+  setInterval(async () => {
     if (BrowserWindow.getFocusedWindow()) return;
+    // Hyprland is a desktop: another app on another screen may have focus. Only
+    // step in when nothing (or ONYX's own video) has it.
+    if (hypr && !(await hypr.focusIsFree())) return;
     const target = player.active && player.windowMode === 'full' && osdWin?.isVisible() ? osdWin : mainWin?.isVisible() ? mainWin : null;
-    if (target && !target.isDestroyed()) target.focus();
+    if (target && !target.isDestroyed()) focusWin(target);
   }, 1500);
   setTimeout(() => pruneImageCache().catch(() => {}), 15000);
   // Re-apply a chosen sound output after login (the box's boot script picks HDMI).
@@ -816,6 +869,7 @@ app.whenReady().then(async () => {
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => app.quit());
 
 app.on('before-quit', () => {
+  hypr?.dispose();
   player.dispose();
   store.flushDocs();
   catalog.shutdownWorker();

@@ -9,6 +9,27 @@
 set -u
 APP=/opt/onyx-tv
 state=${XDG_STATE_HOME:-$HOME/.local/state}/onyx-tv
+mkdir -p "$state"
+
+# Hyprland with its Lua config (0.55+): ONYX runs straight on Hyprland, no KWin,
+# so the TV gets HDR, 4K at 60 Hz and frame-rate matching. ONYX adds its own window
+# rules (electron/hyprland.js). ONYX_HYPRLAND=0 keeps the KWin window instead.
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && ${ONYX_HYPRLAND:-1} != 0 ]] && command -v hyprctl >/dev/null &&
+  [[ $(hyprctl eval 'return 1' 2>/dev/null) == ok* ]]; then
+  echo "==== $(date -u) ONYX on Hyprland ($(hyprctl version 2>/dev/null | head -n1))" >"$state/onyx.log"
+  export ONYX_SESSION=wayland ELECTRON_OZONE_PLATFORM_HINT=wayland
+  # Saved playlist passwords: your desktop's keyring when there is one (Electron
+  # doesn't look for it on Hyprland by itself), else ONYX's own store as in its
+  # KWin session. ONYX_PASSWORD_STORE overrides.
+  store=${ONYX_PASSWORD_STORE:-basic}
+  if [[ -z ${ONYX_PASSWORD_STORE:-} ]] && command -v busctl >/dev/null &&
+    busctl --user --timeout=2 list 2>/dev/null | grep -q '^org\.freedesktop\.secrets '; then
+    store=gnome-libsecret
+  fi
+  echo "==== password store: $store" >>"$state/onyx.log"
+  exec "$APP/oled-iptv-player" --ozone-platform=wayland --password-store="$store" "$@" >>"$state/onyx.log" 2>&1
+fi
+
 conf=$state/kwin-config
 mkdir -p "$conf"
 cp -f "$APP"/kwin/{kwinrc,kwinrulesrc,kdeglobals,kscreenlockerrc} "$conf/"

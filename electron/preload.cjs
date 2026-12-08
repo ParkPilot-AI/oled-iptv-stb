@@ -88,6 +88,7 @@ const EVENTS = new Set([
   'volume:changed',
   'player:window',
   'phonelogin:submit',
+  'phonelink:keys', // API keys pasted on a phone (Settings → Library)
   'sync:status',
   'power:sleeping',
   'storage:changed',

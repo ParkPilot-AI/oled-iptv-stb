@@ -587,8 +587,8 @@ export function Settings() {
     picture: col(
       <>
         <h2>Image</h2>
-        {(info?.updater || android) && C('Match frame rate', 'matchRate')}
-        {info?.updater && C('HDR on the TV', 'hdrOutput')}
+        {(info?.tvControl || info?.updater || android) && C('Match frame rate', 'matchRate')}
+        {(info?.tvControl || info?.updater) && C('HDR on the TV', 'hdrOutput')}
         {!android && (
           <>
             {C('Aspect ratio', 'aspect')}

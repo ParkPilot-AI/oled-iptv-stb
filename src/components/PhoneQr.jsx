@@ -15,6 +15,7 @@ export function PhoneQr({
   text = 'Scan with your phone’s camera (same Wi-Fi), fill in the details there, and they appear here.',
 }) {
   const [url, setUrl] = useState(null);
+  const [fwPort, setFwPort] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
@@ -24,6 +25,7 @@ export function PhoneQr({
         .then((r) => {
           if (!live) return;
           setUrl(r?.url || null);
+          setFwPort(r?.firewallPort || null);
           setError(r?.error || '');
         })
         .catch((e) => live && setError(e.message || ''));
@@ -48,6 +50,7 @@ export function PhoneQr({
       <h3>{title}</h3>
       <p>{text}</p>
       <small>{url.replace(/\/[0-9a-f]+$/, '/…')}</small>
+      {fwPort && <small className="phone-qr-hint">Phone can’t open it? This computer’s firewall is on: allow port {fwPort} from your home network.</small>}
     </aside>
   );
 }

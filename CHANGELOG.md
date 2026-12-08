@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.0
+
+- **Hyprland (Omarchy): HDR, 4K at 60 Hz and frame-rate matching in your desktop.** The ONYX app no longer runs inside a KWin window on Hyprland (SDR only); it runs straight on Hyprland, full screen on the TV.
+  - ONYX adds its own window rules while it runs (and again after Hyprland reloads its config): the video stays full screen underneath, the menus and player overlay float above it, and nothing needs adding to your Hyprland config.
+  - Settings → Image now has **Match frame rate** and **HDR on the TV** on Hyprland too. Films switch the TV to a refresh rate that suits them (23.976 fps → 23.98 Hz) and back afterwards; HDR films turn the TV's HDR on if it's off. Quitting ONYX puts the TV back as it was.
+  - The video player stays open between titles (black while nothing plays), so playback starts sooner and the desktop's bar never shows over the menus.
+  - Sleep switches off only the TV.
+  - Saved passwords use your desktop keyring when there is one.
+- **The player overlay window is called "ONYX overlay" again.** The page's own title renamed it "ONYX", so window rules and focus calls looking for the overlay could find the menus instead.
+- **Add a playlist from your phone works with a firewall on.** The phone form now always uses port 47100 (another free port if that one's taken; `ONYX_PHONE_PORT` sets it), so a firewall can let it in. Before, it took a random port each time, which a firewall that drops incoming connections (Omarchy turns ufw on) always blocked, so the phone couldn't open the page. When ufw is on, the QR panel says which port to allow. The address shown is now always the home network's, not a Docker, VPN or VM bridge.
+- **Settings → Library → Paste API keys from your phone no longer blanks the screen.** Its event wasn't on the preload bridge's list, so opening the QR code threw an error that took the whole interface down until ONYX was closed. A test now checks every event the interface listens for is allowed.
+- Linux README: why the ONYX TV session fails when started from a text console while another desktop is still running.
+
 ## 2.5.2
 
 - **Linux desktop: ONYX no longer sticks on "Connecting…".** Reading the saved password waited for a keyring in the same way. On Linux ONYX now reads it directly. If a saved password can't be read, ONYX says so and asks you to enter it again, rather than waiting.

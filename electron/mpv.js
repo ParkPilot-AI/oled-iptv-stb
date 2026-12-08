@@ -75,7 +75,8 @@ export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterl
     '--border=no',
     '--title=ONYX',
     `--hwdec=${hwdec}`,
-    ...(wl ? ['--vo=gpu-next', '--wayland-app-id=onyx-mpv', '--target-colorspace-hint=auto'] : ['--vo=gpu']),
+    // Wayland: a title of its own, so rules for the menus window ("ONYX") never match the video.
+    ...(wl ? ['--vo=gpu-next', '--wayland-app-id=onyx-mpv', '--title=ONYX video', '--target-colorspace-hint=auto'] : ['--vo=gpu']),
     '--osc=no',
     '--osd-level=0',
     '--osd-bar=no',
