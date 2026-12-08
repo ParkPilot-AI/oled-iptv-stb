@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1
+
+- **Adult channel detection is more accurate.** "Adult Swim" and "Young Adult" are no longer hidden as adult content, and names with "+18", "18 +" or 🔞 are now caught (the old pattern never matched "18+" because of the "+").
+- **Switching Adult channels to Shown says what it revealed:** how many channels and titles, that your provider's playlist has none, or that the current profile is a Kids profile.
+
 ## 2.7.0
 
 - **AI upscaling: Settings → Picture → Upscaling → AI (adaptive).** Each stream gets its own upscaler, chosen from what it really is and what's in it:
