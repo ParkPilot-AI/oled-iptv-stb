@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.0
+
+- **AI upscaling: Settings → Picture → Upscaling → AI (adaptive).** Each stream gets its own upscaler, chosen from what it really is and what's in it:
+  - mpv reports the stream's real size, HDR type and frame rate. 4K streams aren't upscaled. 1080p, 720p and SD are upscaled by a small neural network running on the graphics chip: **FSRCNNX** for live action and sport, **Anime4K** for animation. SD and 720p also get debanding.
+  - What's in it: live channels go by their genre (Kids → animation, Sports → sport). Claude is asked about films and series, once per title and cached, when you've added an Anthropic key. Without a key they're treated as live action.
+  - Where it starts depends on how much time each frame allows (the larger network only for SD at 25 fps; 1080p uses the lighter one). If the picture drops frames, ONYX steps down to a lighter network, then to the classic scalers, and remembers that for similar streams (`upscale-perf.json`). Low-power boxes stay on Standard.
+  - Stream info shows the stream as it really is (e.g. "1080p SDR", "4K HDR10") and which upscaler is in use and why. Channels whose names claim 4K or HDR but aren't get flagged: "Labelled 4K, actually 1080p".
+  - The shaders ship in `resources/shaders` with their licences (FSRCNNX: LGPL-3.0; Anime4K: MIT).
+
 ## 2.6.0
 
 - **Hyprland (Omarchy): HDR, 4K at 60 Hz and frame-rate matching in your desktop.** The ONYX app no longer runs inside a KWin window on Hyprland (SDR only); it runs straight on Hyprland, full screen on the TV.

@@ -3,6 +3,8 @@
 
 const ASPECT = { auto: '-1', '16:9': '16:9', '4:3': '4:3', '21:9': '2.35:1' };
 const SCALE = { fast: 'bilinear', standard: 'spline36', high: 'ewa_lanczossharp' };
+// 'ai': the player picks scale, shaders and debanding per stream (electron/upscale.js).
+const PLAYER_PICKS = ['scale', 'glsl-shaders', 'deband'];
 const TONEMAP = { auto: 'auto', natural: 'bt.2390', bright: 'hable' };
 // Night mode: gentle compressor + make-up gain so dialogue stays audible at low volume.
 const NIGHT_AF = 'lavfi=[acompressor=threshold=-24dB:ratio=4:attack=20:release=250:makeup=6]';
@@ -14,7 +16,7 @@ const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) |
 // N100/N150-class graphics, so it uses Standard there.
 export function videoProps(s = {}, hw = {}) {
   const aspect = s.aspect || 'auto';
-  return {
+  const props = {
     brightness: clampInt(s.brightness, -50, 50),
     contrast: clampInt(s.contrast, -50, 50),
     saturation: clampInt(s.saturation, -50, 50),
@@ -23,6 +25,7 @@ export function videoProps(s = {}, hw = {}) {
     keepaspect: aspect !== 'stretch',
     panscan: aspect === 'zoom' ? 1 : 0,
     scale: (hw.lowPower && s.upscaling === 'high' ? null : SCALE[s.upscaling]) || SCALE.standard,
+    'glsl-shaders': [],
     deband: !!s.deband,
     'tone-mapping': TONEMAP[s.toneMapping] || 'auto',
     // Measuring every HDR frame's brightness is the heaviest part of HDR → SDR on
@@ -30,6 +33,8 @@ export function videoProps(s = {}, hw = {}) {
     'hdr-compute-peak': s.hdrPeak === 'dynamic' ? 'auto' : 'no',
     deinterlace: s.deinterlace ? 'yes' : 'no',
   };
+  if (s.upscaling === 'ai') for (const k of PLAYER_PICKS) delete props[k];
+  return props;
 }
 
 export function audioProps(s = {}) {

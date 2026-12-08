@@ -5,7 +5,9 @@
 //     (TMDB's en-GB overview is used first when there is one — no AI needed);
 //   • search suggestions: what the viewer probably means by what they typed
 //     (typos, half a title, "the one with the sinking ship", an actor);
-//   • recommendations: picked from what the viewer watched and favourited.
+//   • recommendations: picked from what the viewer watched and favourited;
+//   • picture: whether a film or series is animation, sport or live action, so
+//     "AI (adaptive)" upscaling picks the right network (electron/upscale.js).
 // Suggestions and picks are resolved to TMDB results when a TMDB key is set, so
 // the renderer matches them to the catalogue like every other TMDB list.
 // No SDK: one fetch to the Messages API. Pure parts live in aiText.js (test/ai.test.mjs).
@@ -14,7 +16,18 @@ import crypto from 'node:crypto';
 import { dataDir, readJson, writeJson, getSettings } from './store.js';
 import { tmdb } from './artwork.js';
 import { slim } from './discover.js';
-import { parseJson, looksEnglish, NAMES_SYSTEM, applyNameReply, applyEnglishNames, cleanSuggestions, claude, SMART_MODEL } from './aiText.js';
+import {
+  parseJson,
+  looksEnglish,
+  NAMES_SYSTEM,
+  applyNameReply,
+  applyEnglishNames,
+  cleanSuggestions,
+  claude,
+  SMART_MODEL,
+  CONTENT_SYSTEM,
+  parseContentReply,
+} from './aiText.js';
 
 export { applyEnglishNames };
 
@@ -46,6 +59,7 @@ async function loadCache() {
   cache.names ??= {}; // provider name → English name ('' = already English)
   cache.texts ??= {}; // sha1(text) → English text
   cache.lists ??= {}; // suggestions / picks: { at, data }
+  cache.content ??= {}; // title → 'animation' | 'sport' | 'live'
   return cache;
 }
 function persist() {
@@ -121,6 +135,39 @@ export function translateNames(cat, onProgress) {
     return changed;
   })().finally(() => (namesJob = null));
   return namesJob;
+}
+
+// ---------- picture ----------
+
+const contentJobs = new Map();
+/**
+ * 'animation' | 'sport' | 'live' for a film or series title, or null without a key
+ * (or when Claude can't be reached). Asked once per title and cached.
+ */
+export async function classifyContent(title) {
+  const t = String(title || '')
+    .trim()
+    .slice(0, 200);
+  if (!t) return null;
+  const { key } = await settings();
+  if (!key) return null;
+  await loadCache();
+  if (cache.content[t]) return cache.content[t];
+  if (!contentJobs.has(t)) {
+    const job = claude({ key, system: CONTENT_SYSTEM, prompt: t, maxTokens: 30, timeoutMs: 15000 })
+      .then((reply) => {
+        const c = parseContentReply(reply);
+        if (c) {
+          cache.content[t] = c;
+          persist();
+        }
+        return c;
+      })
+      .catch(() => null)
+      .finally(() => contentJobs.delete(t));
+    contentJobs.set(t, job);
+  }
+  return contentJobs.get(t);
 }
 
 // ---------- English descriptions ----------

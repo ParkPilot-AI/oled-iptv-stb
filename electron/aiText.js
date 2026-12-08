@@ -112,3 +112,17 @@ export async function claude({ api = API, key, system, prompt, model = FAST_MODE
     clearTimeout(t);
   }
 }
+
+// ---------- picture: what kind of content (for AI upscaling, electron/upscale.js) ----------
+
+export const CONTENT_SYSTEM = `You help a TV box pick a video upscaler. Given a film or TV series name from an IPTV catalogue (it may carry language or quality tags), say what the picture mostly is:
+- "animation": animated (cartoons, anime, CGI animated films such as Pixar or DreamWorks, stop-motion);
+- "sport": live or recorded sport, races, matches;
+- "live": anything filmed with cameras (live-action films and series, documentaries, reality, news), including live action with some animation.
+Reply with only JSON: {"content":"animation"|"sport"|"live"}. If you don't know the title, judge from the name; prefer "live" when unsure.`;
+
+/** Model reply → 'animation' | 'sport' | 'live', or null if it can't be read. */
+export function parseContentReply(reply) {
+  const c = parseJson(reply)?.content;
+  return ['animation', 'sport', 'live'].includes(c) ? c : null;
+}

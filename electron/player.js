@@ -12,7 +12,11 @@ import { videoProps, audioProps } from './mpvprops.js';
 import { describeTrack, pickAudio } from './tracks.js';
 import { channelIndexForNumber } from './channels.js';
 import { mpvStartArgs } from './trailers.js';
-import { getCredentials, getSettings, getDoc, setDoc, peekDoc, dataDir } from './store.js';
+import { getCredentials, getSettings, getDoc, setDoc, peekDoc, dataDir, readJson, writeJson } from './store.js';
+import { sourceInfo, labelCheck, contentHint, chooseRung, stepDown, rungProps, tooManyDrops, perfKey, CONTENT_LABEL, SHADER_FILES } from './upscale.js';
+import { classifyContent } from './ai.js';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const PROGRESS_EVERY_MS = 10000;
 const WATCHED_RATIO = 0.92;
@@ -23,6 +27,15 @@ const within = (p, ms) => Promise.race([p.catch(() => null), new Promise((r) => 
 
 // Episodes play on into the next one; so do episode files in a USB folder (S01E02…).
 const episodic = (item) => item?.kind === 'episode' || (item?.kind === 'file' && !!item.episodic);
+
+// AI upscaling's shaders: resources/shaders in the package (extraResources), or the
+// repo's own when running from source.
+function findShaderDir(resourcesPath) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const dirs = [resourcesPath && path.join(resourcesPath, 'shaders'), path.join(here, '..', 'resources', 'shaders')].filter(Boolean);
+  return dirs.find((d) => SHADER_FILES.every((f) => fs.existsSync(path.join(d, f)))) || null;
+}
+const perfFile = () => path.join(dataDir(), 'upscale-perf.json');
 
 export class Player {
   /**
@@ -39,6 +52,9 @@ export class Player {
     this.retries = 0;
     this.starting = null;
     this.windowMode = 'full'; // 'full' | 'dock' (mini-player) | 'peek' (trailer preview)
+    this.shaderDir = undefined; // found on first use
+    this.learned = null; // AI upscaling step-downs: { perfKey: rung }
+    this.up = null; // this title's AI upscaling: { content, by, choice, samples, changedAt }
   }
 
   get active() {
@@ -134,6 +150,82 @@ export class Player {
     await mpv.set('audio-device', dev.startsWith('mpv:') ? dev.slice(4) : 'auto').catch(() => {});
     const props = { ...subStyleProps(settings), ...videoProps(settings, readHardware()), ...audioProps(settings) };
     for (const [k, v] of Object.entries(props)) await mpv.set(k, v).catch((e) => console.warn(`mpv ${k}:`, e.message));
+    // AI upscaling chooses scale, shaders and debanding itself (videoProps leaves them out).
+    if (settings.upscaling === 'ai') await this._applyUpscale({ force: true });
+    else if (this.state?.info) delete this.state.info.upscale;
+  }
+
+  // ---------- AI upscaling (Settings → Picture → Upscaling → AI), see upscale.js ----------
+
+  /** New title: work out what's in it (Claude for films and series not obvious from their name). */
+  _startUpscale(item) {
+    this.up = { content: 'live', by: 'default', choice: null, samples: [], changedAt: Date.now(), srcKey: null };
+    if (this.session?.settings.upscaling !== 'ai') return;
+    const hint = contentHint(item);
+    if (hint) Object.assign(this.up, { content: hint, by: item.kind === 'live' ? 'channel' : 'name' });
+    else {
+      const title = item.seriesName || item.name;
+      const up = this.up;
+      classifyContent(title).then((c) => {
+        if (!c || this.up !== up) return;
+        Object.assign(up, { content: c, by: 'Claude' });
+        this._applyUpscale();
+      });
+    }
+  }
+
+  async _applyUpscale({ force = false } = {}) {
+    const up = this.up;
+    const s = this.session;
+    const info = this.state?.info;
+    if (!up || !s || !info || !this.mpv || s.settings.upscaling !== 'ai') return;
+    const src = sourceInfo(info);
+    if (!src.tier) return;
+    this.learned ??= await readJson(perfFile(), {});
+    if (this.shaderDir === undefined) this.shaderDir = findShaderDir(this.ui.resourcesPath);
+    const choice = chooseRung({ src, content: up.content, hw: readHardware(), learned: this.learned });
+    // Without the shader files the networks can't run: the classic scaler stands in.
+    if (choice.rung?.shaders && !this.shaderDir)
+      Object.assign(choice, { name: 'lanczos', rung: { scale: 'ewa_lanczossharp', label: 'High quality (Lanczos)' }, reason: 'AI shaders missing' });
+    const key = `${choice.name}|${src.tier}|${up.content}`;
+    if (!force && up.srcKey === key) return;
+    up.srcKey = key;
+    up.src = src;
+    this._setUpscale(choice, src);
+  }
+
+  async _setUpscale(choice, src) {
+    const up = this.up;
+    if (!up || !this.session) return;
+    up.choice = choice;
+    up.samples = [];
+    up.changedAt = Date.now();
+    const props = rungProps(choice, { shaderDir: this.shaderDir, src, deband: this.session.settings.deband });
+    for (const [k, v] of Object.entries(props)) await this.mpv?.set(k, v).catch((e) => console.warn(`mpv ${k}:`, e.message));
+    const info = this.state?.info;
+    if (!info) return;
+    const what = `${CONTENT_LABEL[up.content] || up.content}${up.by === 'Claude' ? ' (Claude)' : ''}`;
+    info.upscale = choice.rung ? `${choice.rung.label} · ${what} · ${choice.reason}` : 'None needed (native 4K)';
+    this._broadcast(true);
+  }
+
+  /** Frames dropping on the current network: one rung lighter, remembered for streams like this. */
+  _watchDrops(drops) {
+    const up = this.up;
+    const st = this.state;
+    if (!up?.choice?.rung || !up.src || this.session?.settings.upscaling !== 'ai') return;
+    const playing = !!st && !st.paused && !st.buffering && this.windowMode === 'full' && Date.now() - up.changedAt > 4000;
+    up.samples.push({ t: Date.now(), drops, playing });
+    if (up.samples.length > 200) up.samples.splice(0, 100);
+    if (!tooManyDrops(up.samples)) return;
+    const next = stepDown(up.content, up.choice.name);
+    if (!next) return;
+    this.learned[perfKey(up.content, up.src)] = next;
+    writeJson(perfFile(), this.learned).catch(() => {});
+    const choice = chooseRung({ src: up.src, content: up.content, hw: readHardware(), learned: this.learned });
+    choice.reason = 'stepped down after dropped frames';
+    up.srcKey = `${choice.name}|${up.src.tier}|${up.content}`;
+    this._setUpscale(choice, up.src);
   }
 
   async _applySubtitleChoice() {
@@ -269,6 +361,7 @@ export class Player {
     const saved = item.kind === 'trailer' ? null : s.progress[`${item.kind}:${item.id}`];
     const start = resume && item.kind !== 'live' && saved && !saved.watched && saved.pos > 15 ? saved.pos - 5 : null;
     this.retries = 0;
+    this._startUpscale(item);
     this.state = {
       active: true,
       profileId: s.profileId,
@@ -345,7 +438,14 @@ export class Player {
         st.cacheSecs = typeof v === 'number' ? v : 0;
         break;
       case 'video-params':
-        if (v) Object.assign(info, { width: v.w, height: v.h, pixfmt: v.pixelformat || v['hw-pixelformat'], colormatrix: v.colormatrix, gamma: v.gamma });
+        if (v) {
+          Object.assign(info, { width: v.w, height: v.h, pixfmt: v.pixelformat || v['hw-pixelformat'], colormatrix: v.colormatrix, gamma: v.gamma });
+          // What the stream really is, and whether that's what its name says.
+          const src = sourceInfo(info);
+          info.source = src.label;
+          info.labelNote = labelCheck(st.item?.name, src);
+          this._applyUpscale();
+        }
         if (v && info.fps) this._maybeMatchRate(info.fps);
         break;
       case 'video-codec':
@@ -358,15 +458,23 @@ export class Player {
         if (v) info.channels = v['hr-channels'] || v.channels;
         break;
       case 'estimated-vf-fps':
-        if (v) info.fps = v;
+        if (v) {
+          const first = !info.fps;
+          info.fps = v;
+          if (first) this._applyUpscale();
+        }
         break;
       case 'container-fps':
-        if (v && !info.fps) info.fps = v;
+        if (v && !info.fps) {
+          info.fps = v;
+          this._applyUpscale();
+        }
         if (v && (info.gamma || this.ui.session !== 'wayland')) this._maybeMatchRate(v);
         break;
       case 'frame-drop-count':
         info.voDrops = v || 0;
         info.dropped = (info.voDrops || 0) + (info.decDrops || 0);
+        this._watchDrops(info.voDrops);
         break;
       case 'decoder-frame-drop-count':
         info.decDrops = v || 0;
