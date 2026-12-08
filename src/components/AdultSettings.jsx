@@ -1,7 +1,7 @@
 // Settings → General: "Adult channels: Hidden / Shown" and the optional 4-digit PIN.
 import { useState } from 'react';
 import { api } from '../lib/api.js';
-import { setState, toast, refreshView } from '../lib/store.js';
+import { setState, toast, refreshView, adultStatus } from '../lib/store.js';
 import { Focusable } from './Focusable.jsx';
 import { Modal } from './Modal.jsx';
 import { VirtualKeyboard } from './VirtualKeyboard.jsx';
@@ -15,6 +15,14 @@ export function PinDialog({ title, onDone, onClose }) {
       <VirtualKeyboard value={pin} onChange={setPin} mask digits maxLength={4} placeholder="••••" doneLabel="OK" onDone={() => onDone(pin)} />
     </Modal>
   );
+}
+
+/** Toast after switching to Shown: say so when there is nothing for it to reveal. */
+function shownToast() {
+  const { count, kids } = adultStatus();
+  if (kids) return toast('Adult channels shown for other profiles · this is a Kids profile', 4000);
+  if (!count) return toast('Adult channels shown · your provider’s playlist has no adult channels, films or series', 5000);
+  toast(`Adult channels shown · ${count.toLocaleString()} channels and titles`);
 }
 
 export function AdultRows({ settings }) {
@@ -33,14 +41,14 @@ export function AdultRows({ settings }) {
     }
     if (settings.adultPinSet) return setDialog('unlock');
     apply(await api.invoke('adult:show', { show: true }));
-    toast('Adult channels shown');
+    shownToast();
   };
 
   const onPin = async (pin) => {
     try {
       if (dialog === 'unlock') {
         apply(await api.invoke('adult:show', { show: true, pin }));
-        toast('Adult channels shown');
+        shownToast();
         setDialog(null);
       } else if (dialog === 'current') {
         setCurrent(pin);

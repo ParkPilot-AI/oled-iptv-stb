@@ -149,7 +149,9 @@ export function homeCountryOf(items) {
 
 export const GENRES = ['entertainment', 'documentaries', 'kids', 'movies', 'music', 'sports', 'news', 'international', 'adult'];
 const ENGLISH = new Set(['GB', 'US', 'IE', 'CA', 'AU']);
-export const ADULT_RE = /\b(xxx|adult|18\+|porn|playboy|hustler|brazzers|private|dorcel|redlight|blue hustler)\b/i;
+// "Adult Swim" and "Young Adult" are not adult content; "18+" / "+18" need their own
+// boundaries because \b never matches next to "+".
+export const ADULT_RE = /\b(?:xxx|porn|playboy|hustler|brazzers|private|dorcel|redlight|(?<!young[\s-])adults?(?![\s-]*swim))\b|(?<![\w+])(?:18\s?\+|\+\s?18)(?!\w)|🔞/i;
 const RULES = [
   ['adult', ADULT_RE],
   ['kids', /\b(kids?|child(ren)?|cartoons?|junior|jr|baby|toons?|cbeebies|cbbc|nick(elodeon|jr|toons)?|disney (channel|jr|junior|xd)|boomerang|pop|tiny pop|cartoonito|ketchup|duck ?tv|kika|gulli)\b/i],

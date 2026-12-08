@@ -44,3 +44,16 @@ test('PIN: hashed, required to show, required to change', () => {
   assert.equal(pinPatch({}, { pin: '4321' }).adultPinHash, hashPin('4321'));
   assert.notEqual(hashPin('4321'), '4321');
 });
+
+test('adult names: real adult categories match, Adult Swim / Young Adult do not', async () => {
+  const { ADULT_RE } = await import('../electron/artmatch.js');
+  for (const n of ['XXX Movies', 'Adult 18+', 'FOR ADULTS', '18+ Channels', 'VOD | +18', 'UK: Playboy TV', '🔞 Night']) assert.ok(ADULT_RE.test(n), n);
+  for (const n of ['NETFLIX ADULT-SWIM', 'DISNEY+ ADULT SWIM', 'HBO MAX (ADULT SWIM)', 'Young Adult Books', 'U18 Football', 'Movies 2018+']) assert.ok(!ADULT_RE.test(n), n);
+});
+
+test('adultCount: what Shown reveals (0 when the provider lists none)', async () => {
+  const { adultCount } = await import('../src/lib/adult.js');
+  assert.equal(adultCount(raw), 3);
+  assert.equal(adultCount({ ...raw, live: { categories: [], items: [] }, vod: { categories: [], items: [] } }), 0);
+  assert.equal(adultCount(null), 0);
+});

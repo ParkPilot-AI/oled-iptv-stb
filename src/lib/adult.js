@@ -26,3 +26,10 @@ export function filterFavs(favs, hidden, show) {
   if (show || !favs) return favs;
   return { ...favs, live: (favs.live || []).filter((c) => !hidden.has(c.id) && c.genre !== 'adult') };
 }
+
+/** How many titles and channels the filter removes (0: the provider lists no adult content). */
+export function adultCount(raw) {
+  if (!raw) return 0;
+  const f = filterAdult(raw, false).raw;
+  return ['live', 'vod', 'series'].reduce((n, k) => n + (raw[k]?.items?.length || 0) - (f[k]?.items?.length || 0), 0);
+}

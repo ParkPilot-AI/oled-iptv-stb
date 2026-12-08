@@ -1,4 +1,4 @@
-import { filterAdult, filterFavs } from './adult.js';
+import { filterAdult, filterFavs, adultCount } from './adult.js';
 import { dedupeSection, capItem } from './dedupe.js';
 import { applyTheme } from './theme.js';
 import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
@@ -89,6 +89,9 @@ function view(raw = state.catalogRaw, favs = state.favoritesAll, show = !!state.
   const all = { live: [], movie: [], series: [], ...(favs || {}) };
   return { catalogRaw: raw, favoritesAll: all, catalog: raw ? indexCatalog(f.raw) : null, favorites: filterFavs(all, f.hidden, show) };
 }
+
+/** What "Adult channels: Shown" will reveal: { count, kids } (a Kids profile never shows any). */
+export const adultStatus = () => ({ count: adultCount(state.catalogRaw), kids: !!state.viewer?.kids });
 
 /** Re-apply the adult filter after the setting changes. */
 export function refreshView() {
