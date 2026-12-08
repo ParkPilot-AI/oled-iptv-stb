@@ -45,8 +45,35 @@ export class Player {
     return !!this.session;
   }
 
+  /**
+   * Hyprland (ui.keepMpv): one mpv for as long as ONYX runs — the TV's full-screen
+   * window, black while idle, with the menus floating above it (electron/hyprland.js).
+   * Started at launch, stopped (not quit) between titles.
+   */
+  async warm() {
+    if (!this.ui.keepMpv) return null;
+    try {
+      return await this._ensureMpv();
+    } catch (e) {
+      console.warn('[player] mpv backdrop:', e?.message || e);
+      return null;
+    }
+  }
+
   async _ensureMpv() {
-    if (this.mpv?.alive) return this.mpv;
+    if (this.mpv?.alive) {
+      if (!this.ui.keepMpv) return this.mpv;
+      // Kept between titles: start options (decoding, deinterlacing) changed in
+      // Settings need a fresh mpv; everything else is applied to this one.
+      const s = await getSettings();
+      if (s.hwdec === this.hwdecSetting && !!s.deinterlace === this.deinterlaceSetting) {
+        await this._applyOutputAndStyle(this.mpv, s);
+        return this.mpv;
+      }
+      const old = this.mpv;
+      this.mpv = null;
+      await old.quit().catch(() => old.kill());
+    }
     const settings = await getSettings();
     const binary = resolveMpvBinary({ customPath: settings.mpvPath, resourcesPath: this.ui.resourcesPath });
     if (!binary) {
@@ -78,12 +105,20 @@ export class Player {
       }
     });
     mpv.on('exit', () => {
-      if (this.mpv === mpv) this.mpv = null;
+      const ours = this.mpv === mpv;
+      if (ours) this.mpv = null;
       if (this.session) this.stop({ reason: 'mpv-exit' });
+      // The backdrop died on its own: bring it back (a few times, not in a loop).
+      if (ours && this.ui.keepMpv && !this.disposed) {
+        const now = Date.now();
+        this.respawns = (this.respawns || []).filter((t) => now - t < 60000).concat(now);
+        if (this.respawns.length <= 3) setTimeout(() => !this.disposed && !this.mpv && this.warm(), 1500);
+      }
     });
     await mpv.start();
     this.mpv = mpv;
     this.hwdecSetting = settings.hwdec;
+    this.deinterlaceSetting = !!settings.deinterlace;
     this.decodeLog = [];
     // Verbose decoder messages, so Stream info can say why hardware decoding isn't used.
     mpv.command('request_log_messages', 'v').catch(() => {});
@@ -643,13 +678,22 @@ export class Player {
     this.sendTimer = null;
     this.ui.toOsd('player:state', { active: false });
     const mpv = this.mpv;
-    this.mpv = null;
+    const keep = this.ui.keepMpv && mpv?.alive;
+    if (!keep) this.mpv = null;
     this.ui.hideOsd();
     this.ui.onClosed(summary);
+    if (keep) {
+      // Hyprland: mpv stays as the black full-screen backdrop, ready for the next title.
+      await mpv.command('stop').catch(() => {});
+      for (const side of ['left', 'right', 'top', 'bottom']) await mpv.set(`video-margin-ratio-${side}`, 0).catch(() => {});
+      await mpv.set('mute', false).catch(() => {});
+      return;
+    }
     await mpv?.quit().catch(() => mpv.kill());
   }
 
   dispose() {
+    this.disposed = true;
     this._saveProgress();
     this.ui.restoreRate?.().catch(() => {});
     this.mpv?.kill();

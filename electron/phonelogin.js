@@ -6,16 +6,42 @@
 import http from 'node:http';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const MAX_BODY = 8 * 1024;
 
-/** The TV's address on the home network (private IPv4 first), or null. */
+/**
+ * The form's port: fixed, so a firewall can let phones in (e.g. Omarchy's ufw, which
+ * drops everything not allowed: `sudo ufw allow from 192.168.0.0/16 to any port 47100
+ * proto tcp`). ONYX_PHONE_PORT overrides; 0 = any free port. If it's taken, any free one.
+ */
+export const PHONE_PORT = 47100;
+export function phonePort(env = process.env) {
+  const n = Number.parseInt(env.ONYX_PHONE_PORT ?? '', 10);
+  return Number.isInteger(n) && n >= 0 && n < 65536 ? n : PHONE_PORT;
+}
+
+/** A firewall that drops incoming connections is switched on (ufw: readable without root). */
+export function firewallOn(read = (f) => fs.readFileSync(f, 'utf8')) {
+  if (process.platform !== 'linux') return false;
+  try {
+    return /^\s*ENABLED\s*=\s*yes\b/im.test(read('/etc/ufw/ufw.conf'));
+  } catch {
+    return false;
+  }
+}
+
+// Interfaces a phone on the home network can't reach: containers, VMs, VPNs.
+const VIRTUAL = /^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|lxd|incus|podman|cni|flannel|tun|tap|wg|tailscale|zt|utun)/i;
+
+/** The TV's address on the home network (private IPv4 on a real interface first), or null. */
 export function lanAddress(ifaces = os.networkInterfaces()) {
-  const all = Object.values(ifaces)
-    .flat()
+  const all = Object.entries(ifaces)
+    .flatMap(([name, list]) => (list || []).map((a) => ({ ...a, name })))
     .filter((a) => a && (a.family === 'IPv4' || a.family === 4) && !a.internal);
   const priv = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  return (all.find((a) => priv(a.address)) || all[0])?.address || null;
+  const real = (a) => !VIRTUAL.test(a.name);
+  return (all.find((a) => real(a) && priv(a.address)) || all.find(real) || all.find((a) => priv(a.address)) || all[0])?.address || null;
 }
 
 /** Parse and tidy the phone's form (url-encoded). Returns { fields } or { error }. */
@@ -128,7 +154,7 @@ export function createPhoneForms() {
  * createPhoneLogin({ onSubmit(fields, url, kind), address? }) →
  * { start({kind}) → {url}|{error}, stop() }. kind: 'playlist' (default) | 'keys'.
  */
-export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0.0' }) {
+export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0.0', port: wantPort = phonePort(), firewall = firewallOn }) {
   let server = null;
   let port = 0;
   const forms = createPhoneForms();
@@ -162,18 +188,28 @@ export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0
     async start({ kind = 'playlist' } = {}) {
       if (!address()) return { error: 'Not connected to a network' };
       if (!server) {
-        server = http.createServer(handler);
-        await new Promise((resolve, reject) => {
-          server.once('error', reject);
-          server.listen(0, host, () => resolve());
+        const listen = (p) =>
+          new Promise((resolve, reject) => {
+            const s = http.createServer(handler);
+            s.once('error', reject);
+            s.listen(p, host, () => resolve(s));
+          });
+        // The fixed port (firewalls can allow it); if something else has it, any free one.
+        server = await listen(wantPort).catch((e) => {
+          if (!wantPort || e?.code !== 'EADDRINUSE') throw e;
+          console.warn(`[phone] port ${wantPort} is in use; using a random one (a firewall may block it)`);
+          return listen(0);
         });
         port = server.address().port;
       }
       forms.start(kind);
-      return { url: url() };
+      // A firewall is on: the TV says which port to let through if the phone can't connect.
+      return firewall() ? { url: url(), firewallPort: port } : { url: url() };
     },
     stop() {
       server?.close();
+      // Same port next time: don't leave a phone's keep-alive connection to a closed form.
+      server?.closeAllConnections?.();
       server = null;
       forms.stop();
     },
