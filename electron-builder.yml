@@ -18,6 +18,9 @@ extraResources:
   - from: resources/mpv/${os}
     to: mpv
     filter: ["**/*", "!README.md"]
+  # AI upscaling's neural-network shaders (electron/upscale.js), with their licences.
+  - from: resources/shaders
+    to: shaders
 win:
   target: [nsis, portable]
   artifactName: ${productName}-${version}-${arch}.${ext}

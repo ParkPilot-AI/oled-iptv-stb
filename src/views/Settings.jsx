@@ -127,6 +127,7 @@ const OPTIONS = {
     ['stretch', 'Stretch to fill'],
   ],
   upscaling: [
+    ['ai', 'AI (adaptive): a neural network picked for each stream'],
     ['standard', 'Standard'],
     ['high', 'High quality (more GPU; Standard on low-power boxes)'],
     ['fast', 'Fast (weak PCs)'],

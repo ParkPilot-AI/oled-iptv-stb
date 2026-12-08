@@ -448,7 +448,14 @@ function menuRows(st, favOn) {
   const target = st?.kind !== 'trailer' && favTarget(st?.item);
   const fav =
     target && favOn != null
-      ? [{ type: 'fav', id: 'fav', label: `${favOn ? 'Remove from Favourites' : 'Add to Favourites'}${target.k === 'series' ? ` (${target.item.name})` : ''}`, star: favOn }]
+      ? [
+          {
+            type: 'fav',
+            id: 'fav',
+            label: `${favOn ? 'Remove from Favourites' : 'Add to Favourites'}${target.k === 'series' ? ` (${target.item.name})` : ''}`,
+            star: favOn,
+          },
+        ]
       : [];
   return [...fav, ...trackRows(st)];
 }
@@ -488,7 +495,9 @@ const HDR_OUT = {
 function StreamInfo({ st }) {
   const i = st.info || {};
   const rows = [
-    ['Resolution', i.width ? `${i.width}×${i.height}` : '—'],
+    ['Resolution', i.width ? `${i.width}×${i.height}${i.source ? ` · ${i.source}` : ''}` : '—'],
+    ...(i.labelNote ? [['Channel label', i.labelNote]] : []),
+    ...(i.upscale ? [['Upscaling', i.upscale]] : []),
     ['Video', i.vcodec || '—'],
     ['Frame rate', i.fps ? `${Number(i.fps).toFixed(2)} fps` : '—'],
     ['TV refresh', i.displayFps ? `${Number(i.displayFps).toFixed(2)} Hz` : '—'],

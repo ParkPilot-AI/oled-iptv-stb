@@ -184,7 +184,7 @@ export const DEFAULT_SETTINGS = {
   saturation: 0,
   gamma: 0,
   aspect: 'auto', // auto | 16:9 | 4:3 | 21:9 | zoom | stretch
-  upscaling: 'standard', // fast | standard | high
+  upscaling: 'standard', // fast | standard | high | ai (adaptive, electron/upscale.js)
   deband: false,
   toneMapping: 'auto', // auto | natural | bright (HDR → SDR)
   hdrPeak: 'fixed', // fixed | dynamic: measure each HDR frame (smoother off)
