@@ -92,6 +92,9 @@ test('mpv on Wayland: gpu-next, its own app id, HDR hint', () => {
   assert.ok(a.includes('--vo=gpu-next'));
   assert.ok(a.includes('--wayland-app-id=onyx-mpv'));
   assert.ok(a.includes('--target-colorspace-hint=auto'));
+  // Not Vulkan: its driver's colour-management surface clashes with mpv's own.
+  assert.ok(a.includes('--gpu-api=opengl'));
+  assert.ok(!buildMpvArgs({ ipcPath: '/tmp/x' }).includes('--gpu-api=opengl'));
   // mpv takes the last --title: not "ONYX", which the menus window's rules match.
   assert.equal(a.filter((x) => x.startsWith('--title=')).pop(), '--title=ONYX video');
   assert.ok(!a.includes('--vo=gpu'));
