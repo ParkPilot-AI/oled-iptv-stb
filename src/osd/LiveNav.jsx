@@ -4,9 +4,9 @@
 //  • Glass channel guide (◀): channel list with now/next drawn over the
 //    still-playing video; ▲/▼ browse, OK tunes, ▶/Back closes.
 import { useEffect, useRef, useState } from 'react';
-import { api, imgUrl } from '../lib/api.js';
+import { api } from '../lib/api.js';
+import { ChannelLogo } from '../components/Monogram.jsx';
 import { clock, progressPct, humanDuration } from '../lib/format.js';
-import { Icon } from '../components/Icons.jsx';
 
 const SURF_DELAY = 1800;
 const GUIDE_IDLE = 15000;
@@ -144,7 +144,7 @@ export function useLiveNav(st, cmd) {
 }
 
 function Logo({ ch, size = 240 }) {
-  return ch.icon ? <img src={imgUrl(ch.icon, size)} alt="" /> : <Icon name="live" size="2.4rem" />;
+  return <ChannelLogo ch={ch} size={size} />;
 }
 
 export function SurfBanner({ nav, current }) {

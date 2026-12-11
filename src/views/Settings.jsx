@@ -16,7 +16,7 @@ import {
   refreshView,
 } from '../lib/store.js';
 import { clearArtCache } from '../lib/art.js';
-import { THEMES } from '../lib/theme.js';
+import { THEMES, applyFocusStyle } from '../lib/theme.js';
 import { ProfileRows } from '../components/ProfileSettings.jsx';
 import { HealthRow } from '../components/BoxHealth.jsx';
 import { AdultRows } from '../components/AdultSettings.jsx';
@@ -511,6 +511,7 @@ export function Settings() {
   const update = async (patch) => {
     const s = await api.invoke('settings:update', patch);
     if (patch.theme) applyTheme(patch.theme);
+    if ('boldFocus' in patch) applyFocusStyle(patch.boldFocus);
     if ('overscan' in patch) applyScreenFit(patch.overscan);
     setState({ settings: s });
     if ('artSource' in patch || 'tmdbKey' in patch) clearArtCache();
@@ -559,6 +560,7 @@ export function Settings() {
             <InfoRow label="Screen" value={screenFit()} />
             <Toggle label="Button hints" on={settings.showHints !== false} onChange={(on) => update({ showHints: on })} />
             <Toggle label="Navigation sounds" on={settings.uiSounds !== false} onChange={(on) => update({ uiSounds: on })} />
+            <Toggle label="High-contrast focus" on={!!settings.boldFocus} onChange={(on) => update({ boldFocus: on })} />
           </>
         )}
         {col(

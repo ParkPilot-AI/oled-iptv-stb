@@ -63,10 +63,15 @@ function MainApp() {
       recoverFocus();
     };
     const t = setInterval(check, 700);
+    // Focus dropped to nothing (the focused card was windowed out of a grid, a row
+    // re-rendered): pick the nearest at the next frame instead of waiting for the timer.
+    const onOut = (e) => !e.relatedTarget && requestAnimationFrame(check);
     window.addEventListener('focus', check);
+    document.addEventListener('focusout', onOut);
     return () => {
       clearInterval(t);
       window.removeEventListener('focus', check);
+      document.removeEventListener('focusout', onOut);
     };
   }, []);
 
@@ -132,6 +137,11 @@ function MainApp() {
         return;
       }
       const act = keyAction(e);
+      // Nothing selected: a direction or OK selects the nearest item rather than being lost.
+      if (['up', 'down', 'left', 'right', 'enter'].includes(act) && (!document.activeElement || document.activeElement === document.body) && recoverFocus()) {
+        e.preventDefault();
+        return;
+      }
       if (act === 'sleep') {
         e.preventDefault();
         sleep();

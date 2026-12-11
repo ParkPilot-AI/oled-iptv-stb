@@ -318,3 +318,12 @@ window.__onyxPause = () => {
   store.flushDocs?.();
 };
 window.__onyxStop = () => player.stop({ reason: 'user' });
+
+// Channel ± and typed numbers during live TV, straight from the native side
+// (android/…/FastZap.kt) — no round trip through the overlay page.
+window.__onyxZap = (delta) => {
+  if (player.state?.kind === 'live') player.command({ type: 'zap', delta: Number(delta) || 0 }).catch(() => {});
+};
+window.__onyxTune = (num) => {
+  if (player.state?.kind === 'live') player.command({ type: 'jump-num', num: Number(num) }).catch(() => {});
+};

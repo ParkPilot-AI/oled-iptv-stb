@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.0
+
+- **Instant channel changes on Android TV.** Channel ± and the number keys go from the remote straight to the player, rather than through the on-screen overlay first. Holding Channel + now jumps several channels in one go, instead of starting and abandoning a stream for each one.
+- **No more black screen while a channel starts.** A card shows the channel's logo or initials, its name and "Connecting…" until the picture arrives.
+- **Silent reconnect (Android).** A dropped connection is retried quietly: 5 times, waiting longer each time, from half a second up to 8 seconds. The overlay says "Reconnecting… (2/5)", and you only see an error if all of those fail. Live streams that fall behind rejoin at the live point straight away.
+- **Stream badges and health in the player bar:** for example ● Good connection · 4K · HDR10 · 5.1 Surround, or Dolby Vision, 1080p, 50fps, Stereo. A dot shows whether the connection is good, weak or reconnecting.
+- **Your audio and subtitle picks carry over.** Choose French 5.1 or subtitles off in the player, and the next channel, the next episode and the next session do the same. This lasts until you change the language settings.
+- **Smoother seeking.** Held ◀▶ presses add up on the bar straight away and are sent as a single seek.
+- **Channel logos never leave a blank.** A tinted monogram (initials) shows until the logo has loaded, and stays if the logo fails or takes more than 8 seconds. Logos from GitHub (tv-logos) fall back to the jsDelivr CDN when GitHub is slow or rate-limits. Cached logos older than 30 days are shown straight away and refreshed in the background. A logo that failed isn't asked for again for 6 hours. Favourites' logos are fetched ahead of time.
+- **Your region first.** In the TV guide, your country's categories (from the device language, e.g. "UK | …" for en-GB) come right after the genre groups. The guide opens on Favourites if you have any.
+- **Never lost focus.** If the selected item disappears, the nearest one is selected at once. A direction or OK press with nothing selected now selects something rather than doing nothing.
+- **High-contrast focus** (Settings → General): a ring and glow round the selected item, on top of the usual accent bar.
+
 ## 2.7.1
 
 - **Adult channel detection is more accurate.** "Adult Swim" and "Young Adult" are no longer hidden as adult content, and names with "+18", "18 +" or 🔞 are now caught (the old pattern never matched "18+" because of the "+").

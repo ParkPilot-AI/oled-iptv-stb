@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Focusable } from './Focusable.jsx';
 import { Icon } from './Icons.jsx';
 import { imgUrl } from '../lib/api.js';
+import { Monogram, initials, IMG_TIMEOUT_MS } from './Monogram.jsx';
 import { useStore, isFavorite } from '../lib/store.js';
 import { useArt, useArtSettings, artChoices } from '../lib/art.js';
 
@@ -29,38 +30,39 @@ function observe(el, cb) {
   };
 }
 
-/** Lazy image. `src` may be a list: each is tried in turn if the previous one fails to load. */
+/**
+ * Lazy image. `src` may be a list: each is tried in turn if the previous one fails to
+ * load or times out. The fallback sits underneath until the picture has loaded, so a
+ * slow or missing logo never leaves a blank tile.
+ */
 export const LazyImg = memo(function LazyImg({ src, width = 480, alt = '', className = '', fallback }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
   const list = (Array.isArray(src) ? src : [src]).filter(Boolean);
   const sig = list.join('\n');
   const [failedCount, setFailedCount] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const url = imgUrl(list[failedCount], width);
   useEffect(() => setFailedCount(0), [sig]);
+  useEffect(() => setLoaded(false), [url]);
   useEffect(() => {
     if (!url || !ref.current) return;
     return observe(ref.current, () => setVisible(true));
   }, [url]);
+  useEffect(() => {
+    if (!url || !visible || loaded) return;
+    const t = setTimeout(() => setFailedCount((n) => n + 1), IMG_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [url, visible, loaded]);
   return (
-    <div ref={ref} className={`lazyimg ${className}`}>
-      {url && visible ? (
-        <img key={url} src={url} alt={alt} decoding="async" draggable={false} onError={() => setFailedCount((n) => n + 1)} />
-      ) : (
-        <div className="lazyimg-fallback">{fallback}</div>
+    <div ref={ref} className={`lazyimg ${className}${loaded ? ' is-loaded' : ''}`}>
+      {!loaded && <div className="lazyimg-fallback">{fallback}</div>}
+      {url && visible && (
+        <img key={url} src={url} alt={alt} decoding="async" draggable={false} onLoad={() => setLoaded(true)} onError={() => setFailedCount((n) => n + 1)} />
       )}
     </div>
   );
 });
-
-const initials = (name) =>
-  String(name || '?')
-    .replace(/^[A-Z]{2}\s*[|:-]\s*/, '')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
 
 const QUALITY = [
   [/\b(4k|uhd|2160p)\b/i, '4K'],
@@ -145,7 +147,7 @@ export const ChannelTile = memo(function ChannelTile({ item, now, onSelect, ...r
   return (
     <Focusable className="landscape-card channel-tile" onSelect={onSelect} favItem={item} {...rest}>
       <div className="card-frame">
-        <LazyImg src={item.icon} width={320} className="tile-logo" fallback={<span className="poster-initials">{initials(item.name)}</span>} />
+        <LazyImg src={item.icon} width={320} className="tile-logo" fallback={<Monogram name={item.name} />} />
         <div className="landscape-text">
           <span className="landscape-title">
             {item.num ? <b>{item.num}</b> : null} {item.name}
@@ -167,7 +169,7 @@ export const ChannelTile = memo(function ChannelTile({ item, now, onSelect, ...r
 export const ChannelCard = memo(function ChannelCard({ item, onSelect, nowTitle, ...rest }) {
   return (
     <Focusable className="channel-card" onSelect={onSelect} favItem={item} {...rest}>
-      <LazyImg src={item.icon} width={240} className="channel-logo" fallback={<span>{initials(item.name)}</span>} />
+      <LazyImg src={item.icon} width={240} className="channel-logo" fallback={<Monogram name={item.name} />} />
       <div className="channel-card-text">
         <span className="channel-card-name">
           {item.num ? <b>{item.num}</b> : null} {item.name}

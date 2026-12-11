@@ -39,6 +39,13 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
 
     @JavascriptInterface fun exit() = activity.runOnUiThread { activity.finishAndRemoveTask() }
 
+    /** The overlay: plain live playback (true) — channel ± and numbers go native (FastZap). */
+    @JavascriptInterface fun fastZap(on: Boolean) {
+        if (!osdPage) return
+        activity.fastZap.enabled = on
+        if (!on) activity.fastZap.reset()
+    }
+
     // ---------- files (the app's private storage only) ----------
     private fun file(p: String): File? {
         val f = File(p).let { if (it.isAbsolute) it else File(root, p) }.canonicalFile

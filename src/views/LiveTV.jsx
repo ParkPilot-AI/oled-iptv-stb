@@ -11,16 +11,20 @@ import { useStore, openItem, isFavorite } from '../lib/store.js';
 import { useSchedules, SLOT, floorSlot } from '../lib/epg.js';
 import { Focusable } from '../components/Focusable.jsx';
 import { LazyImg } from '../components/Cards.jsx';
+import { Monogram } from '../components/Monogram.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { useKeyHandler, useBack } from '../nav/keys.js';
 import { focusEl, focusGroup } from '../nav/spatial.js';
 import { clock, progressPct, humanDuration } from '../lib/format.js';
+import { localeCountry, orderCats } from '../lib/region.js';
+import { warmLogos } from '../lib/logowarm.js';
 
 const WINDOW = 2 * 3600e3; // visible time span
 const MAX_AHEAD = 34 * 3600e3; // how far right the window may scroll
 const ROW_REM = 5.4;
 
-const memory = { cat: '__all', row: 0 };
+// cat: null until you pick one — then Favourites (if you have any) opens first.
+const memory = { cat: null, row: 0 };
 const GENRES = [
   ['entertainment', 'Entertainment'],
   ['documentaries', 'Documentaries'],
@@ -43,7 +47,10 @@ const dayLabel = (t) => {
 export function LiveTV() {
   const live = useStore((s) => s.catalog.live);
   const favs = useStore((s) => s.favorites.live);
-  const [catId, setCatId] = useState(memory.cat);
+  const [catId, setCatId] = useState(() => memory.cat ?? (favs.length ? '__fav' : '__all'));
+  const homeCountry = useMemo(() => localeCountry(), []);
+  // Favourites' logos ahead of time (they're what you open first).
+  useEffect(() => warmLogos(favs), [favs]);
   // Channels grouped by type (Entertainment, Sports, …), then the provider's own categories.
   const byGenre = useMemo(() => {
     const m = new Map();
@@ -65,9 +72,10 @@ export function LiveTV() {
       { id: '__all', name: 'All channels' },
       { id: '__fav', name: 'Favourites' },
       ...GENRES.filter(([g]) => byGenre.get(g)?.length).map(([g, name]) => ({ id: `g:${g}`, name, genre: true })),
-      ...live.cats.map((c, i) => (i === 0 ? { ...c, gap: true } : c)),
+      // Your country's categories first (device language, e.g. en-GB → "UK | …").
+      ...orderCats(live.cats, homeCountry).map((c, i) => (i === 0 ? { ...c, gap: true } : c)),
     ],
-    [live, byGenre]
+    [live, byGenre, homeCountry]
   );
 
   // ---- clock / time window ----
@@ -310,7 +318,7 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
     <div className={`guide-row ${focusedRow ? 'is-focused' : ''}`}>
       <div className="guide-ch">
         <span className="guide-num">{ch.num || ''}</span>
-        <LazyImg src={ch.icon} width={160} className="guide-logo" fallback={<span>{(ch.name || '?').slice(0, 3)}</span>} />
+        <LazyImg src={ch.icon} width={160} className="guide-logo" fallback={<Monogram name={ch.name} />} />
         <span className="guide-name">{ch.name}</span>
         {fav && <Icon name="star" size="1rem" className="fav-star" />}
       </div>
@@ -356,7 +364,7 @@ function Hero({ channel, prog, now }) {
   const when = !real ? '' : live ? 'LIVE' : mins < 60 ? `In ${mins} min` : `${dayLabel(prog.start)} ${clock(prog.start)}`;
   return (
     <section className="guide-hero">
-      <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Icon name="live" size="3rem" />} />
+      <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Monogram name={channel.name} />} />
       <div className="hero-text">
         <div className="hero-meta">
           {when && <span className={`tag ${live ? 'tag-live' : 'tag-muted'}`}>{when}</span>}

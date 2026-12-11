@@ -164,6 +164,7 @@ export const DEFAULT_SETTINGS = {
   ytdlpPath: '', // custom yt-dlp binary; empty = bundled, then PATH
   pipOnBack: true, // Back from live TV / a trailer keeps it playing in a corner
   showHints: true, // button hints, bottom right
+  boldFocus: false, // Settings → General → High-contrast focus: ring and glow round the focused item
   uiSounds: true, // navigation clicks
   rumble: true, // controller rumble on edges and dialogs
   provisionPrompted: false, // the one-time "Finish installing the update" prompt was shown
