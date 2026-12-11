@@ -284,11 +284,12 @@ try {
   await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'onyx-reconnect', value: null }));
   await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'paused-for-cache', value: false }));
   // Before the first picture: a loading card with the channel, not a black screen.
-  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, started: false, buffering: true }), states.at(-1));
+  await osd.waitForTimeout(300);
+  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, started: false, buffering: true, reconnect: null }), states.at(-1));
   await osd.waitForTimeout(150);
   assert.match(await osd.evaluate(() => document.querySelector('.osd-loading')?.innerText || ''), /Channel 2[\s\S]*Connecting…/);
   await shot(osd, '2c-osd-loading');
-  await osd.evaluate((st) => window.__onyxEmit('player:state', st), states.at(-1));
+  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, reconnect: null, buffering: false }), states.at(-1));
   // An audio track picked in the player is picked again on the next channel.
   await osd.evaluate(() => window.iptv.invoke('player:command', { type: 'set-audio', id: 2 }));
   await main.waitForTimeout(200);
