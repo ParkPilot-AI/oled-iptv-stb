@@ -102,7 +102,7 @@ const APP = `http://127.0.0.1:${app.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
 const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
 const log = [];
-const native = { osdShown: [], mpv: [], rate: [] };
+const native = { osdShown: [], mpv: [], rate: [], fastZap: [] };
 const main = await ctx.newPage();
 const osd = await ctx.newPage();
 for (const [name, p] of [
@@ -121,6 +121,7 @@ await ctx.exposeBinding('__nativeAsync', async ({ page }, kind, a, b, c) => {
   if (kind === 'showOsd') native.osdShown.push(a);
   if (kind === 'mpv') native.mpv.push(JSON.parse(a));
   if (kind === 'rate') native.rate.push([a, b]);
+  if (kind === 'fastZap') native.fastZap.push(a);
   return null;
 });
 
@@ -159,6 +160,7 @@ await ctx.addInitScript(() => {
     showOsd: (on) => void A('showOsd', on),
     matchRate: (fps, hdr) => (A('rate', fps, hdr), JSON.stringify({ hdr: hdr ? 'on' : null })),
     restoreRate: () => true,
+    fastZap: (on) => A('fastZap', on),
     volume: () => JSON.stringify({ volume: 40, muted: false }),
     clearImageCache: () => true,
     exit: () => {},
@@ -252,6 +254,52 @@ try {
   assert.equal(last.info.hwdec, 'mediacodec');
   assert.equal(last.tracks.audio.length, 2);
   await shot(osd, '2-osd-live');
+
+  // Plain live playback: the overlay hands Channel ± and numbers to the native side.
+  assert.equal(native.fastZap.at(-1), true, `fastZap: ${JSON.stringify(native.fastZap)}`);
+  // The overlay shows stream health and badges with the bar.
+  const bar = await osd.evaluate(() => document.body.innerText);
+  assert.match(bar, /Good connection/, `health: ${bar}`);
+  assert.match(bar, /4K/, `badges: ${bar}`);
+  assert.match(bar, /HDR10/, `badges: ${bar}`);
+  // A native zap (FastZap.kt → __onyxZap) loads the next channel without the overlay.
+  const loadsBefore = native.mpv.filter((c) => c[0] === 'loadfile').length;
+  await main.evaluate(() => window.__onyxZap(1));
+  await main.waitForTimeout(800);
+  const loads = native.mpv.filter((c) => c[0] === 'loadfile');
+  assert.equal(loads.length, loadsBefore + 1, 'native zap loaded a stream');
+  assert.ok(loads.at(-1)[1].includes(`/${cat.live.items[1].id}.`), `zapped to: ${loads.at(-1)[1]}`);
+  // Typed digits from the native side are shown by the overlay.
+  await osd.evaluate(() => window.__onyxEmit('osd:digits', '12'));
+  await osd.waitForTimeout(100);
+  assert.match(await osd.evaluate(() => document.querySelector('.osd-digits')?.innerText || ''), /12/);
+  await osd.evaluate(() => window.__onyxEmit('osd:digits', ''));
+  // Silent reconnect: the native side reports it; the overlay says so.
+  await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'onyx-reconnect', value: { attempt: 2, of: 5 } }));
+  await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'paused-for-cache', value: true }));
+  await osd.waitForTimeout(300);
+  assert.deepEqual(states.at(-1).reconnect, { attempt: 2, of: 5 });
+  assert.match(await osd.evaluate(() => document.body.innerText), /Reconnecting… \(2\/5\)/);
+  await shot(osd, '2b-osd-reconnecting');
+  await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'onyx-reconnect', value: null }));
+  await main.evaluate(() => window.__onyxMpv({ type: 'property', name: 'paused-for-cache', value: false }));
+  // Before the first picture: a loading card with the channel, not a black screen.
+  await osd.waitForTimeout(300);
+  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, started: false, buffering: true, reconnect: null }), states.at(-1));
+  await osd.waitForTimeout(150);
+  assert.match(await osd.evaluate(() => document.querySelector('.osd-loading')?.innerText || ''), /Channel 2[\s\S]*Connecting…/);
+  await shot(osd, '2c-osd-loading');
+  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, reconnect: null, buffering: false }), states.at(-1));
+  // An audio track picked in the player is picked again on the next channel.
+  await osd.evaluate(() => window.iptv.invoke('player:command', { type: 'set-audio', id: 2 }));
+  await main.waitForTimeout(200);
+  const mark = native.mpv.length;
+  await main.evaluate(() => window.__onyxZap(1));
+  await main.waitForTimeout(900);
+  assert.ok(
+    native.mpv.slice(mark).some((c) => c[0] === 'set_property' && c[1] === 'aid' && c[2] === 2),
+    `remembered audio: ${JSON.stringify(native.mpv.slice(mark))}`
+  );
 
   // The overlay page's own calls go through the main page (favourites doc).
   const favs = await osd.evaluate((profileId) => window.iptv.invoke('doc:get', { profileId, name: 'favorites' }), saved.profile.id);

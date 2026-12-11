@@ -103,13 +103,20 @@ object Net {
     private val pool = Executors.newFixedThreadPool(4)
     private val stored = ConcurrentHashMap<String, Pair<HttpURLConnection, InputStream>>()
 
-    fun open(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null): HttpURLConnection {
+    fun open(
+        url: String,
+        method: String = "GET",
+        headers: Map<String, String> = emptyMap(),
+        body: ByteArray? = null,
+        connectTimeoutMs: Int = 15_000,
+        readTimeoutMs: Int = 120_000,
+    ): HttpURLConnection {
         var target = url
         repeat(6) {
             val c = URL(target).openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
-            c.connectTimeout = 15_000
-            c.readTimeout = 120_000
+            c.connectTimeout = connectTimeoutMs
+            c.readTimeout = readTimeoutMs
             c.requestMethod = method
             c.setRequestProperty("User-Agent", PlayerHost.USER_AGENT)
             for ((k, v) in headers) if (!k.equals("host", true)) c.setRequestProperty(k, v)
@@ -195,9 +202,32 @@ object Net {
     }
 }
 
-/** Artwork and logos: fetched once, downscaled to the size the UI asks for, kept on disk. */
+/**
+ * Artwork and logos: fetched once, downscaled to the size the UI asks for, kept on disk.
+ *   • GitHub raw files (the tv-logos channel logos) fall back to jsDelivr's CDN copy
+ *     when GitHub fails or rate-limits (429) — electron/imagemirror.js has the same rule;
+ *   • a copy older than [STALE_AFTER_MS] is served at once and refreshed in the background;
+ *   • an image that failed isn't asked for again for [FAILED_RETRY_MS];
+ *   • at most [MAX_FETCHES] downloads at a time, with short timeouts, so a grid of
+ *     logos can't tie up every connection.
+ */
 object Images {
     private const val MAX_CACHE = 400L * 1024 * 1024
+    private const val STALE_AFTER_MS = 30L * 24 * 3600 * 1000
+    private const val FAILED_RETRY_MS = 6L * 3600 * 1000
+    private const val MAX_FETCHES = 6
+    private val fetches = java.util.concurrent.Semaphore(MAX_FETCHES)
+    private val failed = ConcurrentHashMap<String, Long>()
+    private val refreshing = ConcurrentHashMap.newKeySet<String>()
+    private val background = Executors.newFixedThreadPool(2)
+    private val RAW = Regex("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$")
+
+    /** The original, then the CDN copy of a GitHub raw file. */
+    fun sources(url: String): List<String> {
+        val m = RAW.matchEntire(url) ?: return listOf(url)
+        val (owner, repo, ref, file) = m.destructured
+        return listOf(url, "https://cdn.jsdelivr.net/gh/$owner/$repo@$ref/$file")
+    }
 
     private fun dir(activity: MainActivity) = File(activity.cacheDir, "img").apply { mkdirs() }
 
@@ -207,20 +237,52 @@ object Images {
         val key = sha1("$w|$src")
         val file = File(dir(activity), key)
         if (!file.exists()) {
-            val c = Net.open(src)
-            val bytes = try {
-                if (c.responseCode !in 200..299) return WebHost.text(if (c.responseCode >= 400) c.responseCode else 502, "Image unavailable")
-                c.inputStream.use { it.readBytes() }
-            } finally {
-                c.disconnect()
+            failed[src]?.let { if (System.currentTimeMillis() - it < FAILED_RETRY_MS) return WebHost.text(404, "Image unavailable") }
+            if (!fetchTo(src, w, file)) {
+                failed[src] = System.currentTimeMillis()
+                return WebHost.text(404, "Image unavailable")
             }
-            val out = downscale(bytes, w) ?: bytes
-            val tmp = File(file.path + ".tmp")
-            tmp.writeBytes(out)
-            tmp.renameTo(file)
-        } else file.setLastModified(System.currentTimeMillis())
+        } else {
+            // Stale: serve this copy, fetch a fresh one for next time.
+            if (System.currentTimeMillis() - file.lastModified() > STALE_AFTER_MS && refreshing.add(file.path)) {
+                background.execute {
+                    try {
+                        if (!fetchTo(src, w, file)) file.setLastModified(System.currentTimeMillis())
+                    } finally {
+                        refreshing.remove(file.path)
+                    }
+                }
+            }
+        }
         val type = sniff(file)
         return WebResourceResponse(type, null, 200, "OK", mapOf("Cache-Control" to "max-age=604800"), file.inputStream())
+    }
+
+    /** Download (original, then mirror), downscale, write atomically. False if every source failed. */
+    private fun fetchTo(src: String, width: Int, file: File): Boolean {
+        fetches.acquire()
+        try {
+            for (url in sources(src)) {
+                val bytes = try {
+                    val c = Net.open(url, connectTimeoutMs = 8_000, readTimeoutMs = 20_000)
+                    try {
+                        if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
+                    } finally {
+                        c.disconnect()
+                    }
+                } catch (e: Exception) {
+                    null
+                } ?: continue
+                val out = downscale(bytes, width) ?: bytes
+                val tmp = File(file.path + ".tmp")
+                tmp.writeBytes(out)
+                tmp.renameTo(file)
+                return true
+            }
+            return false
+        } finally {
+            fetches.release()
+        }
     }
 
     private fun downscale(bytes: ByteArray, width: Int): ByteArray? {

@@ -54,6 +54,11 @@ export const THEMES = {
 };
 export const DEFAULT_THEME = 'amber';
 
+/** High-contrast focus (Settings → General): a ring and glow on the focused item. */
+export function applyFocusStyle(bold) {
+  document.documentElement.classList.toggle('focus-bold', !!bold);
+}
+
 export function applyTheme(id) {
   const t = THEMES[id] || THEMES[DEFAULT_THEME];
   const s = document.documentElement.style;

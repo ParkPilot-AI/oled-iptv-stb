@@ -1,6 +1,6 @@
 import { filterAdult, filterFavs, adultCount } from './adult.js';
 import { dedupeSection, capItem } from './dedupe.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, applyFocusStyle } from './theme.js';
 import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
 // Tiny global store (useSyncExternalStore) + catalog indexing, favorites,
 // progress and playback helpers.
@@ -137,6 +137,7 @@ export async function boot() {
   refreshDrives();
   const [profiles, settings, viewers] = await Promise.all([api.invoke('profiles:list'), api.invoke('settings:get'), api.invoke('viewers:list')]);
   applyTheme(settings.theme);
+  applyFocusStyle(settings.boldFocus);
   applyScreenFit(settings.overscan);
   setState({ profiles, settings, viewers, viewer: viewers.list.find((v) => v.id === viewers.activeId) || viewers.list[0] || null });
   if (needsViewerPicker(viewers)) return setState({ boot: 'viewer' });

@@ -17,6 +17,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -47,6 +48,12 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
     private var muted = false
     private var paused = false
     private var hwdec = "mediacodec"
+
+    // Silent reconnect: a dropped connection is retried here, with growing pauses,
+    // before the page hears about an error (it then has its own retries and the
+    // title's other versions). The overlay shows "Reconnecting…" meanwhile.
+    private var reconnects = 0
+    private val reconnect = Runnable { retryNow() }
 
     // Our track ids (per type, from 1, like mpv) → ExoPlayer's group and index.
     private data class TrackRef(val group: Tracks.Group, val index: Int)
@@ -86,7 +93,10 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
             }
             "add" -> if (a.optString(1) == "volume") set("volume", volume + a.optDouble(2, 0.0).toInt())
             "seek" -> seek(a.optDouble(1, 0.0), a.optString(2, "relative"))
-            "stop" -> player?.stop()
+            "stop" -> {
+                cancelReconnect()
+                player?.stop()
+            }
             "quit" -> release()
             else -> {} // change-list, request_log_messages … : nothing to do here
         }
@@ -132,6 +142,7 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
 
     private fun load(url: String, start: Double) {
         val p = ensure()
+        cancelReconnect()
         loaded = false
         drops = 0
         lastPos = -1.0
@@ -182,6 +193,7 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
     }
 
     fun release() {
+        cancelReconnect()
         stopTicker()
         player?.let {
             it.removeListener(listener)
@@ -331,6 +343,10 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
                 Player.STATE_BUFFERING -> prop("paused-for-cache", true)
                 Player.STATE_READY -> {
                     prop("paused-for-cache", false)
+                    if (reconnects > 0) {
+                        reconnects = 0
+                        prop("onyx-reconnect", null)
+                    }
                     if (!loaded) {
                         loaded = true
                         val p = player ?: return
@@ -352,6 +368,7 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "playback error", error)
+            if (tryReconnect(error)) return
             event("end-file", JSONObject().put("reason", "error").put("file_error", friendly(error)))
         }
 
@@ -378,6 +395,48 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
             hwdec = if (decoderName.startsWith("c2.android.") || decoderName.startsWith("OMX.google.")) "no" else "mediacodec"
             prop("hwdec-current", hwdec)
         }
+    }
+
+    // ---------- silent reconnect ----------
+    /** A connection-type error: retry it here (true) or let the page handle it (false). */
+    private fun tryReconnect(e: PlaybackException): Boolean {
+        val p = player ?: return false
+        // Live streams that fell behind the provider's window: jump back to "now" at once.
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            p.seekToDefaultPosition()
+            p.prepare()
+            return true
+        }
+        if (!retryable(e) || reconnects >= MAX_RECONNECTS) return false
+        val delay = backoffMs(reconnects)
+        reconnects++
+        prop("onyx-reconnect", JSONObject().put("attempt", reconnects).put("of", MAX_RECONNECTS))
+        prop("paused-for-cache", true)
+        ui.removeCallbacks(reconnect)
+        ui.postDelayed(reconnect, delay)
+        return true
+    }
+
+    private fun retryNow() {
+        val p = player ?: return
+        // Films carry on from where they were; live TV rejoins at the live edge.
+        if (p.isCurrentMediaItemLive) p.seekToDefaultPosition()
+        p.prepare()
+        p.playWhenReady = !paused
+    }
+
+    private fun cancelReconnect() {
+        ui.removeCallbacks(reconnect)
+        if (reconnects > 0) prop("onyx-reconnect", null)
+        reconnects = 0
+    }
+
+    private fun retryable(e: PlaybackException): Boolean {
+        if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+            val code = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode ?: return true
+            return code >= 500 || code == 429 || code == 408
+        }
+        return e.errorCode in RETRYABLE
     }
 
     private fun friendly(e: PlaybackException): String = when (e.errorCode) {
@@ -420,6 +479,23 @@ class PlayerHost(private val activity: MainActivity, private val video: VideoLay
     companion object {
         private const val TAG = "ONYX-player"
         const val USER_AGENT = "OLED-IPTV/1.0 (mpv)"
+        const val MAX_RECONNECTS = 5
+
+        /** 0.5 s, 1 s, 2 s, 4 s, 8 s — plus up to 25 % jitter so many boxes don't retry in step. */
+        fun backoffMs(attempt: Int): Long {
+            val base = 500L shl attempt.coerceIn(0, 4)
+            return base + (Math.random() * base * 0.25).toLong()
+        }
+
+        private val RETRYABLE = setOf(
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+            PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+            PlaybackException.ERROR_CODE_TIMEOUT,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+        )
 
         /** mpv's codec names (src/lib/… and electron/tracks.js label them). */
         fun codecName(f: Format): String = when (f.sampleMimeType) {

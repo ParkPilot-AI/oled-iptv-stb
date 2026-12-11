@@ -545,3 +545,152 @@ html.osd-root #root {
   font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.55);
 }
+
+/* ---------- loading card (before the first picture) ---------- */
+.osd-loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+.osd-loading-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.25;
+  filter: blur(1.5rem);
+}
+.osd-loading-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 2.6rem;
+  border-radius: 1.2rem;
+  background: rgba(14, 14, 18, 0.82);
+  min-width: 34rem;
+  max-width: 60vw;
+}
+.osd-loading-logo {
+  width: 9rem;
+  height: 6rem;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.osd-loading-logo .monogram {
+  font-size: 1.8rem;
+}
+.osd-loading-body {
+  flex: 1;
+  min-width: 0;
+}
+.osd-loading-title {
+  font-size: 2rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.osd-loading-title .osd-num {
+  margin-right: 0.7rem;
+}
+.osd-loading-status {
+  margin-top: 0.4rem;
+  color: #9ca3af;
+  font-size: 1.15rem;
+}
+/* An indeterminate shimmer: no fake percentages. */
+.osd-loading-bar {
+  position: relative;
+  margin-top: 1.1rem;
+  height: 0.3rem;
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.osd-loading-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: osd-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes osd-shimmer {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.osd-reconnect {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 4rem);
+  transform: translateX(-50%);
+  padding: 0.5rem 1.1rem;
+  border-radius: 2rem;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 1.1rem;
+}
+
+/* ---------- health dot and badges ---------- */
+.osd-meta {
+  position: absolute;
+  left: 5rem;
+  bottom: 1rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1rem;
+}
+.osd-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #d1d5db;
+  margin-right: 0.4rem;
+}
+.osd-health i {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.osd-health.is-weak i {
+  background: #f59e0b;
+}
+.osd-health.is-reconnecting i {
+  background: #f59e0b;
+  animation: osd-pulse 1s ease-in-out infinite;
+}
+.osd-health.is-down i {
+  background: #ef4444;
+}
+@keyframes osd-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.osd-badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+  color: #f3f4f6;
+}
+.osd-seeking {
+  color: var(--accent);
+  font-weight: 700;
+}

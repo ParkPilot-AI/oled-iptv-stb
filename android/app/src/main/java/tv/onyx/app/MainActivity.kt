@@ -34,6 +34,7 @@ class MainActivity : Activity() {
         private set
     lateinit var modes: DisplayModes
         private set
+    val fastZap = FastZap(this)
     private var osdActive = false
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -72,7 +73,12 @@ class MainActivity : Activity() {
         // Android TV draws a highlight around a focused view that has no focus style of
         // its own: around the whole page here. The pages show focus themselves.
         if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        // Input latency: the overlay is kept drawn while hidden, so showing it (and the
+        // first key after) needn't wait for a fresh raster; both pages' renderers stay
+        // high priority, so the hidden one isn't throttled and slow to wake.
+        if (Build.VERSION.SDK_INT >= 26) setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         settings.apply {
+            if (osdPage) offscreenPreRaster = true
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
@@ -105,6 +111,10 @@ class MainActivity : Activity() {
     /** Full-screen video: the overlay page on top with the focus; else the menus. */
     fun setOsd(on: Boolean) = runOnUiThread {
         osdActive = on
+        if (!on) {
+            fastZap.enabled = false
+            fastZap.reset()
+        }
         if (on) {
             osd.visibility = View.VISIBLE
             osd.requestFocus()
@@ -134,6 +144,7 @@ class MainActivity : Activity() {
      * stay with the system (the Shield controls the TV's volume over HDMI-CEC).
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (osdActive && fastZap.onKey(event)) return true
         val name = KEY_NAMES[event.keyCode] ?: return super.dispatchKeyEvent(event)
         val type = when (event.action) {
             KeyEvent.ACTION_DOWN -> "keydown"

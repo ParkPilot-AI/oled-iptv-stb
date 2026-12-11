@@ -11,13 +11,15 @@ import { VolumeHud, changeVolume } from '../components/VolumeHud.jsx';
 import { applyTheme } from '../lib/theme.js';
 import { usePixelShift } from '../components/Modal.jsx';
 import { useLiveNav, SurfBanner, GlassGuide } from './LiveNav.jsx';
-import { LiveBanner, VodBar } from './Bars.jsx';
+import { LiveBanner, VodBar, LoadingCard, StreamMeta } from './Bars.jsx';
+import { streamHealth } from '../lib/streamhealth.js';
 import { startGamepadNav } from '../lib/gamepad.js';
 import { upNextShown, UP_NEXT_COUNTDOWN } from '../lib/upnext.js';
 import './osd.css';
 
 const cmd = (c) => api.invoke('player:command', c).catch(() => {});
-const DIGIT_TUNE_MS = 1200; // typed channel number tunes after this pause
+const DIGIT_TUNE_MS = 1200; // typed channel number tunes after this pause (FastZap.kt too)
+const SEEK_SETTLE_MS = 350; // held ◀▶: seeks add up and go as one after this pause
 
 /** Playlist index for a typed number: the provider's channel number first, else position. */
 export function channelForNumber(playlist, num) {
@@ -105,6 +107,36 @@ export default function OsdApp() {
   const navRef = useRef(liveNav);
   navRef.current = liveNav;
 
+  // Seeking: presses add up (shown at once on the bar) and go to the player as one seek.
+  const seekAcc = useRef({ total: 0, t: null, clear: null });
+  const [seekPreview, setSeekPreview] = useState(null);
+  const seekBy = useCallback((secs) => {
+    const s = stRef.current;
+    if (!s) return;
+    const a = seekAcc.current;
+    a.total += secs;
+    const end = s.dur > 0 ? s.dur - 1 : Infinity;
+    setSeekPreview(Math.max(0, Math.min(end, s.pos + a.total)));
+    clearTimeout(a.t);
+    clearTimeout(a.clear);
+    a.t = setTimeout(() => {
+      const total = a.total;
+      a.total = 0;
+      if (total) cmd({ type: 'seek', seconds: total });
+      // Keep the preview until the player has caught up.
+      a.clear = setTimeout(() => setSeekPreview(null), 1200);
+    }, SEEK_SETTLE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(seekAcc.current.t), []);
+
+  // Android: in plain live playback, Channel ± and number keys are handled natively
+  // (FastZap.kt) for an instant zap; this page is told what to show.
+  const fastOk = !!st && st.kind === 'live' && menuAt == null && !saver && !liveNav.active && !showInfo;
+  useEffect(() => {
+    window.OnyxNative?.fastZap?.(fastOk);
+  }, [fastOk]);
+  useEffect(() => () => window.OnyxNative?.fastZap?.(false), []);
+
   useEffect(() => {
     document.body.classList.add('osd-body');
     return api.on('player:state', (s) => {
@@ -123,6 +155,15 @@ export default function OsdApp() {
     clearTimeout(hideT.current);
     hideT.current = setTimeout(() => setVisible(false), (stRef.current?.osdTimeoutSec || 4) * 1000);
   }, []);
+
+  useEffect(() => {
+    const offZap = api.on('osd:fastzap', () => poke());
+    const offDigits = api.on('osd:digits', (d) => setDigits(typeof d === 'string' ? d : ''));
+    return () => {
+      offZap();
+      offDigits();
+    };
+  }, [poke]);
 
   const flash = useCallback((msg, ms = 2500) => {
     setNote(msg);
@@ -242,23 +283,23 @@ export default function OsdApp() {
         case 'chUp':
         case 'up':
           if (live) cmd({ type: 'zap', delta: 1 });
-          else if (action === 'up') cmd({ type: 'seek', seconds: 60 });
+          else if (action === 'up') seekBy(60);
           else cmd({ type: 'zap', delta: 1 });
           poke();
           break;
         case 'chDown':
         case 'down':
           if (live) cmd({ type: 'zap', delta: -1 });
-          else if (action === 'down') cmd({ type: 'seek', seconds: -60 });
+          else if (action === 'down') seekBy(-60);
           else cmd({ type: 'zap', delta: -1 });
           poke();
           break;
         case 'right':
-          if (vod) cmd({ type: 'seek', seconds: e.repeat ? 30 : 10 });
+          if (vod) seekBy(e.repeat ? 30 : 10);
           poke();
           break;
         case 'left':
-          if (vod) cmd({ type: 'seek', seconds: e.repeat ? -30 : -10 });
+          if (vod) seekBy(e.repeat ? -30 : -10);
           poke();
           break;
         case 'next':
@@ -344,7 +385,7 @@ export default function OsdApp() {
       }
       e.preventDefault?.();
     },
-    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt, favOn]
+    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt, favOn, seekBy]
   );
 
   // Controller buttons arrive as key events (A = OK, B = Back, D-pad = arrows).
@@ -395,7 +436,13 @@ export default function OsdApp() {
   return (
     <div className="osd" ref={rootRef}>
       {st.freeze && <img className="osd-freeze" src={st.freeze} alt="" />}
-      {st.buffering && !st.error && !st.freeze && <div className="osd-spinner" />}
+      {!st.started && !st.error && !st.freeze && <LoadingCard st={st} health={streamHealth(st)} />}
+      {st.started && st.buffering && !st.error && !st.freeze && (
+        <>
+          <div className="osd-spinner" />
+          {st.reconnect && <div className="osd-reconnect">{streamHealth(st).label}</div>}
+        </>
+      )}
       {st.freeze && !st.error && (
         <div className="osd-tuning">
           <div className="osd-spinner-sm" />
@@ -418,7 +465,8 @@ export default function OsdApp() {
       {liveNav.surf != null && <SurfBanner nav={liveNav} current={it} />}
       {liveNav.guide != null && <GlassGuide nav={liveNav} currentIndex={st.index} />}
       {upNextShown(st, upNextOff) && <UpNextCard st={st} onTimeout={() => cmd({ type: 'play-next' })} />}
-      {showBar && !liveNav.active && (st.kind === 'live' ? <LiveBanner st={st} epg={epg} now={now} /> : <VodBar st={st} />)}
+      {showBar && !liveNav.active && (st.kind === 'live' ? <LiveBanner st={st} epg={epg} now={now} /> : <VodBar st={st} previewPos={seekPreview} />)}
+      {showBar && !liveNav.active && st.started && <StreamMeta st={st} />}
       {st.paused && !visible && (
         <div className="osd-paused">
           <Icon name="pause" size="3rem" />

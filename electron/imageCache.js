@@ -7,12 +7,15 @@ import fsp from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { dataDir } from './store.js';
 import { USER_AGENT } from './xtream.js';
+import { imageSources, STALE_AFTER_MS, FAILED_RETRY_MS } from './imagemirror.js';
 
 const MAX_BYTES = 512 * 1024 * 1024;
 const MAX_CONCURRENT = 6;
 const cacheDir = () => path.join(dataDir(), 'img-cache');
-const failed = new Map(); // url -> timestamp (negative cache, 10 min)
+const failed = new Map(); // url -> timestamp (negative cache, FAILED_RETRY_MS)
+const FETCH_TIMEOUT_MS = 15000;
 
+const refreshing = new Set(); // files being refreshed in the background
 let active = 0;
 const queue = [];
 const acquire = () =>
@@ -32,8 +35,13 @@ export function registerImageScheme() {
 async function fetchAndStore(url, width, file) {
   await acquire();
   try {
-    const res = await net.fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // The original, then its CDN mirror (GitHub raw files) if it fails or is rate-limited.
+    let res = null;
+    for (const src of imageSources(url)) {
+      res = await net.fetch(src, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).catch(() => null);
+      if (res?.ok) break;
+    }
+    if (!res?.ok) throw new Error(`HTTP ${res?.status || 'failed'}`);
     let buf = Buffer.from(await res.arrayBuffer());
     let type = res.headers.get('content-type') || 'image/jpeg';
     const img = nativeImage.createFromBuffer(buf);
@@ -47,8 +55,10 @@ async function fetchAndStore(url, width, file) {
       }
     }
     await fsp.mkdir(cacheDir(), { recursive: true });
-    await fsp.writeFile(file, buf);
+    // Written aside and renamed: a background refresh never serves a half-written file.
+    await fsp.writeFile(`${file}.tmp`, buf);
     await fsp.writeFile(`${file}.type`, type);
+    await fsp.rename(`${file}.tmp`, file);
     return { buf, type };
   } finally {
     release();
@@ -63,12 +73,19 @@ export function handleImageProtocol() {
     if (!src || !/^https?:\/\//i.test(src)) return new Response(null, { status: 400 });
 
     const f = failed.get(src);
-    if (f && Date.now() - f < 600e3) return new Response(null, { status: 404 });
+    if (f && Date.now() - f < FAILED_RETRY_MS) return new Response(null, { status: 404 });
 
     const key = crypto.createHash('sha1').update(`${width}|${src}`).digest('hex');
     const file = path.join(cacheDir(), key.slice(0, 2), key);
     try {
-      const [buf, type] = await Promise.all([fsp.readFile(file), fsp.readFile(`${file}.type`, 'utf8')]);
+      const [buf, type, st] = await Promise.all([fsp.readFile(file), fsp.readFile(`${file}.type`, 'utf8'), fsp.stat(file)]);
+      // Stale: serve it now, refresh it for next time (a failed refresh keeps the old copy).
+      if (Date.now() - st.mtimeMs > STALE_AFTER_MS && !refreshing.has(file)) {
+        refreshing.add(file);
+        fetchAndStore(src, width, file)
+          .catch(() => fsp.utimes(file, new Date(), new Date()).catch(() => {}))
+          .finally(() => refreshing.delete(file));
+      }
       return new Response(buf, { headers: { 'Content-Type': type, 'Cache-Control': 'max-age=31536000' } });
     } catch {
       /* miss */

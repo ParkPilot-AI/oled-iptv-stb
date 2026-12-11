@@ -10,6 +10,7 @@ import { streamUrl } from './xtream.js';
 import { pickSubtitle, subStyleProps } from './subs.js';
 import { videoProps, audioProps } from './mpvprops.js';
 import { describeTrack, pickAudio } from './tracks.js';
+import { audioMemory, subMemory, pickRememberedAudio, pickRememberedSub, languageKey } from './trackmemory.js';
 import { channelIndexForNumber } from './channels.js';
 import { mpvStartArgs } from './trailers.js';
 import { getCredentials, getSettings, getDoc, setDoc, peekDoc, dataDir, readJson, writeJson } from './store.js';
@@ -55,6 +56,28 @@ export class Player {
     this.shaderDir = undefined; // found on first use
     this.learned = null; // AI upscaling step-downs: { perfKey: rung }
     this.up = null; // this title's AI upscaling: { content, by, choice, samples, changedAt }
+    this.trackMem = null; // audio/subtitles picked in the player: { key, audio, sub } (electron/trackmemory.js)
+  }
+
+  // ---------- remembered audio / subtitle picks ----------
+  _trackMemFile() {
+    return path.join(dataDir(), 'track-memory.json');
+  }
+  async _loadTrackMem() {
+    if (this.trackMem) return this.trackMem;
+    this.trackMem = await readJson(this._trackMemFile(), {}).catch(() => ({}));
+    // Changed language settings since: they win.
+    const key = languageKey(this.session?.settings);
+    if (this.trackMem.key && this.trackMem.key !== key) this.trackMem = {};
+    return this.trackMem;
+  }
+  async _rememberTrack(type, tracks, id) {
+    const mem = await this._loadTrackMem();
+    const m = type === 'audio' ? audioMemory(tracks, id) : subMemory(tracks, id);
+    if (!m) return;
+    mem[type] = m;
+    mem.key = languageKey(this.session?.settings);
+    await writeJson(this._trackMemFile(), mem).catch(() => {});
   }
 
   get active() {
@@ -232,7 +255,8 @@ export class Player {
     const s = this.session;
     if (!this.mpv || !s) return;
     const tracks = await this.mpv.get('track-list').catch(() => null);
-    const id = pickSubtitle(tracks, { mode: s.settings.subMode, lang: s.settings.subLang });
+    const mem = await this._loadTrackMem();
+    const id = pickRememberedSub(tracks, mem.sub) ?? pickSubtitle(tracks, { mode: s.settings.subMode, lang: s.settings.subLang });
     await this.mpv.set('sid', id).catch(() => {});
   }
 
@@ -241,12 +265,18 @@ export class Player {
     const s = this.session;
     if (!this.mpv || !s) return;
     const tracks = await this.mpv.get('track-list').catch(() => null);
-    const id = pickAudio(tracks, s.settings.audioLang);
+    const mem = await this._loadTrackMem();
+    const id = (mem.audio && pickRememberedAudio(tracks, mem.audio)) ?? pickAudio(tracks, s.settings.audioLang);
     if (id != null) await this.mpv.set('aid', id).catch(() => {});
   }
 
   /** Settings changed while playing: apply audio output / subtitle prefs live. */
   async applySettings(settings) {
+    // New language settings replace what was picked in the player.
+    if (this.trackMem && this.trackMem.key && this.trackMem.key !== languageKey(settings)) {
+      this.trackMem = {};
+      writeJson(this._trackMemFile(), {}).catch(() => {});
+    }
     if (this.session) this.session.settings = settings;
     if (!this.mpv) return;
     await this._applyOutputAndStyle(this.mpv, settings);
@@ -385,6 +415,8 @@ export class Player {
       window: this.windowMode,
       pipOnBack: s.settings.pipOnBack !== false,
       freeze, // last picture of the previous channel, shown until this one starts
+      started: false, // first picture up (the overlay shows a loading card until then)
+      reconnect: null, // { attempt, of } while the stream is being reconnected
       next: episodic(item) && s.items[s.index + 1] ? s.items[s.index + 1] : null,
       loadedAt: Date.now(),
     };
@@ -433,6 +465,9 @@ export class Player {
         return this._broadcast(true);
       case 'paused-for-cache':
         st.buffering = !!v;
+        return this._broadcast(true);
+      case 'onyx-reconnect': // Android: the native player is reconnecting silently
+        st.reconnect = v && typeof v === 'object' ? { attempt: v.attempt, of: v.of } : null;
         return this._broadcast(true);
       case 'demuxer-cache-duration':
         st.cacheSecs = typeof v === 'number' ? v : 0;
@@ -538,9 +573,10 @@ export class Player {
     const st = this.state;
     if (e.event === 'start-file') this.decodeLog = [];
     if (!this.session || !st) return;
-    if (e.event === 'playback-restart' && st.freeze) {
-      // First picture of the new channel is up: drop the freeze frame.
+    if (e.event === 'playback-restart' && (st.freeze || !st.started)) {
+      // First picture of the new channel is up: drop the freeze frame / loading card.
       st.freeze = null;
+      st.started = true;
       this._broadcast(true);
     } else if (e.event === 'file-loaded') {
       st.buffering = false;
@@ -710,15 +746,23 @@ export class Player {
           await mpv.command('cycle', 'sid'); // includes "off"
         }
         const tracks = await mpv.get('track-list').catch(() => []);
+        const sel = tracks.find((t) => t.type === type && t.selected);
+        this._rememberTrack(type, tracks, sel ? sel.id : null).catch(() => {});
         return { message: describeTrack(tracks, type) };
       }
       // Audio & subtitles menu (remote's menu button): pick a track directly.
-      case 'set-audio':
+      case 'set-audio': {
         await mpv.set('aid', cmd.id);
-        return { message: describeTrack(await mpv.get('track-list').catch(() => []), 'audio') };
-      case 'set-sub':
+        const tracks = await mpv.get('track-list').catch(() => []);
+        this._rememberTrack('audio', tracks, cmd.id).catch(() => {});
+        return { message: describeTrack(tracks, 'audio') };
+      }
+      case 'set-sub': {
         await mpv.set('sid', cmd.id == null ? 'no' : cmd.id);
-        return { message: describeTrack(await mpv.get('track-list').catch(() => []), 'sub') };
+        const tracks = await mpv.get('track-list').catch(() => []);
+        this._rememberTrack('sub', tracks, cmd.id).catch(() => {});
+        return { message: describeTrack(tracks, 'sub') };
+      }
       case 'volume':
         return mpv.command('add', 'volume', cmd.delta);
       case 'stop':
