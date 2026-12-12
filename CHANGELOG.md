@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.1
+
+- **Android: a proper ONYX icon.** A white O with a Cinema Amber bar on a charcoal tile, which stands out on dark TV home screens and installers. It comes sharp at every screen size, shaped to the device's style (Android 8+), with a single-colour version for themed icons (Android 13+). The Android TV banner gets the same look.
+- **Android: an app description.** Shown in Android's app details, and on the download page that Downloader opens, along with install steps.
+
 ## 2.8.0
 
 - **Instant channel changes on Android TV.** Channel ± and the number keys go from the remote straight to the player, rather than through the on-screen overlay first. Holding Channel + now jumps several channels in one go, instead of starting and abandoning a stream for each one.

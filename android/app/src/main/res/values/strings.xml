@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">ONYX</string>
+    <!-- Shown by Android where it lists app details (and by some installers and stores). -->
+    <string name="app_description">ONYX is a TV player for your IPTV subscription. Live TV with a full guide, films and series, built for big screens and the remote. It supports 4K, HDR and surround sound, and matches the TV to each film\'s frame rate. ONYX is a player only: it comes with no channels or content. Add your own provider\'s login.</string>
 </resources>
