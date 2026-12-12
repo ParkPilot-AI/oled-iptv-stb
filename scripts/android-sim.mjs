@@ -361,10 +361,24 @@ try {
   ]);
   assert.deepEqual(phone.got, [{ tmdbKey: 'abc123' }]);
 
+  // Ask ONYX from the phone page: without an AI key the words become a search.
+  await main.evaluate(() => window.__onyxEmit('phonelink:ask', { q: 'Channel 2' }));
+  await main.waitForTimeout(800);
+  const afterAsk = await main.evaluate(() => ({ text: document.body.innerText, ask: !!document.querySelector('.ask-onyx') }));
+  assert.equal(afterAsk.ask, false, 'Ask panel closed after handing over to Search');
+  assert.match(afterAsk.text, /Channel 2/);
+  // The panel itself (opened from the rail).
+  await main.evaluate(() => document.querySelector('[data-focus-key="rail-ask"]')?.click());
+  await main.waitForTimeout(400);
+  assert.ok(await main.evaluate(() => !!document.querySelector('.ask-onyx')), 'Ask panel opens from the rail');
+  await shot(main, '3b-ask-onyx');
+  await main.keyboard.press('Escape');
+  await main.waitForTimeout(300);
+
   // Settings (screenshots only): the pages Android shows.
   if (shots) {
     await main.keyboard.press('ArrowLeft');
-    for (let i = 0; i < 8; i++) await main.keyboard.press('ArrowDown');
+    for (let i = 0; i < 9; i++) await main.keyboard.press('ArrowDown'); // … Search, Ask ONYX, Settings
     await main.keyboard.press('Enter');
     await main.waitForTimeout(1200);
     await shot(main, '4-settings');

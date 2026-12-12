@@ -89,6 +89,9 @@ const EVENTS = new Set([
   'player:window',
   'phonelogin:submit',
   'phonelink:keys', // API keys pasted on a phone (Settings → Library)
+  'phonelink:ask', // Ask ONYX typed or dictated on a phone
+  'ask:show', // Ask ONYX handed from the player overlay to the menus
+  'voice:result', // Android speech recogniser (not sent on desktop; harmless)
   'sync:status',
   'power:sleeping',
   'storage:changed',

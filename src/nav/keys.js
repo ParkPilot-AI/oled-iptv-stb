@@ -92,6 +92,8 @@ function baseAction(e) {
     case 'OnyxLogo':
     case 'BrowserSearch':
       return 'logo';
+    case 'OnyxAsk': // Android: Search / voice key → Ask ONYX
+      return 'ask';
     case 'Guide':
       return 'guide';
     case 'Subtitle':

@@ -2736,3 +2736,138 @@ body:focus,
 .app:focus {
   outline: none;
 }
+
+/* ---------- Ask ONYX (components/AskOnyx.jsx) ---------- */
+.modal.ask-onyx {
+  width: min(86rem, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.ask-head {
+  display: flex;
+  gap: 1.4rem;
+  align-items: center;
+  margin-bottom: 1.2rem;
+}
+.ask-head h2 {
+  margin: 0;
+}
+.ask-head p {
+  margin: 0.3rem 0 0;
+  font-size: 1.15rem;
+}
+.ask-mic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+.ask-mic.is-live {
+  animation: ask-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ask-pulse {
+  50% {
+    box-shadow: 0 0 0 0.9rem var(--accent-fill);
+  }
+}
+.ask-thinking {
+  height: 0.3rem;
+  margin: 1rem 0 1.5rem;
+  border-radius: 0.3rem;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: ask-sweep 1.1s linear infinite;
+}
+@keyframes ask-sweep {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+.ask-say,
+.ask-error {
+  font-size: 1.35rem;
+  margin: 0.5rem 0 1.4rem;
+}
+.ask-error {
+  color: #f87171;
+}
+.ask-sub {
+  margin: 0.4rem 0 1rem;
+}
+.ask-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1.2rem;
+  margin-bottom: 1.6rem;
+}
+.ask-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.6rem;
+}
+.ask-prog {
+  display: grid;
+  grid-template-columns: 6rem 9rem 1fr;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+.ask-prog:focus {
+  background: var(--accent-fill);
+}
+.ask-prog-logo {
+  height: 3.2rem;
+}
+.ask-prog-when {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #9ca3af);
+}
+.ask-now {
+  color: var(--accent);
+}
+.ask-prog-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ask-prog-title small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted, #9ca3af);
+}
+.ask-input {
+  display: grid;
+  gap: 1.2rem;
+}
+.ask-actions {
+  display: flex;
+  gap: 1rem;
+}
+.ask-row.has-phone {
+  display: grid;
+  grid-template-columns: 1fr 17rem;
+  gap: 2rem;
+  align-items: start;
+}
+.ask-phone .phone-qr,
+.ask-phone {
+  font-size: 0.9rem;
+}
+.ask-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

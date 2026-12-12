@@ -39,6 +39,16 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
 
     @JavascriptInterface fun exit() = activity.runOnUiThread { activity.finishAndRemoveTask() }
 
+    /** Ask ONYX: is there a speech recogniser (Shield / Google TV yes, Fire TV no)? */
+    @JavascriptInterface fun voiceAvailable(): Boolean = activity.voiceAvailable()
+
+    /** Listen once; the words come back to this page as "voice:result". */
+    @JavascriptInterface fun listen(): Boolean {
+        if (!activity.voiceAvailable()) return false
+        activity.runOnUiThread { activity.listen(if (osdPage) activity.osd else activity.main) }
+        return true
+    }
+
     /** The overlay: plain live playback (true) — channel ± and numbers go native (FastZap). */
     @JavascriptInterface fun fastZap(on: Boolean) {
         if (!osdPage) return

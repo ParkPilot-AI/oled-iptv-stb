@@ -4,6 +4,7 @@ import { Focusable } from './Focusable.jsx';
 import { Icon } from './Icons.jsx';
 import { focusFirst } from '../nav/spatial.js';
 import { useStore } from '../lib/store.js';
+import { openAsk } from '../lib/ask.js';
 
 export const SECTIONS = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -13,6 +14,8 @@ export const SECTIONS = [
   { id: 'media', label: 'USB & Media', icon: 'usb', whenDrives: true },
   { id: 'favorites', label: 'Favourites', icon: 'star' },
   { id: 'search', label: 'Search', icon: 'search' },
+  // Not a page: opens the Ask ONYX panel over whatever is on screen.
+  { id: 'ask', label: 'Ask ONYX', icon: 'mic', action: () => openAsk() },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -44,6 +47,7 @@ export function NavRail({ section, onSelect }) {
           className={`rail-item ${section === s.id ? 'is-active' : ''}`}
           data-focus-default={section === s.id ? '' : undefined}
           onSelect={() => {
+            if (s.action) return s.action();
             onSelect(s.id);
             // Move into the newly rendered content.
             requestAnimationFrame(() => {

@@ -126,3 +126,68 @@ export function parseContentReply(reply) {
   const c = parseJson(reply)?.content;
   return ['animation', 'sport', 'live'].includes(c) ? c : null;
 }
+
+// ---------- Ask ONYX: what the viewer said → one action ----------
+
+export const ASK_SYSTEM = `You are "Ask ONYX", the voice assistant of a UK TV box that plays the viewer's IPTV subscription (live channels, films, TV series). The viewer spoke or typed one request. Work out the single action they want and reply with only a JSON object, no prose:
+
+{"intent":"channel","channel":"BBC One"}  — tune to a live channel ("put on BBC One", "Sky Sports Main Event").
+{"intent":"continue","title":"Severance","type":"tv"}  — resume something they were watching ("carry on with Severance").
+{"intent":"open","title":"Heat","year":1995,"type":"movie"}  — one specific film or series by name.
+{"intent":"titles","say":"Tense heist films","titles":[{"title":"Heat","year":1995,"type":"movie","reason":"under 10 words"}],"maxMinutes":90}  — recommendations: similar titles, a mood, a genre, an actor's or director's work, "something funny under 90 minutes". Up to 15 titles, best first, official UK titles; maxMinutes only when they gave a time limit.
+{"intent":"guide","say":"Football on TV tonight","keywords":["football","premier league"],"from":"YYYY-MM-DDT19:00:00","to":"YYYY-MM-DDT23:59:00"}  — questions about what's on live TV ("what football's on tonight", "films on after 9"). keywords: words likely in programme titles or descriptions (include "film" or "movie" for films); from/to: local ISO times from "now".
+{"intent":"player","command":"subs_on" | "subs_off" | "audio_next" | "pause" | "play" | "back" | "forward" | "next_episode" | "restart" | "stop" | "sleep","seconds":30,"minutes":30}  — controlling what's playing ("subtitles on", "back 30 seconds", "sleep in 30 minutes"). Only when something is playing.
+{"intent":"search","query":"…"}  — anything else that names something to find.
+{"intent":"unknown","say":"short reply"}  — not something a TV can do.
+
+Context fields: "now" is the local date and time; "playing" describes what's on screen (null if nothing). Prefer "player" when something is playing and the request is about it.`;
+
+const ASK_INTENTS = new Set(['channel', 'continue', 'open', 'titles', 'guide', 'player', 'search', 'unknown']);
+const PLAYER_COMMANDS = new Set(['subs_on', 'subs_off', 'audio_next', 'pause', 'play', 'back', 'forward', 'next_episode', 'restart', 'stop', 'sleep']);
+const str = (v, n) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, n);
+
+/** Claude's reply → a checked action (unknown shapes become a search for the words said). */
+export function parseAskReply(reply, query) {
+  const j = parseJson(reply);
+  const fallback = { intent: 'search', query: str(query, 120) };
+  if (!j || typeof j !== 'object' || Array.isArray(j) || !ASK_INTENTS.has(j.intent)) return fallback;
+  switch (j.intent) {
+    case 'channel':
+      return j.channel ? { intent: 'channel', channel: str(j.channel, 80) } : fallback;
+    case 'continue':
+    case 'open':
+      return j.title
+        ? { intent: j.intent, title: str(j.title, 120), year: Number(j.year) || null, type: j.type === 'tv' ? 'tv' : j.type === 'movie' ? 'movie' : null }
+        : fallback;
+    case 'titles': {
+      const titles = cleanSuggestions(j.titles, 15);
+      if (!titles.length) return fallback;
+      const max = Number(j.maxMinutes);
+      return { intent: 'titles', say: str(j.say, 80), titles, maxMinutes: max > 0 && max < 600 ? Math.round(max) : null };
+    }
+    case 'guide': {
+      const keywords = (Array.isArray(j.keywords) ? j.keywords : [])
+        .map((k) => str(k, 40).toLowerCase())
+        .filter(Boolean)
+        .slice(0, 8);
+      const t = (v) => (v && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : null);
+      return { intent: 'guide', say: str(j.say, 80), keywords, from: t(j.from), to: t(j.to) };
+    }
+    case 'player':
+      return PLAYER_COMMANDS.has(j.command)
+        ? {
+            intent: 'player',
+            command: j.command,
+            seconds: Number(j.seconds) > 0 ? Math.min(3600, Number(j.seconds)) : null,
+            minutes: Number(j.minutes) > 0 ? Math.min(600, Number(j.minutes)) : null,
+          }
+        : fallback;
+    case 'search':
+      return { intent: 'search', query: str(j.query || query, 120) };
+    default:
+      return { intent: 'unknown', say: str(j.say, 140) || 'Sorry, I can’t do that on the TV.' };
+  }
+}

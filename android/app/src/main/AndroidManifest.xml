@@ -45,4 +45,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
     </application>
+    <!-- Ask ONYX: find the system's speech recogniser (Android 11+ package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
 </manifest>

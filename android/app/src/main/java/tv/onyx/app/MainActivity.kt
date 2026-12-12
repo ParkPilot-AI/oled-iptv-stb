@@ -172,7 +172,46 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // ---------- voice (Ask ONYX) ----------
+    // The system's speech recogniser (Google on Shield / Google TV), which listens
+    // through the remote's microphone and asks for permission itself. Fire TV has
+    // none for apps (its mic belongs to Alexa): the page offers the phone instead.
+    private var voiceTarget: WebView? = null
+    private val voiceIntent
+        get() = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ONYX")
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+
+    fun voiceAvailable(): Boolean = voiceIntent.resolveActivity(packageManager) != null
+
+    /** Listen once; the words go to [target] as "voice:result" { text } (or { cancelled }). */
+    fun listen(target: WebView): Boolean {
+        if (!voiceAvailable()) return false
+        voiceTarget = target
+        return try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(voiceIntent, REQ_VOICE)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    @Deprecated("Activity result API needs ComponentActivity; this is a plain Activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_VOICE) return
+        val text = if (resultCode == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
+        val payload = org.json.JSONObject().put("text", text ?: "").put("cancelled", text.isNullOrBlank())
+        emitTo(voiceTarget ?: main, "voice:result", payload.toString())
+        voiceTarget = null
+    }
+
     companion object {
+        const val REQ_VOICE = 4711
         val KEY_NAMES = mapOf(
             KeyEvent.KEYCODE_BACK to "BrowserBack",
             KeyEvent.KEYCODE_ESCAPE to "BrowserBack",
@@ -203,7 +242,9 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_REWIND to "MediaRewind",
             KeyEvent.KEYCODE_MEDIA_NEXT to "MediaTrackNext",
             KeyEvent.KEYCODE_MEDIA_PREVIOUS to "MediaTrackPrevious",
-            KeyEvent.KEYCODE_SEARCH to "BrowserSearch",
+            // Search / voice keys: Ask ONYX (the page starts listening).
+            KeyEvent.KEYCODE_SEARCH to "OnyxAsk",
+            KeyEvent.KEYCODE_VOICE_ASSIST to "OnyxAsk",
             KeyEvent.KEYCODE_BOOKMARK to "BrowserFavorites",
         )
     }

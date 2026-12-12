@@ -28,7 +28,7 @@ import { createKscreenDisplay } from './kscreen.js';
 import { createHyprland, isHyprland, MENUS_TITLE, OSD_TITLE } from './hyprland.js';
 import { createStorage, driveName } from './storage.js';
 import { startRemote } from './remote.js';
-import { createPhoneLogin } from './phonelogin.js';
+import { createPhoneLogin, PHONE_EVENTS } from './phonelogin.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
@@ -533,7 +533,7 @@ function healthDeps() {
 
 // ---------- playlist sign-in from a phone (QR code on the TV) ----------
 // Phone forms: a playlist (Login) or API keys (Settings).
-const phoneLogin = createPhoneLogin({ onSubmit: (fields, _url, kind) => sendMain(kind === 'keys' ? 'phonelink:keys' : 'phonelogin:submit', fields) });
+const phoneLogin = createPhoneLogin({ onSubmit: (fields, _url, kind) => sendMain(PHONE_EVENTS[kind] || 'phonelogin:submit', fields) });
 
 // ---------- Bluetooth controllers ----------
 const bluetooth = createBluetooth({ hasUpdater, helper: (args) => helperJson(args), openExternal: (u) => shell.openExternal(u) });
@@ -723,6 +723,7 @@ const handlers = {
   'epg:range': ({ profileId, epgId, from, limit }) => catalog.epgRange(profileId, epgId, from, limit),
   'epg:grid': ({ profileId, ids, from, to }) => catalog.epgGrid(profileId, ids, from, to),
   'epg:short': ({ profileId, streamId }) => catalog.shortEpg(profileId, streamId),
+  'epg:search': ({ profileId, ...q }) => catalog.epgSearch(profileId, q),
   'vod:info': ({ profileId, item }) => catalog.vodInfo(profileId, item),
   'series:info': ({ profileId, item }) => catalog.seriesInfo(profileId, item),
   'cache:clear': async ({ profileId }) => {
@@ -738,6 +739,14 @@ const handlers = {
   'ai:testKey': (key) => ai.testAiKey(key),
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
+  'ai:ask': (q) => ai.ask(q),
+  // Asked during playback for something the player can't do itself (OsdApp): stop
+  // and show it in the menus.
+  'ask:show': async (p) => {
+    await player.stop({ reason: 'user' });
+    sendMain('ask:show', p);
+    return true;
+  },
   'ai:recommend': (q) => ai.recommend(q),
   'discover:lists': ({ kind, names }) => discover.getLists(kind, names),
   'sync:status': () => ({ tasks: sync.list() }),
