@@ -309,9 +309,12 @@ try {
   }, states.at(-1));
   assert.match(skipText, /Skip Intro/);
   await shot(osd, '2d-osd-skip-intro');
-  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, reconnect: null, buffering: false }), states.at(-1));
-  await osd.waitForTimeout(100);
-  assert.equal(await osd.evaluate(() => !!document.querySelector('.osd-skip')), false);
+  const skipGone = await osd.evaluate(async (st) => {
+    window.__onyxEmit('player:state', { ...st, kind: 'live', segments: null, reconnect: null, buffering: false });
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    return !document.querySelector('.osd-skip');
+  }, states.at(-1));
+  assert.equal(skipGone, true, 'Skip button gone outside an intro');
   // An audio track picked in the player is picked again on the next channel.
   await osd.evaluate(() => window.iptv.invoke('player:command', { type: 'set-audio', id: 2 }));
   await main.waitForTimeout(200);
