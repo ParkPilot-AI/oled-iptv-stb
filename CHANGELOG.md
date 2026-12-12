@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.11.0
+
+- **Cast & crew.** Film and series pages list the cast (with character names) and key crew: director, writers and creators. Choose a person to see their page: a photo, a short biography, and every film and series of theirs that's in your playlist, with their role.
+- **Complete the collection.** A film's page shows the rest of its series (e.g. a trilogy), with the ones you've watched ticked. Home gains a "Complete the Collection" row with the next part you haven't seen, for film series you've started.
+- **Catch me up / What's it about?** (needs an AI key)
+  - On a series page: a spoiler-free recap of the story up to the episode you're about to watch.
+  - In the player's ≡ menu: Catch me up for episodes, What's it about? for films, and What's this? for the live programme on now (from the guide).
+- **Under 100 Minutes.** A new Movies row of well-liked films of 70–100 minutes, for when it's already late.
+
 ## 2.10.0
 
 - **Ask ONYX: say what you want.** Use Ask ONYX in the side menu, or the remote's Search / voice key on Android. For example:

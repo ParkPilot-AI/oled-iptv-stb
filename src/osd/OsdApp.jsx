@@ -94,6 +94,11 @@ export default function OsdApp() {
   const [note, setNote] = useState(null);
   const [saver, setSaver] = useState(false);
   const [epg, setEpg] = useState(null);
+  const epgRef = useRef(null);
+  epgRef.current = epg;
+  const [recap, setRecap] = useState(null); // { title, season, episode, kind, label, text }
+  const recapRef = useRef(null);
+  recapRef.current = recap;
   const [upNextOff, setUpNextOff] = useState(''); // episode key whose card was dismissed
   const [now, setNow] = useState(Date.now());
   const rootRef = useRef(null);
@@ -271,6 +276,12 @@ export default function OsdApp() {
         setSaver(false);
         return;
       }
+      // "Catch me up" panel: OK / Back / ≡ close it.
+      if (recapRef.current) {
+        if (action === 'enter' || action === 'back' || action === 'menu') setRecap(null);
+        e.preventDefault?.();
+        return;
+      }
       if (action === 'ask') {
         if (window.OnyxNative?.listen?.()) flash('Listening…', 4000);
         else flash('Ask ONYX: use the phone page (Ask ONYX in the menu)', 4000);
@@ -287,12 +298,19 @@ export default function OsdApp() {
       }
       // Audio & subtitles menu: ▲▼ choose, OK picks, Back / ≡ close.
       if (menuAt != null) {
-        const rows = menuRows(s, favOn);
+        const rows = menuRows(s, favOn, epgRef.current);
         if (action === 'up' || action === 'down') setMenuAt((i) => (i + (action === 'down' ? 1 : rows.length - 1)) % rows.length);
         else if (action === 'enter') {
           const r = rows[menuAt];
           if (r?.type === 'fav') toggleFav().then((on) => on != null && setFavOn(on));
-          else if (r?.type === 'sleep') cmd({ type: 'sleep-timer', minutes: r.id }).then((x) => flash(x?.message || 'Sleep timer set'));
+          else if (r?.type === 'recap') {
+            setMenuAt(null);
+            setRecap({ ...r.recap, text: null });
+            api
+              .invoke('ai:recap', r.recap)
+              .then((x) => setRecap((cur) => cur && { ...cur, text: x?.text || 'Sorry, I don’t know this one well enough.' }))
+              .catch(() => setRecap((cur) => cur && { ...cur, text: 'Ask ONYX isn’t available right now.' }));
+          } else if (r?.type === 'sleep') cmd({ type: 'sleep-timer', minutes: r.id }).then((x) => flash(x?.message || 'Sleep timer set'));
           else if (r?.type === 'skip') cmd({ type: 'auto-skip', on: !s.autoSkip }).then((x) => flash(x?.message || 'Changed'));
           else if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
         } else if (action === 'back' || action === 'menu') setMenuAt(null);
@@ -403,7 +421,7 @@ export default function OsdApp() {
           // Favourite · Audio · Subtitles. Opens on the favourite row.
           const target = s.kind !== 'trailer' && favTarget(s.item);
           const open = (on) => {
-            const rows = menuRows(s, on);
+            const rows = menuRows(s, on, epgRef.current);
             if (!rows.length) return flash('Nothing to choose for this stream');
             setFavOn(on);
             setMenuAt(0);
@@ -513,7 +531,16 @@ export default function OsdApp() {
       {digits && <ChannelBadge digits={digits} playlist={liveNav.playlist} />}
       {note && <div className="osd-note">{note}</div>}
       {showInfo && <StreamInfo st={st} />}
-      {menuAt != null && <TrackMenu rows={menuRows(st, favOn)} at={menuAt} />}
+      {recap && (
+        <div className="osd-recap">
+          <h3>
+            {recap.label} <span className="muted">· {recap.title}</span>
+          </h3>
+          <p>{recap.text || 'Thinking…'}</p>
+          <p className="osd-tracks-hint">OK or Back to close</p>
+        </div>
+      )}
+      {menuAt != null && <TrackMenu rows={menuRows(st, favOn, epg)} at={menuAt} />}
       {visible && <div className="osd-clock">{clock(now)}</div>}
       {liveNav.surf != null && <SurfBanner nav={liveNav} current={it} />}
       {liveNav.guide != null && <GlassGuide nav={liveNav} currentIndex={st.index} />}
@@ -565,7 +592,7 @@ function trackRows(st) {
 }
 
 /** The ≡ menu while watching: favourite (when known), then audio and subtitle tracks. */
-function menuRows(st, favOn) {
+function menuRows(st, favOn, epg) {
   const target = st?.kind !== 'trailer' && favTarget(st?.item);
   const fav =
     target && favOn != null
@@ -586,10 +613,29 @@ function menuRows(st, favOn) {
   const sleepLeft = st?.sleep?.at ? Math.max(1, Math.round((st.sleep.at - Date.now()) / 60000)) : null;
   const sleep = st?.kind === 'trailer' ? [] : SLEEP_CHOICES.map((c) => ({ type: 'sleep', id: c.minutes, label: c.label, selected: c.minutes === cur }));
   if (sleepLeft) sleep[0] = { ...sleep[0], label: `Off (${sleepLeft} min left)` };
-  return [...fav, ...trackRows(st), ...skip, ...sleep];
+  // AI recap: "Catch me up" (episodes), "What's it about?" (films), "What's this?" (live, from the guide).
+  const it = st?.item;
+  const recapArg =
+    !st?.aiOn || !it
+      ? null
+      : it.kind === 'episode'
+        ? {
+            title: it.seriesName,
+            season: it.season,
+            episode: it.episode,
+            kind: 'tv',
+            label: it.season === 1 && it.episode === 1 ? 'What’s it about?' : 'Catch me up',
+          }
+        : it.kind === 'movie'
+          ? { title: it.name, kind: 'movie', label: 'What’s it about?' }
+          : it.kind === 'live' && epg?.now?.title
+            ? { title: epg.now.title, kind: 'live', label: 'What’s this?' }
+            : null;
+  const recap = recapArg ? [{ type: 'recap', id: 'recap', label: recapArg.label, recap: recapArg }] : [];
+  return [...fav, ...recap, ...trackRows(st), ...skip, ...sleep];
 }
 
-const MENU_HEADS = { fav: 'Favourites', audio: 'Audio', sub: 'Subtitles', skip: 'Intros', sleep: 'Sleep timer' };
+const MENU_HEADS = { fav: 'Favourites', recap: 'About this', audio: 'Audio', sub: 'Subtitles', skip: 'Intros', sleep: 'Sleep timer' };
 
 function TrackMenu({ rows, at }) {
   let last = null;

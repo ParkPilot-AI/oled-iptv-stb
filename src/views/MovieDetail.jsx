@@ -11,6 +11,7 @@ import { useBack } from '../nav/keys.js';
 import { pushScope, focusFirst } from '../nav/spatial.js';
 import { duration, humanDuration } from '../lib/format.js';
 import { useArt, useArtSettings, chooseArt, artChoices } from '../lib/art.js';
+import { CastRow, MovieExtras } from '../components/People.jsx';
 
 /** Full-screen overlay with its own focus scope; Back closes it. */
 export function DetailOverlay({ children, className = '' }) {
@@ -126,6 +127,8 @@ export function MovieDetail({ item }) {
               <Icon name="star" /> {fav ? 'In Favourites' : 'Add to Favourites'}
             </Focusable>
           </div>
+          <CastRow kind="movie" tmdbId={info?.tmdbId || art?.tmdbId} />
+          <MovieExtras tmdbId={info?.tmdbId || art?.tmdbId} currentId={item.id} />
         </div>
       </div>
     </DetailOverlay>

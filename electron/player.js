@@ -475,6 +475,7 @@ export class Player {
       skipped: {},
       notice: null, // { text, at }: a one-off message for the overlay ("Skipped intro")
       sleep: this.sleepTimer, // Sleep timer
+      aiOn: !!s.settings.aiKey && s.settings.ai !== false, // "Catch me up" / "What's this?" in the ≡ menu
       reconnect: null, // { attempt, of } while the stream is being reconnected
       next: episodic(item) && s.items[s.index + 1] ? s.items[s.index + 1] : null,
       loadedAt: Date.now(),

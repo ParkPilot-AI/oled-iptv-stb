@@ -740,6 +740,7 @@ const handlers = {
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
   'ai:ask': (q) => ai.ask(q),
+  'ai:recap': (q) => ai.recap(q),
   // Asked during playback for something the player can't do itself (OsdApp): stop
   // and show it in the menus.
   'ask:show': async (p) => {
@@ -783,6 +784,9 @@ const handlers = {
   },
   'discover:recs': ({ item }) => discover.getRecommendations(item),
   'discover:details': ({ kind, tmdbId }) => discover.getDetails(kind, tmdbId),
+  'discover:credits': ({ kind, tmdbId }) => discover.getCredits(kind, tmdbId),
+  'discover:person': ({ id }) => discover.getPerson(id),
+  'discover:collection': ({ id }) => discover.getCollection(id),
   'art:refreshLogos': async ({ profileId }) => {
     if ((await store.getSettings()).logoSource === 'off') throw new Error('Channel logos are set to "Provider logos only"');
     return catalog.refreshLogos(profileId, sendMain, { force: true });

@@ -8,6 +8,7 @@ import { PillTabs, useTabCycle } from '../components/PillTabs.jsx';
 import { Hub } from '../components/Hub.jsx';
 import { focusFirst } from '../nav/spatial.js';
 import { useDiscover, useBecauseYouWatched, usePickedForYou } from '../lib/discover.js';
+import { useCompleteCollections } from '../lib/collections.js';
 import { homeLayout } from '../lib/layout.js';
 
 const HOME_LISTS = ['trending', 'trending_day', 'popular', 'top_rated'];
@@ -31,6 +32,7 @@ export function Home() {
   const shows = useDiscover('tv', HOME_LISTS);
   const byw = useBecauseYouWatched(1);
   const picks = usePickedForYou();
+  const nextParts = useCompleteCollections();
 
   const cw = useMemo(() => continueWatching(progress).slice(0, N), [progress]);
 
@@ -41,11 +43,22 @@ export function Home() {
   const focusRows = () => requestAnimationFrame(() => focusFirst(hubRef.current?.querySelector('.home-rows') || hubRef.current));
   useTabCycle(TABS, tab, changeTab, focusRows);
 
-  const featured = useMemo(
-    () =>
-      homeLayout({ catalog, progress, cw, m: movies, t: shows, byw, picks, liveNow: (favs.live.length ? favs.live : catalog.live?.items || []).slice(0, N) }),
-    [catalog, progress, cw, movies, shows, byw, picks, favs.live]
-  );
+  const featured = useMemo(() => {
+    const f = homeLayout({
+      catalog,
+      progress,
+      cw,
+      m: movies,
+      t: shows,
+      byw,
+      picks,
+      liveNow: (favs.live.length ? favs.live : catalog.live?.items || []).slice(0, N),
+    });
+    // Next parts of film series you've started (TMDB collections).
+    if (nextParts.length)
+      f.rows.splice(Math.min(3, f.rows.length), 0, { key: 'collections', title: 'Complete the Collection', type: 'poster', items: nextParts });
+    return f;
+  }, [catalog, progress, cw, movies, shows, byw, picks, favs.live, nextParts]);
 
   const rows = useMemo(() => {
     const cwRow = (title, list) => ({ key: `cw-${title}`, title, type: 'cw', items: list });

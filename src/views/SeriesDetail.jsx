@@ -10,6 +10,7 @@ import { DetailOverlay, useDetailInfo } from './MovieDetail.jsx';
 import { focusFirst } from '../nav/spatial.js';
 import { epLabel, humanDuration, duration } from '../lib/format.js';
 import { useArt, useArtSettings, artChoices } from '../lib/art.js';
+import { CastRow, CatchUpButton } from '../components/People.jsx';
 
 export function SeriesDetail({ item }) {
   const { info, error } = useDetailInfo('series:info', item);
@@ -78,10 +79,20 @@ export function SeriesDetail({ item }) {
               </Focusable>
             )}
             <TrailerButton item={item} tmdbId={info?.tmdbId} title={item.name} data-nav-right=".seasons [data-focus-default]" />
+            {resume && (
+              <CatchUpButton
+                title={item.name}
+                year={info?.year || item.year}
+                season={resume.e.season}
+                episode={resume.e.episode}
+                data-nav-right=".seasons [data-focus-default]"
+              />
+            )}
             <Focusable className={`btn ${fav ? 'is-on' : ''}`} data-nav-right=".seasons [data-focus-default]" onSelect={() => toggleFavorite(item)}>
               <Icon name="star" /> {fav ? 'In Favourites' : 'Add to Favourites'}
             </Focusable>
           </div>
+          <CastRow kind="tv" tmdbId={info?.tmdbId || art?.tmdbId} />
         </div>
         {info && (
           <div className="seasons" data-focus-group="seasons" data-focus-trap="up,down">

@@ -26,6 +26,7 @@ import { Settings } from './views/Settings.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
 import { MovieDetail } from './views/MovieDetail.jsx';
+import { PersonPage } from './components/People.jsx';
 import { SeriesDetail } from './views/SeriesDetail.jsx';
 
 const OsdApp = lazy(() => import('./osd/OsdApp.jsx'));
@@ -471,6 +472,7 @@ function Shell() {
       </main>
       {detail?.kind === 'movie' && <MovieDetail item={detail.item} />}
       {detail?.kind === 'series' && <SeriesDetail item={detail.item} />}
+      {detail?.kind === 'person' && <PersonPage key={detail.person.id} person={detail.person} back={detail.back} />}
     </div>
   );
 }

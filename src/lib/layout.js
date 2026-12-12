@@ -172,6 +172,8 @@ export function moviesLayout({ lists = {}, cw = [], mood, uhd = [], now = Date.n
   if (uhd.length) rows.push(row('uhd', '4K Ultra HD Movies', 'poster', unique(uhd)));
   if (mood) rows.push(row('mood', mood.title, 'poster', unique(lists[`genre:${mood.genre}`])));
   rows.push(row('gems', 'Hidden Gems', 'poster', unique(lists.gems)));
+  // Short on time: well-liked films of 70–100 minutes (discover.js "short").
+  if (lists.short?.length) rows.push(row('short', 'Under 100 Minutes', 'poster', unique(lists.short)));
   return { slides, rows };
 }
 
