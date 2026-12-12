@@ -11,6 +11,12 @@ import { Focusable } from '../components/Focusable.jsx';
 
 const memory = { q: '', chip: null };
 
+/** Start the Search page on `q` (Ask ONYX hands plain searches here). */
+export function searchFor(q) {
+  memory.q = String(q || '');
+  memory.chip = null;
+}
+
 /** Recent searches for this playlist and household profile. */
 function useRecentSearches() {
   const profileId = useStore((s) => s.profileId);

@@ -17,7 +17,7 @@ import { createSyncTracker } from '../../electron/sync.js';
 import * as discover from '../../electron/discover.js';
 import { holeFor, videoMargins } from '../../electron/pip.js';
 import { readHardware } from './hardware.js';
-import { createPhoneForms } from '../../electron/phonelogin.js';
+import { createPhoneForms, PHONE_EVENTS } from '../../electron/phonelogin.js';
 
 const N = window.OnyxNative;
 
@@ -75,7 +75,7 @@ const phoneForms = createPhoneForms();
 window.__onyxPhone = (id, method, path, body) => {
   const r = phoneForms.respond({ method, path, body });
   N.phoneReply(id, r.code, r.html);
-  if (r.fields) sendMain(r.kind === 'keys' ? 'phonelink:keys' : 'phonelogin:submit', r.fields);
+  if (r.fields) sendMain(PHONE_EVENTS[r.kind] || 'phonelogin:submit', r.fields);
 };
 
 // Remote buttons the page never gets as keys (native side): to the player overlay
@@ -206,6 +206,7 @@ const handlers = {
   'epg:range': ({ profileId, epgId, from, limit }) => catalog.epgRange(profileId, epgId, from, limit),
   'epg:grid': ({ profileId, ids, from, to }) => catalog.epgGrid(profileId, ids, from, to),
   'epg:short': ({ profileId, streamId }) => catalog.shortEpg(profileId, streamId),
+  'epg:search': ({ profileId, ...q }) => catalog.epgSearch(profileId, q),
   'vod:info': ({ profileId, item }) => catalog.vodInfo(profileId, item),
   'series:info': ({ profileId, item }) => catalog.seriesInfo(profileId, item),
   'cache:clear': async ({ profileId }) => {
@@ -224,6 +225,14 @@ const handlers = {
   'ai:testKey': (key) => ai.testAiKey(key),
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
+  'ai:ask': (q) => ai.ask(q),
+  // Asked during playback for something the player can't do itself (OsdApp): stop
+  // and show it in the menus.
+  'ask:show': async (p) => {
+    await player.stop({ reason: 'user' });
+    sendMain('ask:show', p);
+    return true;
+  },
   'ai:recommend': (q) => ai.recommend(q),
   'discover:lists': ({ kind, names }) => discover.getLists(kind, names),
   'discover:recs': ({ item }) => discover.getRecommendations(item),

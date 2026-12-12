@@ -16,6 +16,9 @@ const MAX_BODY = 8 * 1024;
  * proto tcp`). ONYX_PHONE_PORT overrides; 0 = any free port. If it's taken, any free one.
  */
 export const PHONE_PORT = 47100;
+
+/** What each phone form becomes on the TV (sent to the menus page). */
+export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask' };
 export function phonePort(env = process.env) {
   const n = Number.parseInt(env.ONYX_PHONE_PORT ?? '', 10);
   return Number.isInteger(n) && n >= 0 && n < 65536 ? n : PHONE_PORT;
@@ -73,6 +76,12 @@ export function parseKeys(body) {
   return { fields: f };
 }
 
+/** Ask ONYX from the phone: one request (typed, or dictated with the keyboard's mic). */
+export function parseAsk(body) {
+  const q = (new URLSearchParams(body).get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return q ? { fields: { q } } : { error: 'Type or say what you’d like to watch.' };
+}
+
 const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ONYX · Add playlist</title>
 <style>
@@ -102,6 +111,14 @@ const KINDS = {
     parse: parseKeys,
     done: 'The TV is checking the keys now.',
   },
+  ask: {
+    intro: 'Ask ONYX. Type, or tap the microphone on your keyboard and speak: “put on BBC One”, “a funny film under 90 minutes”, “what football’s on tonight?”',
+    fields: `<label for="q">What would you like to watch?</label><input id="q" name="q" placeholder="Something like Heat but newer" autocomplete="off" enterkeyhint="send" autofocus>`,
+    parse: parseAsk,
+    done: 'Look at the TV. Ask again any time:',
+    keep: true, // the page stays usable: ask as often as you like
+    button: 'Ask',
+  },
 };
 
 const FORM = (kind, error = '') =>
@@ -109,9 +126,12 @@ const FORM = (kind, error = '') =>
 ${error ? `<p class="err">${error}</p>` : ''}
 <form method="post" autocomplete="off">
 ${KINDS[kind].fields}
-<button type="submit">Send to TV</button></form>`);
+<button type="submit">${KINDS[kind].button || 'Send to TV'}</button></form>`);
 
-const DONE = (kind) => page(`<p class="ok">Sent ✓</p><p>${KINDS[kind].done}</p>`);
+const DONE = (kind) =>
+  KINDS[kind].keep
+    ? FORM(kind).replace('<p>', `<p class="ok">Sent ✓</p><p>${KINDS[kind].done}</p><p>`)
+    : page(`<p class="ok">Sent ✓</p><p>${KINDS[kind].done}</p>`);
 const EXPIRED = () => page('<p>This link has expired. Scan the code on the TV again.</p>');
 
 /**
@@ -144,7 +164,7 @@ export function createPhoneForms() {
       const kind = st.kind;
       const r = KINDS[kind].parse(body);
       if (r.error) return { code: 400, html: FORM(kind, r.error) };
-      st.token = crypto.randomBytes(12).toString('hex'); // one use per code
+      if (!KINDS[kind].keep) st.token = crypto.randomBytes(12).toString('hex'); // one use per code
       return { code: 200, html: DONE(kind), fields: r.fields, kind };
     },
   };
@@ -152,7 +172,7 @@ export function createPhoneForms() {
 
 /**
  * createPhoneLogin({ onSubmit(fields, url, kind), address? }) →
- * { start({kind}) → {url}|{error}, stop() }. kind: 'playlist' (default) | 'keys'.
+ * { start({kind}) → {url}|{error}, stop() }. kind: 'playlist' (default) | 'keys' | 'ask'.
  */
 export function createPhoneLogin({ onSubmit, address = lanAddress, host = '0.0.0.0', port: wantPort = phonePort(), firewall = firewallOn }) {
   let server = null;

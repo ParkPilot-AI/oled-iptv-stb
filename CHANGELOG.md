@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.10.0
+
+- **Ask ONYX: say what you want.** Use Ask ONYX in the side menu, or the remote's Search / voice key on Android. For example:
+  - "Put on BBC One"
+  - "Carry on with Severance"
+  - "Something like Heat but newer"
+  - "A funny film under 90 minutes"
+  - "What football's on tonight?"
+  - "Films on after 9"
+
+  Claude works out what you mean. ONYX then changes channel, opens or resumes the title, shows picks from your playlist (with a reason for each), or lists matching programmes from the TV guide. Choosing a programme that's on now tunes to it.
+  - **Where you can speak:** on Shield and Google TV, ONYX listens through the remote's microphone using Android's speech recogniser. On Fire TV (whose mic belongs to Alexa), the box and desktops, scan the code and speak with your phone keyboard's microphone; that page stays open for more requests. You can also type on the TV.
+  - **While watching:** "subtitles on", "back 30 seconds", "next episode", "switch audio", "sleep in 30 minutes" and "put on Sky News" work without leaving the player. Anything else opens in the menus.
+  - **Without an AI key,** what you say becomes a normal search.
+  - It only ever offers things your provider carries.
+
 ## 2.9.0
 
 - **Skip Intro and Skip Recap.** During a series episode's intro or "previously on…", a button appears: OK skips it, and ▲ skips that series' intros automatically from then on. You can also switch that per series in the player's ≡ menu.

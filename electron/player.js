@@ -805,6 +805,54 @@ export class Player {
         this._broadcast(true);
         return { message: this.state.autoSkip ? `Intros skipped for ${it.seriesName || 'this series'}` : 'Intros no longer skipped' };
       }
+      case 'voice': {
+        // Ask ONYX while watching (aiText.js parseAskReply "player" commands).
+        const secs = cmd.seconds || 30;
+        const tracks = this.state.tracks || { sub: [] };
+        switch (cmd.command) {
+          case 'subs_on': {
+            const want = String(s.settings.subLang || 'en').toLowerCase();
+            const t =
+              tracks.sub.find((x) =>
+                String(x.lang || '')
+                  .toLowerCase()
+                  .startsWith(want.slice(0, 2))
+              ) || tracks.sub[0];
+            if (!t) return { message: 'No subtitles for this programme' };
+            await mpv.set('sid', t.id);
+            return { message: `Subtitles on${t.lang ? ` (${t.lang.toUpperCase()})` : ''}` };
+          }
+          case 'subs_off':
+            await mpv.set('sid', 'no');
+            return { message: 'Subtitles off' };
+          case 'audio_next':
+            return this.command({ type: 'cycle-audio' });
+          case 'pause':
+            await mpv.set('pause', true);
+            return { message: 'Paused' };
+          case 'play':
+            await mpv.set('pause', false);
+            return { message: 'Playing' };
+          case 'back':
+          case 'forward':
+            if (this.state.kind === 'live') return { message: 'Can’t skip in live TV' };
+            await mpv.command('seek', cmd.command === 'back' ? -secs : secs, 'relative+exact');
+            return { message: `${cmd.command === 'back' ? 'Back' : 'Forward'} ${secs} seconds` };
+          case 'restart':
+            if (this.state.kind === 'live') return { message: 'Can’t restart live TV' };
+            await mpv.command('seek', 0, 'absolute');
+            return { message: 'From the start' };
+          case 'next_episode':
+            return this.state.next ? this.command({ type: 'play-next' }).then(() => ({ message: 'Next episode' })) : { message: 'No next episode' };
+          case 'stop':
+            await this.stop({ reason: 'user' });
+            return { message: 'Stopped' };
+          case 'sleep':
+            return this.command({ type: 'sleep-timer', minutes: cmd.minutes || 30 });
+          default:
+            return { message: 'Not sure what to do' };
+        }
+      }
       case 'sleep-timer': {
         const t = this._setSleep(cmd.minutes);
         return {

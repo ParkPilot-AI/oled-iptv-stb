@@ -13,6 +13,7 @@ import { usePixelShift } from '../components/Modal.jsx';
 import { useLiveNav, SurfBanner, GlassGuide } from './LiveNav.jsx';
 import { LiveBanner, VodBar, LoadingCard, StreamMeta } from './Bars.jsx';
 import { streamHealth } from '../lib/streamhealth.js';
+import { findChannel, playingContext, localIso } from '../lib/askmatch.js';
 import { startGamepadNav } from '../lib/gamepad.js';
 import { upNextShown, UP_NEXT_COUNTDOWN, activeSegment, SLEEP_CHOICES } from '../lib/upnext.js';
 import './osd.css';
@@ -177,6 +178,36 @@ export default function OsdApp() {
     if (noticeAt && Date.now() - noticeAt < 5000) flash(stRef.current?.notice?.text || '', 2500);
   }, [noticeAt, flash]);
 
+  // Ask ONYX while watching: the player does player things and channel changes;
+  // anything else stops playback and opens in the menus (ask:show).
+  const askInPlayer = useCallback(
+    async (text) => {
+      const s = stRef.current;
+      flash(`“${text}”…`, 3000);
+      const r = await api.invoke('ai:ask', { query: text, context: { now: localIso(), playing: playingContext(s) } }).catch(() => null);
+      if (!r) return flash('Ask ONYX isn’t available right now');
+      if (r.intent === 'player') {
+        const m = await cmd({ type: 'voice', command: r.command, seconds: r.seconds, minutes: r.minutes });
+        return flash(m?.message || 'Done');
+      }
+      if (r.intent === 'unknown') return flash(r.say, 4000);
+      if (r.intent === 'channel' && s?.kind === 'live') {
+        const list = await api.invoke('player:playlist').catch(() => []);
+        const ch = findChannel(r.channel, list);
+        if (ch) return cmd({ type: 'jump', index: list.indexOf(ch) });
+      }
+      api.invoke('ask:show', { query: text, result: r }).catch(() => {});
+    },
+    [flash]
+  );
+  useEffect(
+    () =>
+      api.on('voice:result', (r) => {
+        if (!r?.cancelled && r?.text) askInPlayer(r.text);
+      }),
+    [askInPlayer]
+  );
+
   // New item → show banner, fetch EPG.
   const itemKey = st ? `${st.item.kind}:${st.item.id}` : '';
   useEffect(() => {
@@ -238,6 +269,12 @@ export default function OsdApp() {
       }
       if (saver) {
         setSaver(false);
+        return;
+      }
+      if (action === 'ask') {
+        if (window.OnyxNative?.listen?.()) flash('Listening…', 4000);
+        else flash('Ask ONYX: use the phone page (Ask ONYX in the menu)', 4000);
+        e.preventDefault?.();
         return;
       }
       // Skip Intro / Skip Recap button: OK skips, ▲ skips this series' intros from now on.

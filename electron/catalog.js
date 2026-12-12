@@ -245,6 +245,28 @@ export function epgGrid(pid, epgIds, from, to) {
   return out;
 }
 
+/**
+ * Ask ONYX "what's on": programmes whose title or description has any of `keywords`,
+ * overlapping [from, to] (default: now → +12 h), soonest first. → [{ epgId, start, stop, title, desc }]
+ */
+export function epgSearch(pid, { keywords = [], from = Date.now(), to = null, limit = 40 } = {}) {
+  const idx = memEpg.get(pid)?.index;
+  if (!idx) return [];
+  const words = keywords.map((k) => String(k).toLowerCase().trim()).filter(Boolean);
+  const end = to || from + 12 * 3600e3;
+  const out = [];
+  for (const [epgId, list] of Object.entries(idx)) {
+    for (const p of list) {
+      if (p[1] <= from || p[0] >= end) continue;
+      const text = `${p[2] || ''} ${p[3] || ''}`.toLowerCase();
+      if (words.length && !words.some((w) => text.includes(w))) continue;
+      out.push({ epgId, start: p[0], stop: p[1], title: p[2], desc: p[3] });
+    }
+  }
+  out.sort((a, b) => a.start - b.start);
+  return out.slice(0, limit);
+}
+
 export async function shortEpg(pid, streamId, limit = 6) {
   const creds = await getCredentials(pid);
   const data = await fetchJson(apiUrl(creds, 'get_short_epg', { stream_id: streamId, limit }), {
