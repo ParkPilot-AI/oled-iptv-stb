@@ -98,17 +98,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-v${{ steps.apk.outputs.version }}"
-          notes="ONYX for Android TV (NVIDIA Shield). Install: on the Shield, open the Downloader app and enter this page's address, or sideload the APK."
+          # The release page is the app's description for anyone installing it (android/RELEASE_NOTES.md).
+          notes=android/RELEASE_NOTES.md
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${{ steps.apk.outputs.file }}" --clobber
           else
-            gh release create "$tag" "${{ steps.apk.outputs.file }}" --title "ONYX for Android TV ${{ steps.apk.outputs.version }}" --notes "$notes" --latest=false
+            gh release create "$tag" "${{ steps.apk.outputs.file }}" --title "ONYX for Android TV ${{ steps.apk.outputs.version }}" --notes-file "$notes" --latest=false
           fi
           # A fixed address for the Shield's Downloader app: …/releases/download/android/ONYX.apk
           cp "${{ steps.apk.outputs.file }}" out/ONYX.apk
           if gh release view android >/dev/null 2>&1; then
             gh release upload android out/ONYX.apk --clobber
-            gh release edit android --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --latest=false
+            gh release edit android --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --notes-file "$notes" --latest=false
           else
-            gh release create android out/ONYX.apk --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --notes "$notes Always the newest build." --latest=false
+            gh release create android out/ONYX.apk --title "ONYX for Android TV (newest: ${{ steps.apk.outputs.version }})" --notes-file "$notes" --latest=false
           fi
