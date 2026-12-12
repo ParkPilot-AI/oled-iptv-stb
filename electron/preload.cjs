@@ -89,6 +89,10 @@ const EVENTS = new Set([
   'player:window',
   'phonelogin:submit',
   'phonelink:keys', // API keys pasted on a phone (Settings → Library)
+  // Android-only (FastZap.kt → overlay), listened for on every platform: must be allowed
+  // here or api.on() throws and the overlay goes blank on the box and desktops.
+  'osd:fastzap',
+  'osd:digits',
   'sync:status',
   'power:sleeping',
   'storage:changed',
