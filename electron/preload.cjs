@@ -55,6 +55,8 @@ const INVOKE = new Set([
   'discover:recs',
   'discover:details',
   'ai:ask', // Ask ONYX
+  'reminder:osd',
+  'reminder:watch',
   'ai:recap', // Catch me up, What is this
   'discover:credits',
   'discover:person',
@@ -101,6 +103,8 @@ const EVENTS = new Set([
   'voice:result', // Android speech recogniser (not sent on desktop; harmless)
   // Android-only (FastZap.kt → overlay), listened for on every platform: must be allowed
   // here or api.on() throws and the overlay goes blank on the box and desktops.
+  'osd:reminder', // a programme you set a reminder for is starting
+  'reminder:watch',
   'osd:fastzap',
   'osd:digits',
   'sync:status',

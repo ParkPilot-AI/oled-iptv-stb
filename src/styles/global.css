@@ -3001,3 +3001,27 @@ body:focus,
   line-height: 1.55;
   margin: 1rem 0 1.6rem;
 }
+
+/* ---------- reminders ---------- */
+.prog-bell {
+  font-size: 0.9em;
+}
+.ask-remind {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+.reminder-head {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  margin-bottom: 1.6rem;
+}
+.reminder-head h2 {
+  margin: 0.2rem 0 0;
+}
+.reminder-logo {
+  width: 7rem;
+  height: 4.5rem;
+  flex: none;
+}

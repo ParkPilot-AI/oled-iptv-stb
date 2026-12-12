@@ -14,6 +14,7 @@ import { useLiveNav, SurfBanner, GlassGuide } from './LiveNav.jsx';
 import { LiveBanner, VodBar, LoadingCard, StreamMeta } from './Bars.jsx';
 import { streamHealth } from '../lib/streamhealth.js';
 import { findChannel, playingContext, localIso } from '../lib/askmatch.js';
+import { channelForReminder } from '../lib/remindmatch.js';
 import { startGamepadNav } from '../lib/gamepad.js';
 import { upNextShown, UP_NEXT_COUNTDOWN, activeSegment, SLEEP_CHOICES } from '../lib/upnext.js';
 import './osd.css';
@@ -99,6 +100,9 @@ export default function OsdApp() {
   const [recap, setRecap] = useState(null); // { title, season, episode, kind, label, text }
   const recapRef = useRef(null);
   recapRef.current = recap;
+  const [reminder, setReminder] = useState(null); // a reminder banner: { title, channelName, start, … }
+  const reminderRef = useRef(null);
+  reminderRef.current = reminder;
   const [upNextOff, setUpNextOff] = useState(''); // episode key whose card was dismissed
   const [now, setNow] = useState(Date.now());
   const rootRef = useRef(null);
@@ -160,6 +164,25 @@ export default function OsdApp() {
     setVisible(true);
     clearTimeout(hideT.current);
     hideT.current = setTimeout(() => setVisible(false), (stRef.current?.osdTimeoutSec || 4) * 1000);
+  }, []);
+
+  // A programme you set a reminder for is starting: banner for 30 s, OK switches.
+  useEffect(
+    () =>
+      api.on('osd:reminder', (r) => {
+        setReminder(r);
+        setTimeout(() => setReminder((cur) => (cur === r ? null : cur)), 30000);
+      }),
+    []
+  );
+  const watchReminder = useCallback(async (r) => {
+    setReminder(null);
+    if (stRef.current?.kind === 'live') {
+      const list = await api.invoke('player:playlist').catch(() => []);
+      const ch = channelForReminder(r, list);
+      if (ch) return cmd({ type: 'jump', index: list.indexOf(ch) });
+    }
+    api.invoke('reminder:watch', r).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -274,6 +297,13 @@ export default function OsdApp() {
       }
       if (saver) {
         setSaver(false);
+        return;
+      }
+      // Reminder banner: OK watches, Back dismisses.
+      if (reminderRef.current && (action === 'enter' || action === 'back')) {
+        if (action === 'enter') watchReminder(reminderRef.current);
+        else setReminder(null);
+        e.preventDefault?.();
         return;
       }
       // "Catch me up" panel: OK / Back / ≡ close it.
@@ -456,7 +486,7 @@ export default function OsdApp() {
       }
       e.preventDefault?.();
     },
-    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt, favOn, seekBy]
+    [saver, digits, visible, showInfo, poke, flash, toggleFav, upNextOff, menuAt, favOn, seekBy, watchReminder]
   );
 
   // Controller buttons arrive as key events (A = OK, B = Back, D-pad = arrows).
@@ -531,6 +561,14 @@ export default function OsdApp() {
       {digits && <ChannelBadge digits={digits} playlist={liveNav.playlist} />}
       {note && <div className="osd-note">{note}</div>}
       {showInfo && <StreamInfo st={st} />}
+      {reminder && (
+        <div className="osd-reminder">
+          <span className="osd-reminder-tag">⏰ Starting now</span>
+          <b>{reminder.title}</b>
+          <span className="muted">{reminder.channelName}</span>
+          <span className="osd-skip-hint">OK watch · Back dismiss</span>
+        </div>
+      )}
       {recap && (
         <div className="osd-recap">
           <h3>

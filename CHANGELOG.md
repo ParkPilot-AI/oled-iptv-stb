@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12.0
+
+- **Programme reminders.**
+  - **Setting one:** in the TV guide, press OK on a programme that hasn't started yet. A ⏰ marks it, and OK again forgets it. Ask ONYX's "what's on" list works the same way.
+  - **When it's about to start:** a "Starting now" prompt appears in the menus, or a banner over what you're watching. OK switches to the channel.
+- **Sport reminders.** Add your teams in Settings → General → Sport reminders (e.g. "Arsenal, England rugby"). ONYX finds their matches in the TV guide for the next 36 hours and reminds you before kick-off. Only listings that look like sport count, so "Made in Chelsea" doesn't remind a Chelsea fan.
+- **New episodes.** When your provider adds episodes to a series you watch, it's checked against the series' episode list, so a changed poster doesn't count. Home then gets a "New Episodes" row ("New: S2E5"), and you see a one-off notice.
+- Rows that explain themselves now say why under the poster: New Episodes, and Complete the Collection ("Next in …").
+
 ## 2.11.0
 
 - **Cast & crew.** Film and series pages list the cast (with character names) and key crew: director, writers and creators. Choose a person to see their page: a photo, a short biography, and every film and series of theirs that's in your playlist, with their role.

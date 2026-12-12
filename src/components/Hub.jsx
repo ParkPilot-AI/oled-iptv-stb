@@ -162,6 +162,10 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
         </div>
       );
     }
+    // Rows that say why (New Episodes "New: S2E5", Complete the Collection) show it under the poster.
+    if (row.reasons && it.reason) {
+      return <PosterCard key={`${it.kind}${it.id}`} item={it} subtitle={it.reason} caption onFocus={h} onSelect={() => openItem(it)} autoFocus={auto} />;
+    }
     return <PosterCard key={`${it.kind}${it.id}`} item={it} onFocus={h} onSelect={() => openItem(it)} autoFocus={auto} />;
   };
 

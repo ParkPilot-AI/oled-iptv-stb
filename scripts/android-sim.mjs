@@ -315,6 +315,15 @@ try {
     return !document.querySelector('.osd-skip');
   }, states.at(-1));
   assert.equal(skipGone, true, 'Skip button gone outside an intro');
+  // A reminder starting while watching: a banner over the picture.
+  const bannerText = await osd.evaluate(async () => {
+    window.__onyxEmit('osd:reminder', { epgId: 'x', title: 'Match of the Day', channelName: 'UK: Channel 3', start: Date.now(), stop: Date.now() + 3600e3 });
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    return document.querySelector('.osd-reminder')?.innerText || '';
+  });
+  assert.match(bannerText, /Starting now[\s\S]*Match of the Day/);
+  await shot(osd, '2e-osd-reminder');
+  await osd.keyboard.press('Escape');
   // An audio track picked in the player is picked again on the next channel.
   await osd.evaluate(() => window.iptv.invoke('player:command', { type: 'set-audio', id: 2 }));
   await main.waitForTimeout(200);

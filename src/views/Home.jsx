@@ -9,6 +9,7 @@ import { Hub } from '../components/Hub.jsx';
 import { focusFirst } from '../nav/spatial.js';
 import { useDiscover, useBecauseYouWatched, usePickedForYou } from '../lib/discover.js';
 import { useCompleteCollections } from '../lib/collections.js';
+import { useNewEpisodes } from '../lib/newepisodes.js';
 import { homeLayout } from '../lib/layout.js';
 
 const HOME_LISTS = ['trending', 'trending_day', 'popular', 'top_rated'];
@@ -33,6 +34,7 @@ export function Home() {
   const byw = useBecauseYouWatched(1);
   const picks = usePickedForYou();
   const nextParts = useCompleteCollections();
+  const newEps = useNewEpisodes();
 
   const cw = useMemo(() => continueWatching(progress).slice(0, N), [progress]);
 
@@ -56,9 +58,11 @@ export function Home() {
     });
     // Next parts of film series you've started (TMDB collections).
     if (nextParts.length)
-      f.rows.splice(Math.min(3, f.rows.length), 0, { key: 'collections', title: 'Complete the Collection', type: 'poster', items: nextParts });
+      f.rows.splice(Math.min(3, f.rows.length), 0, { key: 'collections', title: 'Complete the Collection', type: 'poster', items: nextParts, reasons: true });
+    // New episodes of series you watch (lib/newepisodes.js): near the top.
+    if (newEps.length) f.rows.splice(Math.min(1, f.rows.length), 0, { key: 'new-eps', title: 'New Episodes', type: 'poster', items: newEps, reasons: true });
     return f;
-  }, [catalog, progress, cw, movies, shows, byw, picks, favs.live, nextParts]);
+  }, [catalog, progress, cw, movies, shows, byw, picks, favs.live, nextParts, newEps]);
 
   const rows = useMemo(() => {
     const cwRow = (title, list) => ({ key: `cw-${title}`, title, type: 'cw', items: list });

@@ -18,6 +18,7 @@ import { focusEl, focusGroup } from '../nav/spatial.js';
 import { clock, progressPct, humanDuration } from '../lib/format.js';
 import { localeCountry, orderCats } from '../lib/region.js';
 import { warmLogos } from '../lib/logowarm.js';
+import { toggleReminder, isReminded } from '../lib/reminders.js';
 
 const WINDOW = 2 * 3600e3; // visible time span
 const MAX_AHEAD = 34 * 3600e3; // how far right the window may scroll
@@ -302,7 +303,8 @@ export function LiveTV() {
               }
               setCursor((c) => (p.start <= c && p.stop > c ? c : Math.max(p.start, ws)));
             }}
-            onSelect={() => openItem(ch, channels)}
+            // OK on a programme that hasn't started: remind me (again: forget it); otherwise watch.
+            onSelect={(p) => (p && !p.placeholder && p.start > Date.now() ? toggleReminder(p, ch) : openItem(ch, channels))}
           />
         ))}
         {nowPct >= 0 && nowPct <= 100 && <div className="guide-now" style={{ '--now': nowPct / 100, height: `${shown.length * ROW_REM}rem` }} />}
@@ -313,6 +315,7 @@ export function LiveTV() {
 
 const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart, progs, ws, winEnd, now, onFocusProg, onSelect }) {
   const fav = useStore((s) => isFavorite(s.favorites, ch));
+  const reminders = useStore((s) => s.reminders);
   const span = winEnd - ws;
   return (
     <div className={`guide-row ${focusedRow ? 'is-focused' : ''}`}>
@@ -338,9 +341,16 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
                 favItem={ch}
                 autoFocus={p.start === focusedStart}
                 onFocus={() => onFocusProg(p)}
-                onSelect={onSelect}
+                onSelect={() => onSelect(p)}
               >
-                <span className="prog-title">{p.title}</span>
+                <span className="prog-title">
+                  {!p.placeholder && p.start > now && isReminded(reminders, ch.epg, p.start) && (
+                    <span className="prog-bell" title="Reminder set">
+                      ⏰{' '}
+                    </span>
+                  )}
+                  {p.title}
+                </span>
                 {!p.placeholder && (
                   <span className="prog-time">
                     {clock(p.start)} – {clock(p.stop)}
