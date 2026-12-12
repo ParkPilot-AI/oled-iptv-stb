@@ -14,7 +14,7 @@ import { useLiveNav, SurfBanner, GlassGuide } from './LiveNav.jsx';
 import { LiveBanner, VodBar, LoadingCard, StreamMeta } from './Bars.jsx';
 import { streamHealth } from '../lib/streamhealth.js';
 import { startGamepadNav } from '../lib/gamepad.js';
-import { upNextShown, UP_NEXT_COUNTDOWN } from '../lib/upnext.js';
+import { upNextShown, UP_NEXT_COUNTDOWN, activeSegment, SLEEP_CHOICES } from '../lib/upnext.js';
 import './osd.css';
 
 const cmd = (c) => api.invoke('player:command', c).catch(() => {});
@@ -171,6 +171,12 @@ export default function OsdApp() {
     noteT.current = setTimeout(() => setNote(null), ms);
   }, []);
 
+  // One-off messages from the player ("Skipped intro").
+  const noticeAt = st?.notice?.at;
+  useEffect(() => {
+    if (noticeAt && Date.now() - noticeAt < 5000) flash(stRef.current?.notice?.text || '', 2500);
+  }, [noticeAt, flash]);
+
   // New item → show banner, fetch EPG.
   const itemKey = st ? `${st.item.kind}:${st.item.id}` : '';
   useEffect(() => {
@@ -234,6 +240,14 @@ export default function OsdApp() {
         setSaver(false);
         return;
       }
+      // Skip Intro / Skip Recap button: OK skips, ▲ skips this series' intros from now on.
+      const seg = menuAt == null && !navRef.current.active && !s.autoSkip ? activeSegment(s.segments, s.pos) : null;
+      if (seg && (action === 'enter' || action === 'up')) {
+        cmd({ type: 'skip-segment', segment: seg });
+        if (action === 'up') cmd({ type: 'auto-skip', on: true }).then((x) => x?.message && flash(x.message, 3000));
+        e.preventDefault?.();
+        return;
+      }
       // Audio & subtitles menu: ▲▼ choose, OK picks, Back / ≡ close.
       if (menuAt != null) {
         const rows = menuRows(s, favOn);
@@ -241,6 +255,8 @@ export default function OsdApp() {
         else if (action === 'enter') {
           const r = rows[menuAt];
           if (r?.type === 'fav') toggleFav().then((on) => on != null && setFavOn(on));
+          else if (r?.type === 'sleep') cmd({ type: 'sleep-timer', minutes: r.id }).then((x) => flash(x?.message || 'Sleep timer set'));
+          else if (r?.type === 'skip') cmd({ type: 'auto-skip', on: !s.autoSkip }).then((x) => flash(x?.message || 'Changed'));
           else if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
         } else if (action === 'back' || action === 'menu') setMenuAt(null);
         e.preventDefault?.();
@@ -465,6 +481,8 @@ export default function OsdApp() {
       {liveNav.surf != null && <SurfBanner nav={liveNav} current={it} />}
       {liveNav.guide != null && <GlassGuide nav={liveNav} currentIndex={st.index} />}
       {upNextShown(st, upNextOff) && <UpNextCard st={st} onTimeout={() => cmd({ type: 'play-next' })} />}
+      {!st.autoSkip && menuAt == null && !liveNav.active && activeSegment(st.segments, st.pos) && <SkipButton segment={activeSegment(st.segments, st.pos)} />}
+      {st.sleep?.at && st.sleep.at - now < 60000 && <SleepWarning at={st.sleep.at} />}
       {showBar && !liveNav.active && (st.kind === 'live' ? <LiveBanner st={st} epg={epg} now={now} /> : <VodBar st={st} previewPos={seekPreview} />)}
       {showBar && !liveNav.active && st.started && <StreamMeta st={st} />}
       {st.paused && !visible && (
@@ -474,6 +492,24 @@ export default function OsdApp() {
       )}
     </div>
   );
+}
+
+function SkipButton({ segment }) {
+  return (
+    <div className="osd-skip">
+      <span className="osd-skip-btn">{segment === 'recap' ? 'Skip Recap' : 'Skip Intro'}</span>
+      <span className="osd-skip-hint">OK · ▲ always skip for this series</span>
+    </div>
+  );
+}
+
+function SleepWarning({ at }) {
+  const [left, setLeft] = useState(Math.max(0, Math.round((at - Date.now()) / 1000)));
+  useEffect(() => {
+    const t = setInterval(() => setLeft(Math.max(0, Math.round((at - Date.now()) / 1000))), 1000);
+    return () => clearInterval(t);
+  }, [at]);
+  return <div className="osd-sleepwarn">Sleep timer: turning off in {left} s · ≡ to change</div>;
 }
 
 /** Rows of the audio & subtitles menu: audio tracks, then "Off" and the subtitle tracks. */
@@ -505,10 +541,18 @@ function menuRows(st, favOn) {
           },
         ]
       : [];
-  return [...fav, ...trackRows(st)];
+  const skip =
+    st?.kind === 'episode'
+      ? [{ type: 'skip', id: 'skip', label: `Skip intros automatically${st.item?.seriesName ? ` (${st.item.seriesName})` : ''}`, selected: !!st.autoSkip }]
+      : [];
+  const cur = st?.sleep ? (st.sleep.end ? 'end' : null) : 0;
+  const sleepLeft = st?.sleep?.at ? Math.max(1, Math.round((st.sleep.at - Date.now()) / 60000)) : null;
+  const sleep = st?.kind === 'trailer' ? [] : SLEEP_CHOICES.map((c) => ({ type: 'sleep', id: c.minutes, label: c.label, selected: c.minutes === cur }));
+  if (sleepLeft) sleep[0] = { ...sleep[0], label: `Off (${sleepLeft} min left)` };
+  return [...fav, ...trackRows(st), ...skip, ...sleep];
 }
 
-const MENU_HEADS = { fav: 'Favourites', audio: 'Audio', sub: 'Subtitles' };
+const MENU_HEADS = { fav: 'Favourites', audio: 'Audio', sub: 'Subtitles', skip: 'Intros', sleep: 'Sleep timer' };
 
 function TrackMenu({ rows, at }) {
   let last = null;

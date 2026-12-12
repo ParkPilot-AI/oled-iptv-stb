@@ -796,6 +796,9 @@ const handlers = {
   'player:playlist': () => player.session?.items ?? [],
 };
 
+// Sleep timer (player ≡ menu) ends with the app's own Sleep.
+player.ui.sleep = () => handlers['system:sleep']();
+
 for (const [channel, fn] of Object.entries(handlers)) {
   ipcMain.handle(channel, async (_e, arg) => {
     try {

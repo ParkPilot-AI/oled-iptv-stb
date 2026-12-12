@@ -290,6 +290,28 @@ try {
   assert.match(await osd.evaluate(() => document.querySelector('.osd-loading')?.innerText || ''), /Channel 2[\s\S]*Connecting…/);
   await shot(osd, '2c-osd-loading');
   await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, reconnect: null, buffering: false }), states.at(-1));
+  // Skip Intro: an episode inside its intro shows the button. (Read in the same task as
+  // the state is sent, before the real player's next broadcast replaces it.)
+  const skipText = await osd.evaluate(async (st) => {
+    window.__onyxEmit('player:state', {
+      ...st,
+      kind: 'episode',
+      item: { kind: 'episode', id: 1, seriesId: 5, seriesName: 'Metro Chronicles', season: 1, episode: 1, name: 'Pilot' },
+      segments: { intro: { start: 10, end: 70 }, recap: null, credits: null },
+      autoSkip: false,
+      pos: 20,
+      dur: 3000,
+      reconnect: null,
+      buffering: false,
+    });
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    return document.querySelector('.osd-skip')?.innerText || document.body.innerText;
+  }, states.at(-1));
+  assert.match(skipText, /Skip Intro/);
+  await shot(osd, '2d-osd-skip-intro');
+  await osd.evaluate((st) => window.__onyxEmit('player:state', { ...st, reconnect: null, buffering: false }), states.at(-1));
+  await osd.waitForTimeout(100);
+  assert.equal(await osd.evaluate(() => !!document.querySelector('.osd-skip')), false);
   // An audio track picked in the player is picked again on the next channel.
   await osd.evaluate(() => window.iptv.invoke('player:command', { type: 'set-audio', id: 2 }));
   await main.waitForTimeout(200);

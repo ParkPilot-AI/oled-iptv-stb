@@ -284,6 +284,9 @@ const handlers = {
   'trailer:play': unsupported,
 };
 
+// Sleep timer (player ≡ menu) ends with the app's own Sleep.
+player.ui.sleep = () => handlers['system:sleep']();
+
 /** "2.10.0" > "2.9.3" */
 export function newerVersion(a, b) {
   const pa = String(a).split('.').map(Number);

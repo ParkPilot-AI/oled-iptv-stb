@@ -11,6 +11,7 @@ import { pickSubtitle, subStyleProps } from './subs.js';
 import { videoProps, audioProps } from './mpvprops.js';
 import { describeTrack, pickAudio } from './tracks.js';
 import { audioMemory, subMemory, pickRememberedAudio, pickRememberedSub, languageKey } from './trackmemory.js';
+import { getSegments, learnSkip, autoSkipFor, setAutoSkip, activeSegment } from './segments.js';
 import { channelIndexForNumber } from './channels.js';
 import { mpvStartArgs } from './trailers.js';
 import { getCredentials, getSettings, getDoc, setDoc, peekDoc, dataDir, readJson, writeJson } from './store.js';
@@ -57,6 +58,59 @@ export class Player {
     this.learned = null; // AI upscaling step-downs: { perfKey: rung }
     this.up = null; // this title's AI upscaling: { content, by, choice, samples, changedAt }
     this.trackMem = null; // audio/subtitles picked in the player: { key, audio, sub } (electron/trackmemory.js)
+    this.sleepTimer = null; // { at: ms | null, end: bool } — Sleep timer (player ≡ menu)
+    this.sleepCheck = null;
+  }
+
+  // ---------- Skip Intro / Recap (electron/segments.js) ----------
+  async _loadSegments() {
+    const st = this.state;
+    const item = st?.item;
+    if (item?.kind !== 'episode' || st.segLoading) return;
+    st.segLoading = true;
+    const [seg, auto] = await Promise.all([getSegments(item, st.dur || item.duration).catch(() => null), autoSkipFor(item.seriesId).catch(() => false)]);
+    if (this.state !== st) return; // moved on meanwhile
+    st.segments = seg;
+    st.autoSkip = auto;
+    this._broadcast(true);
+  }
+
+  _maybeAutoSkip() {
+    const st = this.state;
+    if (!st?.autoSkip || !st.segments || st.paused) return;
+    const k = activeSegment(st.segments, st.pos);
+    if (!k || st.skipped?.[k]) return;
+    st.skipped = { ...st.skipped, [k]: true };
+    st.notice = { text: k === 'recap' ? 'Skipped recap' : 'Skipped intro', at: Date.now() };
+    this.mpv?.command('seek', st.segments[k].end, 'absolute').catch(() => {});
+    this._broadcast(true);
+  }
+
+  // ---------- Sleep timer ----------
+  _setSleep(minutes) {
+    clearInterval(this.sleepCheck);
+    this.sleepCheck = null;
+    if (minutes === 'end') this.sleepTimer = { at: null, end: true };
+    else if (Number(minutes) > 0) this.sleepTimer = { at: Date.now() + Number(minutes) * 60e3, end: false };
+    else this.sleepTimer = null;
+    if (this.sleepTimer?.at) this.sleepCheck = setInterval(() => this._checkSleep(), 5000);
+    if (this.state) {
+      this.state.sleep = this.sleepTimer;
+      this._broadcast(true);
+    }
+    return this.sleepTimer;
+  }
+
+  _checkSleep() {
+    if (this.sleepTimer?.at && Date.now() >= this.sleepTimer.at) this._sleepNow();
+  }
+
+  async _sleepNow() {
+    this._setSleep(0);
+    this._saveProgress?.();
+    // The app's own Sleep (Settings → Power): stops playback, picture off where it can.
+    if (this.ui.sleep) await this.ui.sleep().catch(() => {});
+    else await this.stop({ reason: 'sleep' });
   }
 
   // ---------- remembered audio / subtitle picks ----------
@@ -416,6 +470,11 @@ export class Player {
       pipOnBack: s.settings.pipOnBack !== false,
       freeze, // last picture of the previous channel, shown until this one starts
       started: false, // first picture up (the overlay shows a loading card until then)
+      segments: undefined, // episodes: { intro, recap, credits } timings (Skip Intro), null if none
+      autoSkip: false, // skip intros/recaps of this series by itself
+      skipped: {},
+      notice: null, // { text, at }: a one-off message for the overlay ("Skipped intro")
+      sleep: this.sleepTimer, // Sleep timer
       reconnect: null, // { attempt, of } while the stream is being reconnected
       next: episodic(item) && s.items[s.index + 1] ? s.items[s.index + 1] : null,
       loadedAt: Date.now(),
@@ -455,10 +514,14 @@ export class Player {
           st.pos = v;
           if (v > 5) this.retries = 0;
           this._maybeSaveProgress();
+          this._maybeAutoSkip();
         }
         break;
       case 'duration':
-        if (typeof v === 'number') st.dur = v;
+        if (typeof v === 'number') {
+          st.dur = v;
+          if (v > 0 && st.kind === 'episode' && st.segments === undefined) this._loadSegments();
+        }
         break;
       case 'pause':
         st.paused = !!v;
@@ -598,6 +661,10 @@ export class Player {
     // Providers often just close the connection mid-film, which mpv reports as
     // end-of-file. Only treat it as finished near the real end; otherwise reconnect.
     const st = this.state;
+    if (this.sleepTimer?.end && st.dur > 0 && st.pos >= st.dur - 120) {
+      this._saveProgress();
+      return this._sleepNow();
+    }
     const nearEnd = st.dur > 0 ? st.pos >= st.dur * WATCHED_RATIO || st.dur - st.pos < 90 : false;
     if (!nearEnd) return this._onError('connection dropped');
     this._saveProgress({ watched: true });
@@ -717,8 +784,37 @@ export class Player {
       case 'toggle-pause':
         return mpv.command('cycle', 'pause');
       case 'seek':
-        if (this.state.kind !== 'live') return mpv.command('seek', cmd.seconds, 'relative+exact');
+        if (this.state.kind !== 'live') {
+          // A jump forward early in an episode is probably the intro: remember it.
+          if (this.state.kind === 'episode' && !this.state.segments?.intro) {
+            learnSkip(this.state.item, this.state.pos, cmd.seconds, this.state.dur).catch(() => {});
+          }
+          return mpv.command('seek', cmd.seconds, 'relative+exact');
+        }
         return;
+      case 'skip-segment': {
+        const seg = this.state.segments?.[cmd.segment];
+        if (!seg) return;
+        this.state.skipped = { ...this.state.skipped, [cmd.segment]: true };
+        return mpv.command('seek', seg.end, 'absolute');
+      }
+      case 'auto-skip': {
+        const it = this.state.item;
+        if (it?.kind !== 'episode') return;
+        this.state.autoSkip = await setAutoSkip(it.seriesId, !!cmd.on);
+        this._broadcast(true);
+        return { message: this.state.autoSkip ? `Intros skipped for ${it.seriesName || 'this series'}` : 'Intros no longer skipped' };
+      }
+      case 'sleep-timer': {
+        const t = this._setSleep(cmd.minutes);
+        return {
+          message: !t
+            ? 'Sleep timer off'
+            : t.end
+              ? `Sleeping at the end of this ${this.state.kind === 'episode' ? 'episode' : 'programme'}`
+              : `Sleeping in ${cmd.minutes} minutes`,
+        };
+      }
       case 'seek-abs':
         return mpv.command('seek', cmd.seconds, 'absolute');
       case 'zap':

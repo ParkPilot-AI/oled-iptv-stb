@@ -377,6 +377,8 @@ export function episodePlaylist(info, series) {
       seriesId: series.id,
       seriesName: series.name,
       seriesIcon: series.icon || info.icon,
+      // For Skip Intro timings (electron/segments.js): the series' TMDB id when known.
+      seriesTmdb: info.tmdbId || series.tmdbId || null,
     }))
   );
 }
