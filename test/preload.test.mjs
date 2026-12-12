@@ -22,7 +22,9 @@ function pageSources(dir = 'src') {
   for (const f of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const p = path.join(dir, f.name);
     if (f.isDirectory()) {
-      if (f.name !== 'android') out.push(...pageSources(p));
+      // pageSources returns one string: spreading it pushed every character as an
+      // argument, which overflowed the stack and hid real gaps in the whitelists.
+      if (f.name !== 'android') out.push(pageSources(p));
     } else if (/\.jsx?$/.test(f.name) && !/mockApi/.test(f.name)) out.push(read(p));
   }
   return out.join('\n');

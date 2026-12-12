@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.3
+
+- **Fix: the player overlay on the set-top box and Linux desktop.** Since 2.8.0, the overlay listened for two Android-only messages (fast channel changes and typed channel numbers). The box and desktop bridge refuses messages it doesn't know, which stopped the overlay from drawing. Both are now allowed.
+- The test that should have caught this was broken itself (it overflowed and checked nothing new); it's fixed and checks every channel again.
+
 ## 2.8.2
 
 - **Android: the ONYX icon now shows on Fire TV.** Fire TV's home screen has a bug with sideloaded apps: it only finds an icon that's a plain picture stored under its usual name. The release build was scrambling resource names to save space, and 2.8.1's layered (adaptive) icon wasn't a plain picture. The APK now keeps normal names and uses the picture icon on every device. CI checks this for every build.
