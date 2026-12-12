@@ -24,6 +24,10 @@
   - When a show isn't in either database, ONYX learns from you: skip forward early in an episode, and the next episode of that season offers Skip Intro at the same point.
 - **Up Next at the credits.** When a credits timing is known, the next-episode card appears as the credits start, not 30 seconds before the end.
 - **Sleep timer** (player ≡ menu): 15, 30, 60 or 90 minutes, or the end of this episode or film. A one-minute warning appears before it ends. Then ONYX does the same as Settings → Power → Sleep: it stops playback, and turns the picture off where it can.
+## 2.8.3
+
+- **Fix: the player overlay on the set-top box and Linux desktop.** Since 2.8.0, the overlay listened for two Android-only messages (fast channel changes and typed channel numbers). The box and desktop bridge refuses messages it doesn't know, which stopped the overlay from drawing. Both are now allowed.
+- The test that should have caught this was broken itself (it overflowed and checked nothing new); it's fixed and checks every channel again.
 
 ## 2.8.2
 

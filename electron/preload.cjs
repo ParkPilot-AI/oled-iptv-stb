@@ -54,6 +54,9 @@ const INVOKE = new Set([
   'bt:openSystemSettings',
   'discover:recs',
   'discover:details',
+  'ai:ask', // Ask ONYX
+  'epg:search',
+  'ask:show',
   'catalog:load',
   'epg:load',
   'epg:nowNext',
@@ -92,6 +95,10 @@ const EVENTS = new Set([
   'phonelink:ask', // Ask ONYX typed or dictated on a phone
   'ask:show', // Ask ONYX handed from the player overlay to the menus
   'voice:result', // Android speech recogniser (not sent on desktop; harmless)
+  // Android-only (FastZap.kt → overlay), listened for on every platform: must be allowed
+  // here or api.on() throws and the overlay goes blank on the box and desktops.
+  'osd:fastzap',
+  'osd:digits',
   'sync:status',
   'power:sleeping',
   'storage:changed',
