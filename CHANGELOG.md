@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.2
+
+- **Android: the ONYX icon now shows on Fire TV.** Fire TV's home screen has a bug with sideloaded apps: it only finds an icon that's a plain picture stored under its usual name. The release build was scrambling resource names to save space, and 2.8.1's layered (adaptive) icon wasn't a plain picture. The APK now keeps normal names and uses the picture icon on every device. CI checks this for every build.
+
 ## 2.8.1
 
 - **Android: a proper ONYX icon.** A white O with a Cinema Amber bar on a charcoal tile, which stands out on dark TV home screens and installers. It comes sharp at every screen size, shaped to the device's style (Android 8+), with a single-colour version for themed icons (Android 13+). The Android TV banner gets the same look.
