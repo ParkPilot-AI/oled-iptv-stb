@@ -198,6 +198,7 @@ export const DEFAULT_SETTINGS = {
   remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
   sportTeams: '', // Sport reminders: team names (comma separated) → reminders for their matches in the guide
+  syncCode: '', // Sync across devices: the household's code (electron/cloudsync.js); empty = off
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'always', // always | auto (HDR films only) | off: the TV's HDR mode (box)
   // Sound

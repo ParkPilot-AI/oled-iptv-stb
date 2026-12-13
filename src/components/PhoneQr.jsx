@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import { encodeQr, qrPath } from '../lib/qr.js';
 
 // What the phone sends arrives as this event (electron/main.js, src/android/backend.js).
-export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask' };
+export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask', sync: 'phonelink:sync' };
 
 /**
  * QR code for typing on a phone: a one-use form served on the home network
