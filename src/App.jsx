@@ -11,6 +11,8 @@ import { api } from './lib/api.js';
 import { focusFirst, focusGroup, focusByKey, recoverFocus } from './nav/spatial.js';
 import { NavRail } from './components/NavRail.jsx';
 import { ConfirmHost, ToastHost, usePixelShift } from './components/Modal.jsx';
+import { AskOnyx, AskEvents } from './components/AskOnyx.jsx';
+import { openAsk } from './lib/ask.js';
 import { Screensaver, useIdle } from './components/Screensaver.jsx';
 import { Focusable } from './components/Focusable.jsx';
 import { ItemMenu, openItemMenu } from './components/ItemMenu.jsx';
@@ -224,9 +226,11 @@ function MainApp() {
       const s = getState();
       if (action === 'home') return (goTo('home'), true);
       if (action === 'guide') return (goTo('live'), true);
+      if (action === 'ask') return (openAsk(), true);
       if (action === 'logo') {
         const to = s.settings?.remoteLogo || 'search';
-        if (to === 'sleep') sleep();
+        if (to === 'ask') openAsk();
+        else if (to === 'sleep') sleep();
         else goTo(to);
         return true;
       }
@@ -257,7 +261,8 @@ function MainApp() {
         else if (to === 'guide') goTo('live');
         else if (to === 'logo') {
           const dest = s.settings?.remoteLogo || 'search';
-          if (dest === 'sleep') sleep();
+          if (dest === 'ask') openAsk();
+          else if (dest === 'sleep') sleep();
           else goTo(dest);
         }
       }),
@@ -286,6 +291,8 @@ function MainApp() {
       {bootState === 'ready' && <ControllerWatch />}
       {bootState === 'ready' && <ItemMenu />}
       <ConfirmHost />
+      <AskOnyx />
+      <AskEvents />
       <ToastHost />
       {bootState === 'ready' && <DockCaption />}
       {bootState === 'ready' && <SyncPill />}

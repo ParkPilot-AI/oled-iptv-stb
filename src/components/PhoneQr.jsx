@@ -3,11 +3,11 @@ import { api } from '../lib/api.js';
 import { encodeQr, qrPath } from '../lib/qr.js';
 
 // What the phone sends arrives as this event (electron/main.js, src/android/backend.js).
-export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys' };
+export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask' };
 
 /**
  * QR code for typing on a phone: a one-use form served on the home network
- * (electron/phonelogin.js). kind: 'playlist' (Login) | 'keys' (Settings → API keys).
+ * (electron/phonelogin.js). kind: 'playlist' (Login) | 'keys' (Settings → API keys) | 'ask' (Ask ONYX).
  */
 export function PhoneQr({
   kind = 'playlist',
@@ -30,8 +30,8 @@ export function PhoneQr({
         })
         .catch((e) => live && setError(e.message || ''));
     start();
-    // A new code after each send (the old one is single-use).
-    const off = api.on(PHONE_EVENTS[kind], () => start());
+    // A new code after each send (the old one is single-use) — except Ask, whose page stays open.
+    const off = kind === 'ask' ? () => {} : api.on(PHONE_EVENTS[kind], () => start());
     return () => {
       live = false;
       off();

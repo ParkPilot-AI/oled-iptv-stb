@@ -27,6 +27,8 @@ import {
   SMART_MODEL,
   CONTENT_SYSTEM,
   parseContentReply,
+  ASK_SYSTEM,
+  parseAskReply,
 } from './aiText.js';
 
 export { applyEnglishNames };
@@ -294,6 +296,39 @@ Reply with only a JSON array: [{"title": "...", "year": 2010, "type": "movie" | 
     return resolve(cleanSuggestions(parseJson(reply), 40));
   });
   return { results };
+}
+
+/**
+ * Ask ONYX: one spoken or typed request → one action (aiText.js parseAskReply).
+ * context: { now: local ISO time, playing: short description or null }.
+ * "titles" / "open" / "continue" come back with TMDB results to match against the
+ * catalogue. No AI key: the words become a search.
+ */
+export async function ask({ query, context = {} } = {}) {
+  const q = String(query || '')
+    .trim()
+    .slice(0, 200);
+  if (!q) return { intent: 'unknown', say: 'I didn’t catch that.' };
+  const { key } = await settings();
+  if (!key) return { intent: 'search', query: q, noAi: true };
+  let reply;
+  try {
+    reply = await claude({
+      key,
+      system: ASK_SYSTEM,
+      prompt: JSON.stringify({ request: q, now: context.now || new Date().toISOString(), playing: context.playing || null }),
+      maxTokens: 1200,
+      timeoutMs: 30000,
+    });
+  } catch (e) {
+    return { intent: 'search', query: q, error: String(e.message || e) };
+  }
+  const a = parseAskReply(reply, q);
+  if (a.intent === 'titles') a.results = await resolve(a.titles);
+  if (a.intent === 'open' || a.intent === 'continue') {
+    a.results = await resolve([{ title: a.title, year: a.year ? String(a.year) : '', type: a.type || 'movie', reason: '' }]);
+  }
+  return a;
 }
 
 export async function clearAiCache() {
