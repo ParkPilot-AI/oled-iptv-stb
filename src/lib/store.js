@@ -84,7 +84,7 @@ function indexSection(sec, sortFn) {
  * All channels, Search, Home rows, zapping lists) comes from here, so the adult filter
  * applies everywhere. The unfiltered copies are kept for saving and for "Shown".
  */
-function view(raw = state.catalogRaw, favs = state.favoritesAll, show = !!state.settings?.showAdult && !state.viewer?.kids) {
+export function view(raw = state.catalogRaw, favs = state.favoritesAll, show = !!state.settings?.showAdult && !state.viewer?.kids) {
   const f = filterAdult(raw, show);
   const all = { live: [], movie: [], series: [], ...(favs || {}) };
   return { catalogRaw: raw, favoritesAll: all, catalog: raw ? indexCatalog(f.raw) : null, favorites: filterFavs(all, f.hidden, show) };

@@ -23,6 +23,7 @@ import { AdultRows } from '../components/AdultSettings.jsx';
 import { ControllerSettings } from '../components/ControllerSettings.jsx';
 import { Focusable } from '../components/Focusable.jsx';
 import { TextField } from '../components/VirtualKeyboard.jsx';
+import { SyncSettings } from '../components/SyncSettings.jsx';
 import { UpdateRow } from '../components/SystemUpdate.jsx';
 import { NetworkRow } from '../components/NetworkSettings.jsx';
 import { ProvisionRow } from '../components/SystemUpdate.jsx';
@@ -761,6 +762,7 @@ export function Settings() {
                 <HealthRow />
               </>
             )}
+            <SyncSettings />
           </>
         )}
         {col(

@@ -55,6 +55,10 @@ const INVOKE = new Set([
   'discover:recs',
   'discover:details',
   'ai:ask', // Ask ONYX
+  'cloudsync:now', // Sync across devices
+  'cloudsync:status',
+  'cloudsync:start',
+  'cloudsync:stop',
   'reminder:osd',
   'reminder:watch',
   'ai:recap', // Catch me up, What is this
@@ -99,6 +103,7 @@ const EVENTS = new Set([
   'phonelogin:submit',
   'phonelink:keys', // API keys pasted on a phone (Settings → Library)
   'phonelink:ask', // Ask ONYX typed or dictated on a phone
+  'phonelink:sync', // sync code typed on a phone
   'ask:show', // Ask ONYX handed from the player overlay to the menus
   'voice:result', // Android speech recogniser (not sent on desktop; harmless)
   // Android-only (FastZap.kt → overlay), listened for on every platform: must be allowed

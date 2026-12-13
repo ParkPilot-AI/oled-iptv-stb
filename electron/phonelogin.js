@@ -18,7 +18,7 @@ const MAX_BODY = 8 * 1024;
 export const PHONE_PORT = 47100;
 
 /** What each phone form becomes on the TV (sent to the menus page). */
-export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask' };
+export const PHONE_EVENTS = { playlist: 'phonelogin:submit', keys: 'phonelink:keys', ask: 'phonelink:ask', sync: 'phonelink:sync' };
 export function phonePort(env = process.env) {
   const n = Number.parseInt(env.ONYX_PHONE_PORT ?? '', 10);
   return Number.isInteger(n) && n >= 0 && n < 65536 ? n : PHONE_PORT;
@@ -82,6 +82,14 @@ export function parseAsk(body) {
   return q ? { fields: { q } } : { error: 'Type or say what you’d like to watch.' };
 }
 
+/** Sync across devices: the household's sync code typed on the phone. */
+export function parseSync(body) {
+  const code = (new URLSearchParams(body).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return code.length >= 20 && code.length <= 64
+    ? { fields: { code } }
+    : { error: 'That code doesn’t look right: it’s 25 letters and numbers, as shown on your other TV.' };
+}
+
 const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ONYX · Add playlist</title>
 <style>
@@ -110,6 +118,12 @@ const KINDS = {
 <label for="a">Anthropic API key (Claude)</label><input id="a" name="aiKey" placeholder="sk-ant-…" autocapitalize="off" autocorrect="off" spellcheck="false">`,
     parse: parseKeys,
     done: 'The TV is checking the keys now.',
+  },
+  sync: {
+    intro: 'Type the sync code shown on your other TV (Settings → System → Sync across devices). Dashes and spaces don’t matter.',
+    fields: `<label for="c">Sync code</label><input id="c" name="code" placeholder="ABCDE-FGHJK-…" autocapitalize="characters" autocorrect="off" spellcheck="false" required>`,
+    parse: parseSync,
+    done: 'This TV is joining now: what you watch and favourite will follow you between TVs.',
   },
   ask: {
     intro: 'Ask ONYX. Type, or tap the microphone on your keyboard and speak: “put on BBC One”, “a funny film under 90 minutes”, “what football’s on tonight?”',

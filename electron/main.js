@@ -29,6 +29,8 @@ import { createHyprland, isHyprland, MENUS_TITLE, OSD_TITLE } from './hyprland.j
 import { createStorage, driveName } from './storage.js';
 import { startRemote } from './remote.js';
 import { createPhoneLogin, PHONE_EVENTS } from './phonelogin.js';
+import * as cloudsync from './cloudsync.js';
+import { newSyncCode, cleanSyncCode, showSyncCode, validSyncCode } from './syncmerge.js';
 import * as viewers from './viewers.js';
 import { createSyncTracker } from './sync.js';
 import { runHealthChecks } from './health.js';
@@ -740,6 +742,25 @@ const handlers = {
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
   'ai:ask': (q) => ai.ask(q),
+  // Sync across devices (electron/cloudsync.js).
+  'cloudsync:now': ({ profileId }) => cloudsync.syncNow(profileId),
+  'cloudsync:status': async ({ profileId }) => {
+    const code = (await store.getSettings()).syncCode || '';
+    return { on: validSyncCode(code), code: showSyncCode(code), last: await cloudsync.lastSync(profileId) };
+  },
+  'cloudsync:start': async ({ profileId, code }) => {
+    const c = code ? cleanSyncCode(code) : newSyncCode();
+    if (!validSyncCode(c)) throw new Error('That code doesn’t look right: it’s 25 letters and numbers.');
+    await store.updateSettings({ syncCode: c });
+    await cloudsync.resetSync();
+    const r = await cloudsync.syncNow(profileId);
+    return { code: showSyncCode(c), ...r };
+  },
+  'cloudsync:stop': async () => {
+    await store.updateSettings({ syncCode: '' });
+    await cloudsync.resetSync();
+    return true;
+  },
   // Reminders (src/lib/reminders.js): a banner over full-screen playback, and
   // "Watch now" from it when the channel isn't in what's playing.
   'reminder:osd': (r) => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.13.0
+
+- **Resume anywhere: sync across devices.** Stop a film on the Shield and carry on from the same minute on the laptop or the box. Favourites and programme reminders follow you too.
+  - **Turning it on:** Settings → System → Sync across devices → Start syncing on one device. It shows a household sync code. On each other device, choose Join another TV and enter the code with the remote, or by scanning and typing it on your phone.
+  - **What's shared:** each playlist (provider account) and household profile syncs separately. Kids' progress stays the kids'.
+  - **When:** when a playlist opens, every minute, when playback stops, and a few seconds after a favourite or reminder changes. Where two devices changed the same thing, the newer change wins.
+  - **Stopping:** Stop syncing on this TV turns it off on that device only, and keeps everything already there.
+  - **Where it's stored:** your own Supabase project, "ONYX Sync" (London). It holds only what you watched, favourited and set reminders for: no logins, passwords or API keys. Devices can only reach it through two database functions that need the sync code, and the database keeps only a fingerprint of the code.
+- Fix (2.12.0): reminders and the new-episodes notice are now saved properly.
+
 ## 2.12.0
 
 - **Programme reminders.**

@@ -18,6 +18,8 @@ import * as discover from '../../electron/discover.js';
 import { holeFor, videoMargins } from '../../electron/pip.js';
 import { readHardware } from './hardware.js';
 import { createPhoneForms, PHONE_EVENTS } from '../../electron/phonelogin.js';
+import * as cloudsync from '../../electron/cloudsync.js';
+import { newSyncCode, cleanSyncCode, showSyncCode, validSyncCode } from '../../electron/syncmerge.js';
 
 const N = window.OnyxNative;
 
@@ -226,6 +228,25 @@ const handlers = {
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
   'ai:ask': (q) => ai.ask(q),
+  // Sync across devices (electron/cloudsync.js).
+  'cloudsync:now': ({ profileId }) => cloudsync.syncNow(profileId),
+  'cloudsync:status': async ({ profileId }) => {
+    const code = (await store.getSettings()).syncCode || '';
+    return { on: validSyncCode(code), code: showSyncCode(code), last: await cloudsync.lastSync(profileId) };
+  },
+  'cloudsync:start': async ({ profileId, code }) => {
+    const c = code ? cleanSyncCode(code) : newSyncCode();
+    if (!validSyncCode(c)) throw new Error('That code doesn’t look right: it’s 25 letters and numbers.');
+    await store.updateSettings({ syncCode: c });
+    await cloudsync.resetSync();
+    const r = await cloudsync.syncNow(profileId);
+    return { code: showSyncCode(c), ...r };
+  },
+  'cloudsync:stop': async () => {
+    await store.updateSettings({ syncCode: '' });
+    await cloudsync.resetSync();
+    return true;
+  },
   // Reminders (src/lib/reminders.js): a banner over full-screen playback, and
   // "Watch now" from it when the channel isn't in what's playing.
   'reminder:osd': (r) => {
