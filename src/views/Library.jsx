@@ -40,7 +40,7 @@ export function Library({ section }) {
     [isVod, favItems.length]
   );
   const discNames = useMemo(
-    () => (isVod ? ['trending', 'acclaimed', 'gems', `genre:${mood.genre}`] : ['trending', 'binge', 'popular', 'miniseries', 'top_rated']),
+    () => (isVod ? ['trending', 'acclaimed', 'gems', 'short', `genre:${mood.genre}`] : ['trending', 'binge', 'popular', 'miniseries', 'top_rated']),
     [isVod, mood]
   );
   const genreNames = useMemo(() => (genreId ? [`genre:${genreId}`, `genre:${genreId}:top`, `genre:${genreId}:liked`] : []), [genreId]);

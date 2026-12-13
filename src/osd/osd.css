@@ -734,3 +734,22 @@ html.osd-root #root {
   border: 1px solid var(--accent);
   font-size: 1.15rem;
 }
+
+/* ---------- "Catch me up" / "What's this?" (≡ menu) ---------- */
+.osd-recap {
+  position: absolute;
+  right: 4rem;
+  top: 4rem;
+  z-index: 4;
+  width: min(44rem, 46vw);
+  padding: 1.8rem 2.2rem;
+  border-radius: 1rem;
+  background: rgba(10, 10, 12, 0.92);
+  border-left: 0.35rem solid var(--accent);
+  font-size: 1.3rem;
+  line-height: 1.5;
+}
+.osd-recap h3 {
+  margin: 0 0 0.8rem;
+  font-size: 1.5rem;
+}

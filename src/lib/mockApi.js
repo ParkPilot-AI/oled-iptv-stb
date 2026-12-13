@@ -571,7 +571,7 @@ export function createMockApi() {
       for (const [ms, ev] of steps) setTimeout(() => emit('system:update:progress', ev), ms);
       return { started: true };
     },
-    'art:get': (q) => (settings.tmdbKey ? { poster: null, backdrop: backdropArt(q.id), logo: titleLogo(q.name), overview: null } : null),
+    'art:get': (q) => (settings.tmdbKey ? { tmdbId: 900000 + Number(q.id || 0), poster: null, backdrop: backdropArt(q.id), logo: titleLogo(q.name), overview: null } : null),
     'discover:lists': async ({ kind, names = ['trending', 'popular', 'top_rated', 'most_liked'] }) => {
       if (!settings.tmdbKey) return {};
       await wait(250);
@@ -614,7 +614,43 @@ export function createMockApi() {
       if (!settings.tmdbKey) return {};
       await wait(150);
       if (kind === 'tv') return { badge: ['All episodes streaming', 'New episodes Fridays', null][Math.floor(tmdbId / 7) % 3], certification: '15' };
-      return { certification: ['12A', '15', 'PG', '18'][tmdbId % 4], runtime: 95 + (tmdbId % 60) };
+      return { certification: ['12A', '15', 'PG', '18'][tmdbId % 4], runtime: 95 + (tmdbId % 60), collection: tmdbId % 3 === 0 ? { id: 77, name: 'The Demo Trilogy' } : null };
+    },
+    // Cast & crew, people and collections (demo: invented names, catalogue titles).
+    'discover:credits': async ({ tmdbId }) => {
+      if (!settings.tmdbKey) return { cast: [], crew: [] };
+      await wait(120);
+      const names = ['Ada Lovelace', 'Alan Turing', 'Grace Hopper', 'Katherine Johnson', 'Tim Berners-Lee', 'Hedy Lamarr', 'Margaret Hamilton', 'Claude Shannon'];
+      const roles = ['Detective Hale', 'Dr. Mara Quinn', 'The Courier', 'Captain Reyes', 'Elliot', 'Narrator', 'June', 'Professor Vance'];
+      return {
+        crew: [{ id: 5000 + (tmdbId % 50), name: 'Demo Director', role: 'Director', photo: null }],
+        cast: names.map((name, i) => ({ id: 6000 + i, name, role: roles[i], photo: null })),
+      };
+    },
+    'discover:person': async ({ id }) => {
+      if (!settings.tmdbKey) return null;
+      await wait(150);
+      catalog ||= makeCatalog();
+      const pick = [...catalog.vod.items.slice(id % 7, (id % 7) + 9), ...catalog.series.items.slice(0, 3)];
+      const credits = pick.map((it) => {
+        const m = /^(.*?)\s*\((\d{4})\)$/.exec(it.name);
+        return { id: 900000 + it.id, title: m ? m[1] : it.name, year: m ? m[2] : it.year || '', kind: it.kind === 'series' ? 'tv' : 'movie', role: 'Lead role', poster: null, backdrop: null, overview: '', rating: 7 };
+      });
+      credits.push({ id: 1, title: 'A Film Not In Your Playlist', year: '1999', kind: 'movie', role: 'Cameo' });
+      return { id, name: 'Ada Lovelace', photo: null, known: 'Acting', bio: 'A demo biography: an actor known for thoughtful dramas and the odd blockbuster, here to check how a person page reads from the sofa.', credits };
+    },
+    'discover:collection': async () => {
+      if (!settings.tmdbKey) return null;
+      catalog ||= makeCatalog();
+      const parts = catalog.vod.items.slice(0, 3).map((it) => {
+        const m = /^(.*?)\s*\((\d{4})\)$/.exec(it.name);
+        return { id: 900000 + it.id, title: m ? m[1] : it.name, year: m ? m[2] : '', poster: null, backdrop: null, overview: '', rating: 7 };
+      });
+      return { id: 77, name: 'The Demo Trilogy', parts };
+    },
+    'ai:recap': async ({ title }) => {
+      await wait(400);
+      return { text: settings.aiKey ? `Demo recap of ${title}: the story so far, without spoilers — who matters, what happened, and what's at stake as the next episode begins.` : '' };
     },
     'discover:recs': async ({ item }) => {
       if (!settings.tmdbKey) return { results: [] };

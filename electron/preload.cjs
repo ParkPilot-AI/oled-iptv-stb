@@ -55,6 +55,10 @@ const INVOKE = new Set([
   'discover:recs',
   'discover:details',
   'ai:ask', // Ask ONYX
+  'ai:recap', // Catch me up, What is this
+  'discover:credits',
+  'discover:person',
+  'discover:collection',
   'epg:search',
   'ask:show',
   'catalog:load',

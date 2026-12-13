@@ -331,6 +331,33 @@ export async function ask({ query, context = {} } = {}) {
   return a;
 }
 
+/**
+ * "Catch me up": a spoiler-free recap of a series up to (not including) season S
+ * episode E, or what a film / programme is about. → { text } ('' when unknown or no key).
+ * Cached per title and point.
+ */
+export async function recap({ title, year = '', season = null, episode = null, kind = 'tv' } = {}) {
+  const { key } = await settings();
+  const t = String(title || '')
+    .trim()
+    .slice(0, 120);
+  if (!key || !t) return { text: '' };
+  const point = kind === 'tv' && season ? `S${season}E${episode || 1}` : '';
+  return cachedList(`recap:${kind}:${t.toLowerCase()}:${year}:${point}`, 30 * 864e5, async () => {
+    const reply = await claude({
+      key,
+      system: `You help a viewer on a UK TV box. Write in British English, warmly and briefly (60–110 words, one paragraph, no headings).
+For a TV series with a point "SxEy": recap the story so far, up to the START of that episode — what happened before it, who matters now, what's at stake. Never reveal anything from that episode or later. For S1E1, say what the series is about without spoilers.
+For a film or live programme: what it is about and why people like it, without spoilers.
+If you don't know the title well enough to be accurate, reply with exactly: UNKNOWN`,
+      prompt: `${kind === 'tv' ? 'TV series' : kind === 'live' ? 'Live programme' : 'Film'}: ${t}${year ? ` (${year})` : ''}${point ? `\nPoint: ${point}` : ''}`,
+      maxTokens: 400,
+    });
+    const text = String(reply || '').trim();
+    return { text: /^UNKNOWN\b/.test(text) ? '' : text.slice(0, 900) };
+  }).catch(() => ({ text: '' }));
+}
+
 export async function clearAiCache() {
   cache = { names: {}, texts: {}, lists: {} };
   await writeJson(cacheFile(), cache);

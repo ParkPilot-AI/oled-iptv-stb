@@ -27,6 +27,11 @@ const LISTS = {
   binge: () => ['/discover/tv', { with_status: '3', sort_by: 'vote_count.desc', 'vote_average.gte': 7.5, 'vote_count.gte': 300 }],
   // Limited series & mini-series (TMDB type 2 = Miniseries).
   miniseries: () => ['/discover/tv', { with_type: '2', sort_by: 'popularity.desc', 'vote_count.gte': 50 }],
+  // Short and well liked: films of 70–100 minutes (for "it's already 10 pm").
+  short: () => [
+    '/discover/movie',
+    { sort_by: 'popularity.desc', 'with_runtime.gte': 70, 'with_runtime.lte': 100, 'vote_average.gte': 6.5, 'vote_count.gte': 400 },
+  ],
 };
 
 /** 'genre:<id>[:popular|top|liked]' → TMDB discover query for one genre. */
@@ -131,7 +136,8 @@ export async function getDetails(kind, tmdbId) {
       return { badge: tvBadge(d), certification: cert, seasons: d?.number_of_seasons || null };
     }
     const d = await tmdb(`/movie/${tmdbId}`, { language: 'en-GB', append_to_response: 'release_dates' }, k);
-    return { certification: certification(d?.release_dates), runtime: d?.runtime || null };
+    const c = d?.belongs_to_collection;
+    return { certification: certification(d?.release_dates), runtime: d?.runtime || null, collection: c ? { id: c.id, name: c.name } : null };
   }).catch(() => ({}));
 }
 
@@ -145,4 +151,83 @@ export async function getRecommendations(item) {
   const kind = item.kind === 'series' ? 'tv' : 'movie';
   const results = await cached(`${kind}:recs:${tid}`, RECS_TTL, () => pages(`/${kind}/${tid}/recommendations`, {}, k, 2)).catch(() => []);
   return { source: tid, results };
+}
+
+// ---------- people and collections (detail pages, person pages) ----------
+
+const person = (p, role) => ({ id: p.id, name: p.name, role: role || '', photo: p.profile_path ? `${IMG}/w185${p.profile_path}` : null });
+
+/**
+ * Cast and key crew for a film ('movie') or series ('tv'): { cast: [{ id, name, role, photo }], crew: [...] }.
+ * Series use aggregate credits (every season), so regulars come first.
+ */
+export async function getCredits(kind, tmdbId) {
+  const k = await key();
+  if (!k || !tmdbId || (kind !== 'movie' && kind !== 'tv')) return { cast: [], crew: [] };
+  return cached(`${kind}:credits:${tmdbId}`, 7 * 864e5, async () => {
+    if (kind === 'tv') {
+      const [d, info] = await Promise.all([
+        tmdb(`/tv/${tmdbId}/aggregate_credits`, { language: 'en-GB' }, k),
+        tmdb(`/tv/${tmdbId}`, { language: 'en-GB' }, k).catch(() => null),
+      ]);
+      const cast = (d?.cast || []).slice(0, 15).map((p) => person(p, p.roles?.[0]?.character));
+      const crew = (info?.created_by || []).slice(0, 3).map((p) => person(p, 'Creator'));
+      return { cast, crew };
+    }
+    const d = await tmdb(`/movie/${tmdbId}/credits`, { language: 'en-GB' }, k);
+    const cast = (d?.cast || []).slice(0, 15).map((p) => person(p, p.character));
+    const jobs = ['Director', 'Screenplay', 'Writer', 'Original Music Composer'];
+    const crew = [];
+    for (const job of jobs)
+      for (const p of (d?.crew || []).filter((x) => x.job === job)) if (!crew.some((c) => c.id === p.id) && crew.length < 4) crew.push(person(p, job));
+    return { cast, crew };
+  }).catch(() => ({ cast: [], crew: [] }));
+}
+
+/**
+ * A person and their work: { name, photo, known, bio, credits: [TMDB result + kind + role] }.
+ * Credits are films and series (no talk shows or self appearances), newest first.
+ */
+export async function getPerson(personId) {
+  const k = await key();
+  if (!k || !personId) return null;
+  return cached(`person:${personId}`, 7 * 864e5, async () => {
+    const d = await tmdb(`/person/${personId}`, { language: 'en-GB', append_to_response: 'combined_credits' }, k);
+    const seen = new Set();
+    const credits = [];
+    const add = (c, role) => {
+      const kind = c.media_type === 'tv' ? 'tv' : c.media_type === 'movie' ? 'movie' : null;
+      if (!kind || seen.has(`${kind}:${c.id}`)) return;
+      // Chat shows, awards and "Self" appearances aren't someone's work.
+      if (/^(self|himself|herself|themselves|host|narrator \(voice\))$/i.test(role || '') || (c.genre_ids || []).some((g) => g === 10767 || g === 10763))
+        return;
+      seen.add(`${kind}:${c.id}`);
+      credits.push({ ...slim(c), kind, role: role || '' });
+    };
+    for (const c of d?.combined_credits?.cast || []) add(c, c.character);
+    for (const c of d?.combined_credits?.crew || []) if (['Director', 'Creator', 'Screenplay', 'Writer'].includes(c.job)) add(c, c.job);
+    credits.sort((a, b) => String(b.year || '').localeCompare(String(a.year || '')));
+    return {
+      id: d.id,
+      name: d.name,
+      photo: d.profile_path ? `${IMG}/h632${d.profile_path}` : null,
+      known: d.known_for_department || '',
+      bio: (d.biography || '').split(/\n+/)[0].slice(0, 600),
+      credits,
+    };
+  }).catch(() => null);
+}
+
+/** A film collection's parts in release order: { id, name, parts: [TMDB results] }. */
+export async function getCollection(collectionId) {
+  const k = await key();
+  if (!k || !collectionId) return null;
+  return cached(`collection:${collectionId}`, 7 * 864e5, async () => {
+    const d = await tmdb(`/collection/${collectionId}`, { language: 'en-GB' }, k);
+    const parts = (d?.parts || [])
+      .filter((p) => p.release_date && Date.parse(p.release_date) <= Date.now())
+      .sort((a, b) => a.release_date.localeCompare(b.release_date))
+      .map(slim);
+    return { id: d.id, name: d.name, parts };
+  }).catch(() => null);
 }
