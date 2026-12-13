@@ -127,6 +127,32 @@ export function parseContentReply(reply) {
   return ['animation', 'sport', 'live'].includes(c) ? c : null;
 }
 
+// ---------- TV guide: playlist channels → guide channels ----------
+
+export const GUIDE_MATCH_SYSTEM = `You match IPTV playlist channel names to TV guide (XMLTV) channels for a UK TV box.
+Each numbered channel has a few candidate guide channels (id — name). Pick the candidate that is the SAME channel: same broadcaster and brand, same +1 / HD / regional variant when the name says so (an HD or FHD tag alone doesn't matter; +1 does). Country prefixes like "UK:" mean the UK version.
+If none is clearly the same channel, use null. Never guess between different channels.
+Reply with only a JSON object mapping each number to the chosen id or null, e.g. {"1":"bbcone.uk","2":null}.`;
+
+/** Prompt for a batch of [{ id, name, cands: [{id, name}] }]. */
+export function guideMatchPrompt(batch) {
+  return batch.map((u, i) => `${i + 1}. ${u.name}\n${u.cands.map((c) => `   - ${c.id} — ${c.name}`).join('\n')}`).join('\n');
+}
+
+/** Reply → { streamId: guideId | null }, keeping only ids that were offered. */
+export function parseGuideMatch(reply, batch) {
+  const j = parseJson(reply);
+  const out = {};
+  if (!j || typeof j !== 'object') return out;
+  batch.forEach((u, i) => {
+    if (!(String(i + 1) in j)) return;
+    const v = j[String(i + 1)];
+    const ok = v && u.cands.some((c) => c.id === String(v).toLowerCase());
+    out[String(u.id)] = ok ? String(v).toLowerCase() : null;
+  });
+  return out;
+}
+
 // ---------- Ask ONYX: what the viewer said → one action ----------
 
 export const ASK_SYSTEM = `You are "Ask ONYX", the voice assistant of a UK TV box that plays the viewer's IPTV subscription (live channels, films, TV series). The viewer spoke or typed one request. Work out the single action they want and reply with only a JSON object, no prose:

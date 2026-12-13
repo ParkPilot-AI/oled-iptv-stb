@@ -4,6 +4,7 @@
 import { Modal } from './Modal.jsx';
 import { Focusable } from './Focusable.jsx';
 import { useStore, setState, toggleFavorite, isFavorite, watchNow, play, openItem } from '../lib/store.js';
+import { openGuideFix } from './GuideFix.jsx';
 
 export const openItemMenu = (item) => item && setState({ itemMenu: item });
 
@@ -31,6 +32,11 @@ export function ItemMenu() {
         {!live && (
           <Focusable className="btn" onSelect={run(() => openItem(item))}>
             Details
+          </Focusable>
+        )}
+        {live && (
+          <Focusable className="btn" onSelect={run(() => openGuideFix(item))}>
+            Fix TV guide for this channel
           </Focusable>
         )}
       </div>

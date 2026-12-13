@@ -197,6 +197,9 @@ export const DEFAULT_SETTINGS = {
   remoteLearned: {}, // Settings → Remote buttons: Linux input code → key name ('AudioVolumeUp'…)
   remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
+  guideFreeview: true, // TV guide: also use the Freeview guide (UK free-to-air, accurate times) where it covers a channel
+  guideRegion: 'london', // TV guide: which regional BBC One / ITV / Channel 4 listings to use
+  guideUrls: '', // TV guide: extra XMLTV guide addresses (one per line)
   sportTeams: '', // Sport reminders: team names (comma separated) → reminders for their matches in the guide
   syncCode: '', // Sync across devices: the household's code (electron/cloudsync.js); empty = off
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)

@@ -80,6 +80,22 @@ const OPTIONS = {
     [12, 'Every 12 hours'],
     [24, 'Daily'],
   ],
+  guideRegion: [
+    ['london', 'London'],
+    ['southeast', 'South East'],
+    ['south', 'South'],
+    ['southwest', 'South West'],
+    ['west', 'West'],
+    ['westmidlands', 'West Midlands'],
+    ['eastmidlands', 'East Midlands'],
+    ['east', 'East'],
+    ['northwest', 'North West'],
+    ['northeast', 'North East'],
+    ['yorkshire', 'Yorkshire'],
+    ['scotland', 'Scotland'],
+    ['wales', 'Wales'],
+    ['ni', 'Northern Ireland'],
+  ],
   startFullscreen: [
     [true, 'On'],
     [false, 'Off'],
@@ -447,6 +463,35 @@ function screenFit() {
   return `${px} · menus ${w}×${h} of ${sw}×${sh}${fits ? ' · fits' : ' · DOESN’T FIT'} · ${devicePixelRatio}×`;
 }
 
+/** How well the guide matched: sources, channels matched, guides corrected. Refreshes with the guide. */
+function GuideStatus({ pid }) {
+  const ver = useStore((s) => s.epgVersion);
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    api
+      .invoke('epg:status', { profileId: pid })
+      .then(setSt)
+      .catch(() => setSt(null));
+  }, [pid, ver]);
+  if (!st) return null;
+  const src = st.sources
+    .map((x) => (x.error ? `${x.name}: unavailable` : `${x.name}: ${x.channels ? `${x.channels} channels` : `${x.kept} listings`}`))
+    .join(' · ');
+  const bits = [`${st.matched} re-matched`];
+  if (st.ai) bits.push(`${st.ai} with Claude's help`);
+  if (st.fixed) bits.push(`${st.fixed} by hand`);
+  const issues = [st.unmatched.length ? `${st.unmatched.length} without a guide` : 'Every channel has a guide'];
+  if (st.offsets.length) issues.push(`${st.offsets.length} guide${st.offsets.length > 1 ? 's' : ''} put right (times were out)`);
+  return (
+    <>
+      <Action label="Guide sources" value={src} />
+      <Action label="Channels matched" value={bits.join(' · ')} />
+      <Action label="Guide checks" value={issues.join(' · ')} />
+      <p className="muted setting-note">To fix one channel: highlight it in Live TV and press ≡ → Fix TV guide for this channel.</p>
+    </>
+  );
+}
+
 function Action({ label, value, onSelect, danger }) {
   return (
     <Focusable className={`setting-row ${danger ? 'is-danger' : ''}`} onSelect={onSelect}>
@@ -541,6 +586,13 @@ export function Settings() {
   const profile = profiles.list.find((p) => p.id === pid);
   const job = useJob();
   const C = (label, k) => <Cycle label={label} k={k} settings={settings} update={update} />;
+  // Guide sources changed: fetch the guide again in the background.
+  // (debounced: the region is chosen by pressing OK through the list)
+  const guideTimer = useRef(null);
+  const reloadGuide = () => {
+    clearTimeout(guideTimer.current);
+    guideTimer.current = setTimeout(() => loadEpg(pid, true), 4000);
+  };
   const ms = (v) => (v === 0 ? 'In sync' : `${v > 0 ? '+' : ''}${v} ms`);
 
   const col = (children, group = 'settings-a') => (
@@ -678,6 +730,20 @@ export function Settings() {
             />
             {C('Auto-refresh library', 'catalogTtlHours')}
             {C('Auto-refresh guide', 'epgTtlHours')}
+            <Toggle
+              label="Freeview guide (UK channels, accurate times)"
+              on={settings.guideFreeview !== false}
+              onChange={(on) => (update({ guideFreeview: on }), reloadGuide())}
+            />
+            <Cycle label="Regional listings (BBC One, ITV, Channel 4)" k="guideRegion" settings={settings} update={(v) => (update(v), reloadGuide())} />
+            <TextField
+              label="Extra TV guides"
+              value={settings.guideUrls || ''}
+              onChange={(v) => (update({ guideUrls: v }), reloadGuide())}
+              placeholder="XMLTV guide addresses, separated by spaces"
+              urlKeys
+            />
+            <GuideStatus pid={pid} />
             <SyncRow />
             <Action
               label="Clear cached data & images"

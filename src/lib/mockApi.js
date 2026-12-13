@@ -157,12 +157,15 @@ function schedule(id, from, to) {
   while (t < to) {
     const d = DURS[Math.floor(r() * DURS.length)] * 60e3;
     const title = SHOWS[Math.floor(r() * SHOWS.length)];
+    const tag = ['film', 'sport', 'news', 'kids', 'series', '', ''][Math.floor(r() * 7)];
     if (t + d > from)
       out.push({
         start: t,
         stop: t + d,
         title,
-        desc: `${title}: a demo programme description from the mock guide, long enough to check wrapping and readability on a large TV.`,
+        desc: r() < 0.25 ? '' : `${title}: a demo programme description from the mock guide, long enough to check wrapping and readability on a large TV.`,
+        ...(tag ? { tag } : {}),
+        ...(tag === 'sport' && r() < 0.5 ? { live: true } : {}),
       });
     t += d;
   }
@@ -660,6 +663,12 @@ export function createMockApi() {
       });
       return { intent: 'titles', say: 'Tense thrillers', results, maxMinutes: null };
     },
+    'ai:blurb': async ({ title }) => ({ text: `${title} — a demo one-line description written by Claude for a programme the guide left blank.` }),
+    'epg:status': async () => ({ fetchedAt: Date.now(), sources: [{ name: 'Provider', channels: 9800, kept: 120000 }, { name: 'Freeview', channels: 287, kept: 9100 }], matched: 412, unmatched: [{ id: 9, name: 'UK: Dave' }], offsets: [{ key: 'itv4.uk', minutes: 60 }], fixed: 1, ai: 14 }),
+    'epg:candidates': async ({ name, query }) =>
+      ['BBC One London HD', 'BBC One South East HD', 'BBC One Scotland HD', 'BBC One Wales HD'].map((n, i) => ({ id: `c${i}.uk`, name: query ? `${query} ${n}` : n, score: 1 - i / 10, source: i ? 'Provider' : 'Freeview', now: { title: SHOWS[i] } })).filter(() => name || query),
+    'epg:fix': async () => ({ applied: true }),
+    'epg:live': async () => ({}),
     'ai:recap': async ({ title }) => {
       await wait(400);
       return { text: settings.aiKey ? `Demo recap of ${title}: the story so far, without spoilers — who matters, what happened, and what's at stake as the next episode begins.` : '' };

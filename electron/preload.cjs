@@ -66,6 +66,11 @@ const INVOKE = new Set([
   'discover:person',
   'discover:collection',
   'epg:search',
+  'epg:status', // TV guide: sources and matching for Settings
+  'epg:candidates', // Fix guide for this channel: the picker
+  'epg:fix',
+  'epg:live', // live now and next from the provider for channels with a gap
+  'ai:blurb', // one line about a programme with no description
   'ask:show',
   'catalog:load',
   'epg:load',
