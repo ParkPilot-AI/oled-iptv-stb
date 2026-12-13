@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14.1
+
+- **Hyprland: video no longer disappears when a title starts (sound kept playing over the desktop).** With NVIDIA's 620 driver, its Vulkan layer and mpv both attached HDR colour information to the video window, and Hyprland closed mpv's display connection over it. mpv now draws with OpenGL on Wayland, so only mpv sends colour information; HDR10 still reaches the TV and hardware decoding stays on.
+
 ## 2.14.0
 
 - **Search and Ask ONYX are one page.** The separate Ask ONYX menu entry and pop-up are gone.

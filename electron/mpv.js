@@ -57,6 +57,11 @@ export const INPUT_CONF = [
 
 // session 'wayland': gpu-next (HDR via the compositor's colour management), an app id
 // the compositor's window rules match (keep mpv below the menus, never focused).
+// gpu-next runs on OpenGL there, not Vulkan: Vulkan drivers that do HDR swapchains
+// themselves (NVIDIA 620+) attach their own wp_color_management_surface_v1 to mpv's
+// window, mpv adds a second one when a title starts, and the compositor rightly ends
+// mpv's connection ("CM Surface already exists"): the picture vanishes, sound plays on.
+// Over OpenGL only mpv speaks colour management, and HDR10 still reaches the TV.
 export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterlace = false, extra = [], session = 'x11', platform = process.platform }) {
   const wl = session === 'wayland';
   // Linux "Auto": if the picture output can't take the decoder's frames directly
@@ -76,7 +81,7 @@ export function buildMpvArgs({ ipcPath, inputConf, hwdec = 'auto-safe', deinterl
     '--title=ONYX',
     `--hwdec=${hwdec}`,
     // Wayland: a title of its own, so rules for the menus window ("ONYX") never match the video.
-    ...(wl ? ['--vo=gpu-next', '--wayland-app-id=onyx-mpv', '--title=ONYX video', '--target-colorspace-hint=auto'] : ['--vo=gpu']),
+    ...(wl ? ['--vo=gpu-next', '--gpu-api=opengl', '--wayland-app-id=onyx-mpv', '--title=ONYX video', '--target-colorspace-hint=auto'] : ['--vo=gpu']),
     '--osc=no',
     '--osd-level=0',
     '--osd-bar=no',
