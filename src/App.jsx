@@ -11,7 +11,7 @@ import { api } from './lib/api.js';
 import { focusFirst, focusGroup, focusByKey, recoverFocus } from './nav/spatial.js';
 import { NavRail } from './components/NavRail.jsx';
 import { ConfirmHost, ToastHost, usePixelShift } from './components/Modal.jsx';
-import { AskOnyx, AskEvents } from './components/AskOnyx.jsx';
+import { AskEvents } from './components/AskOnyx.jsx';
 import { openAsk } from './lib/ask.js';
 import { useReminders } from './lib/reminders.js';
 import { useCloudSync } from './lib/cloudsync.js';
@@ -295,7 +295,6 @@ function MainApp() {
       {bootState === 'ready' && <ControllerWatch />}
       {bootState === 'ready' && <ItemMenu />}
       <ConfirmHost />
-      <AskOnyx />
       <AskEvents />
       <ReminderPrompt />
       <ReminderRunner />

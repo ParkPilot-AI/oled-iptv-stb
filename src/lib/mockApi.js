@@ -648,6 +648,18 @@ export function createMockApi() {
       });
       return { id: 77, name: 'The Demo Trilogy', parts };
     },
+    // Ask ONYX (demo): a few catalogue films as picks, or what's on.
+    'ai:ask': async ({ query }) => {
+      await wait(500);
+      if (!settings.aiKey) return { intent: 'search', query, noAi: true };
+      catalog ||= makeCatalog();
+      if (/on tonight|what'?s on/i.test(query)) return { intent: 'guide', say: 'On tonight', keywords: [], from: Date.now(), to: null };
+      const results = catalog.vod.items.slice(4, 12).map((it) => {
+        const m = /^(.*?)\s*\((\d{4})\)$/.exec(it.name);
+        return { id: 900000 + it.id, title: m ? m[1] : it.name, year: m ? m[2] : '', kind: 'movie', reason: 'Demo pick: tense and twisty' };
+      });
+      return { intent: 'titles', say: 'Tense thrillers', results, maxMinutes: null };
+    },
     'ai:recap': async ({ title }) => {
       await wait(400);
       return { text: settings.aiKey ? `Demo recap of ${title}: the story so far, without spoilers — who matters, what happened, and what's at stake as the next episode begins.` : '' };

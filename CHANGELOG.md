@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.14.0
+
+- **Search and Ask ONYX are one page.** The separate Ask ONYX menu entry and pop-up are gone.
+  - **Searching:** type in the search box and results appear as you go, as before.
+  - **Asking:** press **Ask** (the keyboard's last key) for a request like "a funny film under 90 minutes" or "what football's on tonight?".
+  - **Speaking:** the **Speak** button (Shield / Google TV) listens through the remote; **Phone** (Fire TV, box, laptop) opens the phone page.
+  - **Answers:** they appear at the top of the results (picks with reasons, what's on with reminders, or a short reply), with ✕ to clear. Typing something new clears them too.
+  - The remote's Search / voice key, the phone page and requests made while watching all open Search with the answer.
+  - Without an AI key, Search looks exactly as it did.
+
 ## 2.13.0
 
 - **Resume anywhere: sync across devices.** Stop a film on the Shield and carry on from the same minute on the laptop or the box. Favourites and programme reminders follow you too.
