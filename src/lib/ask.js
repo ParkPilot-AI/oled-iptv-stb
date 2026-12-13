@@ -11,8 +11,10 @@ import { findChannel, findTitle, guideRows, withinMinutes, localIso } from './as
 
 export { findChannel, findTitle, guideRows, withinMinutes, playingContext, localIso, chanKey } from './askmatch.js';
 
-// ---------- the panel's state (store: ask) ----------
-// ask: null (closed) | { phase: 'idle' | 'listening' | 'thinking' | 'result', heard, result, error }
+// ---------- state (store: ask), shown on the Search page ----------
+// ask: null | { phase: 'listening' | 'thinking' | 'result', heard, result, error }
+// Search and Ask ONYX are one page: typing searches as you go; OK on the keyboard's
+// "Ask" key, the mic, the phone or the remote's voice key asks.
 
 export const voiceAvailable = () => {
   try {
@@ -22,25 +24,31 @@ export const voiceAvailable = () => {
   }
 };
 
-/** Open the panel; listen straight away where there's a microphone. */
+/** Go to Search; listen straight away where there's a microphone. */
 export function openAsk({ listen = true } = {}) {
   const canListen = listen && voiceAvailable();
-  setState({ ask: { phase: canListen ? 'listening' : 'idle', heard: '', result: null, error: '' } });
-  if (canListen && !window.OnyxNative.listen()) setState({ ask: { phase: 'idle', heard: '', result: null, error: '' } });
+  setState({ detail: null, section: 'search', ask: canListen ? { phase: 'listening', heard: '', result: null, error: '' } : null });
+  if (canListen && !window.OnyxNative.listen()) setState({ ask: null });
+  requestAnimationFrame(() => document.querySelector('[data-focus-group="search-kb"] .focusable')?.focus());
 }
 
-export function listenAgain() {
-  openAsk({ listen: true });
-}
+export const listenAgain = () => openAsk({ listen: true });
 
 export const closeAsk = () => setState({ ask: null });
+
+/** Put words in the search box (the Search page follows `searchSet`). */
+export function setSearchText(q) {
+  setState({ searchSet: { q: String(q || ''), at: Date.now() } });
+}
 
 const say = (patch) => setState((s) => ({ ask: { ...(s.ask || {}), ...patch } }));
 
 /** Run a request (from the voice recogniser, the phone or the on-screen keyboard). */
 export async function runAsk(text) {
   const q = String(text || '').trim();
-  if (!q) return say({ phase: 'idle', error: 'I didn’t catch that. Try again.' });
+  if (!q) return say({ phase: 'result', result: { type: 'message', text: 'I didn’t catch that. Try again.' } });
+  if (getState().section !== 'search') setState({ detail: null, section: 'search' });
+  setSearchText(q);
   say({ phase: 'thinking', heard: q, result: null, error: '' });
   let r;
   try {
@@ -53,7 +61,8 @@ export async function runAsk(text) {
 
 /** Show a result Claude already gave (asked in the player overlay, handed over here). */
 export function showAsk(result, q) {
-  setState({ ask: { phase: 'thinking', heard: q || '', result: null, error: '' } });
+  setState({ detail: null, section: 'search', ask: { phase: 'thinking', heard: q || '', result: null, error: '' } });
+  setSearchText(q);
   return act(result, q);
 }
 
@@ -97,13 +106,11 @@ async function act(r, q) {
     }
     case 'unknown':
       return say({ phase: 'result', result: { type: 'message', text: r.say } });
-    default: {
-      // A plain search (also when there's no AI key).
+    default:
+      // A plain search (also when there's no AI key): the results below are it.
       closeAsk();
-      const { searchFor } = await import('../views/Search.jsx');
-      searchFor(r.query || q);
+      if ((r.query || q) !== q) setSearchText(r.query || q);
       return setState({ detail: null, section: 'search' });
-    }
   }
 }
 

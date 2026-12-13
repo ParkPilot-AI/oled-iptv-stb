@@ -8,14 +8,13 @@ import { CHIPS, sportsChannels, uhdMovies, recentlyAdded, addRecent } from '../l
 import { VirtualKeyboard } from '../components/VirtualKeyboard.jsx';
 import { PosterCard, ChannelCard, Carousel } from '../components/Cards.jsx';
 import { Focusable } from '../components/Focusable.jsx';
+import { Modal } from '../components/Modal.jsx';
+import { PhoneQr } from '../components/PhoneQr.jsx';
+import { Icon } from '../components/Icons.jsx';
+import { AskResults } from '../components/AskOnyx.jsx';
+import { runAsk, listenAgain, voiceAvailable, closeAsk } from '../lib/ask.js';
 
 const memory = { q: '', chip: null };
-
-/** Start the Search page on `q` (Ask ONYX hands plain searches here). */
-export function searchFor(q) {
-  memory.q = String(q || '');
-  memory.chip = null;
-}
 
 /** Recent searches for this playlist and household profile. */
 function useRecentSearches() {
@@ -48,6 +47,21 @@ export function Search() {
   // Claude: what they probably mean (typos, half a title, the plot, an actor).
   const suggested = useAiSuggestions(dq);
   const [recent, remember] = useRecentSearches();
+  // Ask ONYX lives here: the keyboard's last key asks, the mic listens, the phone types.
+  const aiOn = useStore((s) => !!s.settings?.aiKey && s.settings?.ai !== false);
+  const ask = useStore((s) => s.ask);
+  const searchSet = useStore((s) => s.searchSet);
+  const voice = voiceAvailable();
+  const [phone, setPhone] = useState(false);
+  // Words from voice / the phone / a hand-off go into the box (and are searched too).
+  useEffect(() => {
+    if (searchSet) setQ(searchSet.q);
+  }, [searchSet]);
+  // Typing something new clears an answer to the previous question.
+  useEffect(() => {
+    if (ask && ask.phase !== 'listening' && ask.heard && q.trim() !== ask.heard) closeAsk();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
   useEffect(() => {
     memory.q = q;
     memory.chip = chip;
@@ -66,11 +80,28 @@ export function Search() {
   return (
     <div className="search">
       <div className="search-left">
-        <h1>Search</h1>
-        <VirtualKeyboard value={q} onChange={setQ} placeholder="Type to search…" group="search-kb" active={!detailOpen} />
+        <div className="search-head">
+          <h1>Search</h1>
+          {aiOn && (
+            <Focusable className="search-mic" onSelect={() => (voice ? listenAgain() : setPhone(true))} aria-label={voice ? 'Speak' : 'Ask from your phone'}>
+              <Icon name="mic" size="1.3rem" />
+              <span>{voice ? 'Speak' : 'Phone'}</span>
+            </Focusable>
+          )}
+        </div>
+        <VirtualKeyboard
+          value={q}
+          onChange={setQ}
+          placeholder={aiOn ? 'Search, or ask anything…' : 'Type to search…'}
+          group="search-kb"
+          active={!detailOpen}
+          {...(aiOn ? { doneLabel: 'Ask', onDone: () => q.trim() && runAsk(q) } : {})}
+        />
+        {aiOn && <p className="search-hint muted">Ask: “a funny film under 90 minutes”, “what football’s on tonight?”</p>}
       </div>
       <div className="search-results">
-        {!res && (
+        <AskResults />
+        {!res && !ask && (
           <>
             <div className="search-chips" data-focus-group="s-chips">
               {CHIPS.map((c) => (
@@ -92,7 +123,11 @@ export function Search() {
             {chip ? <ChipResults id={chip} catalog={catalog} /> : <p className="empty big">Channels, movies and series appear here as you type.</p>}
           </>
         )}
-        {res && !total && !suggested.length && <p className="empty big">No results for “{dq}”</p>}
+        {res && !total && !suggested.length && !ask && (
+          <p className="empty big">
+            No results for “{dq}”{aiOn ? ' · press Ask to ask ONYX instead' : ''}
+          </p>
+        )}
         {res && (
           <>
             {suggested.length > 0 && (
@@ -120,6 +155,21 @@ export function Search() {
           </>
         )}
       </div>
+      {phone && (
+        <Modal onClose={() => setPhone(false)} className="phone-keys" priority={150}>
+          <h2>Ask ONYX from your phone</h2>
+          <PhoneQr
+            kind="ask"
+            title="Scan with your phone"
+            text="Same Wi-Fi as this TV. Type, or tap the microphone on your phone’s keyboard and speak. Ask as often as you like."
+          />
+          <div className="row-buttons">
+            <Focusable className="btn btn-primary" onSelect={() => setPhone(false)}>
+              Close
+            </Focusable>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
