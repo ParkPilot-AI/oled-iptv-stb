@@ -237,7 +237,12 @@ const handlers = {
   'cloudsync:now': ({ profileId }) => cloudsync.syncNow(profileId),
   'cloudsync:status': async ({ profileId }) => {
     const code = (await store.getSettings()).syncCode || '';
-    return { on: validSyncCode(code), code: showSyncCode(code), last: await cloudsync.lastSync(profileId) };
+    return {
+      on: validSyncCode(code),
+      code: showSyncCode(code),
+      last: await cloudsync.lastSync(profileId),
+      as: await cloudsync.syncIdentity(profileId).catch(() => null),
+    };
   },
   'cloudsync:start': async ({ profileId, code }) => {
     const c = code ? cleanSyncCode(code) : newSyncCode();

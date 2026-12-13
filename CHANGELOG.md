@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.1
+
+- **Fix: sync across devices now works when devices were set up with different server addresses.** Devices used to share only if the provider's address had been entered exactly the same way. Providers often give more than one address (http and https, different ports, backup domains), so two TVs on the same account could each sync only with themselves. Devices now share by provider username and household profile.
+  - Once updated, each device sends what it has again on its next sync, so nothing is lost.
+  - **Syncing as** (Settings → System → Sync across devices) shows the account and profile each device uses. Both devices need the same profile selected.
+
 ## 2.15.0
 
 - **A more accurate TV guide.**

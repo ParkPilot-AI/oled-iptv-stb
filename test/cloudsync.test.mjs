@@ -24,10 +24,13 @@ test('sync codes: 25 unambiguous characters, shown in fives, typed loosely', () 
 });
 
 test('scope: same playlist and profile → same scope on every device', () => {
-  const a = syncScope({ server: 'http://Provider.tv:8080/', username: 'bob', viewer: 'main' });
-  assert.equal(a, syncScope({ server: 'http://provider.tv:8080', username: 'bob', viewer: 'MAIN' }));
-  assert.notEqual(a, syncScope({ server: 'http://provider.tv:8080', username: 'bob', viewer: 'kids' }));
-  assert.notEqual(a, syncScope({ server: 'http://other.tv', username: 'bob', viewer: 'main' }));
+  const a = syncScope({ username: 'bob', viewer: 'main' });
+  assert.equal(a, syncScope({ username: ' Bob ', viewer: 'MAIN' }));
+  assert.notEqual(a, syncScope({ username: 'bob', viewer: 'kids' }));
+  assert.notEqual(a, syncScope({ username: 'alice', viewer: 'main' }));
+  // The server address doesn't split devices (http/https, ports, backup domains).
+  assert.equal(a, syncScope({ server: 'http://provider.tv:8080', username: 'bob', viewer: 'main' }));
+  assert.equal(a, syncScope({ server: 'https://backup-provider.net', username: 'bob', viewer: 'main' }));
   assert.equal(a.length, 40);
 });
 

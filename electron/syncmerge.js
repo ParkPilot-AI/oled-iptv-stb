@@ -20,19 +20,21 @@ export const cleanSyncCode = (s) =>
 export const showSyncCode = (s) => cleanSyncCode(s).replace(/(.{5})(?=.)/g, '$1-');
 export const validSyncCode = (s) => /^[A-Z0-9]{20,64}$/.test(cleanSyncCode(s));
 
-/** Same playlist (provider account) and household profile on every device. */
-export function syncScope({ server, username, viewer }) {
-  let host = String(server || '').toLowerCase();
-  try {
-    host = new URL(host).host;
-  } catch {
-    /* keep as typed */
-  }
-  return crypto
-    .createHash('sha256')
-    .update(`${host}|${String(username || '')}|${String(viewer || 'main').toLowerCase()}`)
-    .digest('hex')
-    .slice(0, 40);
+/**
+ * Same playlist (provider account) and household profile on every device.
+ * The account is the provider username, not the server address: providers hand
+ * out several addresses for one account (http/https, ports, backup domains), and
+ * devices set up with different ones must still share. (2.15.1; before that the
+ * address was part of it, which split devices that typed it differently.)
+ */
+export function syncScope({ username, viewer }) {
+  const user = String(username || '')
+    .trim()
+    .toLowerCase();
+  const who = String(viewer || 'main')
+    .trim()
+    .toLowerCase();
+  return crypto.createHash('sha256').update(`v2|${user}|${who}`).digest('hex').slice(0, 40);
 }
 
 const hash = (v) =>
