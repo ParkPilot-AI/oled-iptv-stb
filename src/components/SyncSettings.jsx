@@ -72,6 +72,12 @@ export function SyncSettings() {
       {st.on ? (
         <>
           <Row label="Syncing" value={st.last ? `Last synced ${humanAgo(st.last)}` : 'Not synced yet'} onSelect={() => syncNow().then(refresh)} />
+          {st.as && (
+            <Row
+              label="Syncing as"
+              value={`${st.as.username || 'this playlist'} · ${st.as.viewer === 'main' ? 'main profile' : `${st.as.viewer}’s profile`}`}
+            />
+          )}
           <Row label="Add another TV" value="Show the code ›" onSelect={() => setModal('code')} />
           <Row
             label="Stop syncing on this TV"

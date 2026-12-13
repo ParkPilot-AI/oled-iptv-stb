@@ -40,13 +40,19 @@ async function rpc(fn, body) {
   }
 }
 
-async function scopeFor(profileId) {
+/** Which account and household profile this device syncs as (shown in Settings). */
+export async function syncIdentity(profileId) {
   const { list } = await listProfiles();
   const p = list.find((x) => x.id === profileId);
   if (!p) return null;
   const vid = getActiveViewer();
   const viewer = vid === 'main' ? 'main' : (await loadViewers()).list?.find((v) => v.id === vid)?.name || vid;
-  return syncScope({ server: p.server, username: p.username, viewer });
+  return { username: String(p.username || '').trim(), viewer };
+}
+
+async function scopeFor(profileId) {
+  const id = await syncIdentity(profileId);
+  return id ? syncScope(id) : null;
 }
 
 /**
