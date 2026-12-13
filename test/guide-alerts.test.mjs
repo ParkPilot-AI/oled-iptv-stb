@@ -83,3 +83,29 @@ test('new episodes: watched series, provider updates, episodes after the last on
   );
   assert.deepEqual(episodesAfter(info, { season: 2, episode: 1 }), []);
 });
+
+test('every document the menus read or write is allowed by the store', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+  const store = fs.readFileSync(path.join(root, 'electron/store.js'), 'utf8');
+  const allowed = new Set([...store.match(/const DOCS = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
+  const walk = (d) =>
+    fs
+      .readdirSync(path.join(root, d), { withFileTypes: true })
+      .flatMap((f) =>
+        f.isDirectory()
+          ? f.name === 'android'
+            ? []
+            : walk(path.join(d, f.name))
+          : /\.jsx?$/.test(f.name) && !/mockApi/.test(f.name)
+            ? [fs.readFileSync(path.join(root, d, f.name), 'utf8')]
+            : []
+      );
+  const used = new Set(walk('src').flatMap((src) => [...src.matchAll(/'doc:(?:get|set)',\s*\{[^}]*?name:\s*'([a-z-]+)'/g)].map((m) => m[1])));
+  assert.ok(used.has('reminders') && used.has('progress'));
+  assert.deepEqual(
+    [...used].filter((d) => !allowed.has(d)),
+    []
+  );
+});

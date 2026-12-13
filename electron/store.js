@@ -276,7 +276,8 @@ export function setActiveViewer(id) {
 
 // ---------- per-profile documents (favorites, progress, searches) ----------
 // Each household profile has its own copy per playlist (see viewers.js).
-const DOCS = new Set(['favorites', 'progress', 'ui', 'searches']);
+// Documents the menus may read and write (doc:get / doc:set); anything else is refused.
+const DOCS = new Set(['favorites', 'progress', 'ui', 'searches', 'reminders', 'new-episodes']);
 const docCache = new Map(); // key -> {data, timer, file}
 const docKey = (profileId, name) => `${profileId}/${activeViewer}/${name}`;
 const docFile = (profileId, name, viewer = activeViewer) => path.join(viewerDocDir(profileDir(profileId), viewer), `${name}.json`);
