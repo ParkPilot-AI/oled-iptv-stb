@@ -740,6 +740,17 @@ const handlers = {
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
   'ai:ask': (q) => ai.ask(q),
+  // Reminders (src/lib/reminders.js): a banner over full-screen playback, and
+  // "Watch now" from it when the channel isn't in what's playing.
+  'reminder:osd': (r) => {
+    player.ui.toOsd?.('osd:reminder', r);
+    return true;
+  },
+  'reminder:watch': async (r) => {
+    await player.stop({ reason: 'user' });
+    sendMain('reminder:watch', r);
+    return true;
+  },
   'ai:recap': (q) => ai.recap(q),
   // Asked during playback for something the player can't do itself (OsdApp): stop
   // and show it in the menus.

@@ -576,6 +576,12 @@ export function Settings() {
             {C('Hide on-screen controls after', 'osdTimeoutSec')}
             {C('Screensaver when paused', 'screensaverMin')}
             <Toggle label="Back keeps live TV playing in a corner" on={settings.pipOnBack !== false} onChange={(on) => update({ pipOnBack: on })} />
+            <TextField
+              label="Sport reminders: your teams"
+              value={settings.sportTeams || ''}
+              onChange={(v) => update({ sportTeams: v })}
+              placeholder="e.g. Arsenal, England rugby (comma separated)"
+            />
             {info?.updater && (
               <>
                 <RemoteButtonsRow />

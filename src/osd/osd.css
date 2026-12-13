@@ -753,3 +753,25 @@ html.osd-root #root {
   margin: 0 0 0.8rem;
   font-size: 1.5rem;
 }
+
+/* ---------- reminder banner ---------- */
+.osd-reminder {
+  position: absolute;
+  top: 3rem;
+  right: 4rem;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1.2rem 1.6rem;
+  border-radius: 0.9rem;
+  background: rgba(10, 10, 12, 0.92);
+  border-left: 0.35rem solid var(--accent);
+  font-size: 1.25rem;
+  max-width: 36rem;
+}
+.osd-reminder-tag {
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 700;
+}

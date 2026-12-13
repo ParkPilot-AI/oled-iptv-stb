@@ -13,6 +13,8 @@ import { NavRail } from './components/NavRail.jsx';
 import { ConfirmHost, ToastHost, usePixelShift } from './components/Modal.jsx';
 import { AskOnyx, AskEvents } from './components/AskOnyx.jsx';
 import { openAsk } from './lib/ask.js';
+import { useReminders } from './lib/reminders.js';
+import { ReminderPrompt } from './components/ReminderPrompt.jsx';
 import { Screensaver, useIdle } from './components/Screensaver.jsx';
 import { Focusable } from './components/Focusable.jsx';
 import { ItemMenu, openItemMenu } from './components/ItemMenu.jsx';
@@ -294,6 +296,8 @@ function MainApp() {
       <ConfirmHost />
       <AskOnyx />
       <AskEvents />
+      <ReminderPrompt />
+      <ReminderRunner />
       <ToastHost />
       {bootState === 'ready' && <DockCaption />}
       {bootState === 'ready' && <SyncPill />}
@@ -313,6 +317,12 @@ function MainApp() {
 function goTo(section) {
   setState({ detail: null, section });
   requestAnimationFrame(() => focusFirst(document.querySelector('.content')) || focusByKey(`rail-${section}`));
+}
+
+/** Programme reminders and your teams' matches (lib/reminders.js). */
+function ReminderRunner() {
+  useReminders();
+  return null;
 }
 
 /** Watch controllers in the background (connect/disconnect toasts). */

@@ -197,6 +197,7 @@ export const DEFAULT_SETTINGS = {
   remoteLearned: {}, // Settings → Remote buttons: Linux input code → key name ('AudioVolumeUp'…)
   remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
+  sportTeams: '', // Sport reminders: team names (comma separated) → reminders for their matches in the guide
   matchRate: 'films', // films | off: TV refresh rate follows films and episodes (box)
   hdrOutput: 'always', // always | auto (HDR films only) | off: the TV's HDR mode (box)
   // Sound
@@ -275,7 +276,8 @@ export function setActiveViewer(id) {
 
 // ---------- per-profile documents (favorites, progress, searches) ----------
 // Each household profile has its own copy per playlist (see viewers.js).
-const DOCS = new Set(['favorites', 'progress', 'ui', 'searches']);
+// Documents the menus may read and write (doc:get / doc:set); anything else is refused.
+const DOCS = new Set(['favorites', 'progress', 'ui', 'searches', 'reminders', 'new-episodes']);
 const docCache = new Map(); // key -> {data, timer, file}
 const docKey = (profileId, name) => `${profileId}/${activeViewer}/${name}`;
 const docFile = (profileId, name, viewer = activeViewer) => path.join(viewerDocDir(profileDir(profileId), viewer), `${name}.json`);

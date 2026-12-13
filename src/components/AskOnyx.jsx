@@ -9,6 +9,7 @@ import { PhoneQr } from './PhoneQr.jsx';
 import { Icon } from './Icons.jsx';
 import { api } from '../lib/api.js';
 import { useStore, openItem } from '../lib/store.js';
+import { toggleReminder, isReminded } from '../lib/reminders.js';
 import { closeAsk, listenAgain, runAsk, voiceAvailable, watchRow, openAsk, showAsk } from '../lib/ask.js';
 import { clock } from '../lib/format.js';
 
@@ -44,6 +45,7 @@ function closeAskIfListening() {
 
 export function AskOnyx() {
   const ask = useStore((s) => s.ask);
+  const reminders = useStore((s) => s.reminders);
   const [typed, setTyped] = useState('');
   useEffect(() => {
     if (!ask) setTyped('');
@@ -93,12 +95,22 @@ export function AskOnyx() {
           <div className="ask-guide">
             {r.rows.map((p, i) => {
               const live = p.start <= Date.now() && p.stop > Date.now();
+              const set = !live && isReminded(reminders, p.channel.epg, p.start);
               return (
-                <Focusable key={`${p.epgId}:${p.start}`} className="ask-prog" autoFocus={i === 0} onSelect={() => watchRow(p)}>
+                <Focusable
+                  key={`${p.epgId}:${p.start}`}
+                  className="ask-prog"
+                  autoFocus={i === 0}
+                  // On now: watch it. Later: remind me (OK again to forget).
+                  onSelect={() => (live ? watchRow(p) : toggleReminder(p, p.channel))}
+                >
                   <span className="ask-prog-logo">
                     <ChannelLogo ch={p.channel} size={160} />
                   </span>
-                  <span className="ask-prog-when">{live ? <b className="ask-now">ON NOW</b> : `${clock(p.start)}–${clock(p.stop)}`}</span>
+                  <span className="ask-prog-when">
+                    {live ? <b className="ask-now">ON NOW</b> : `${clock(p.start)}–${clock(p.stop)}`}
+                    {!live && <small className="ask-remind">{set ? '⏰ Reminder set' : 'OK: remind me'}</small>}
+                  </span>
                   <span className="ask-prog-title">
                     {p.title}
                     <small>{p.channel.name}</small>
