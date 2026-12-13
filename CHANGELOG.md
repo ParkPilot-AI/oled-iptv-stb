@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.0
+
+- **Skip Intro and Skip Recap.** During a series episode's intro or "previously on…", a button appears: OK skips it, and ▲ skips that series' intros automatically from then on. You can also switch that per series in the player's ≡ menu.
+  - Timings come from two free community databases, TheIntroDB and IntroDB, looked up by the series' TMDB/IMDb id. IMDb lookups need your TMDB key.
+  - Each timing is checked against the episode's length, so a copy cut differently doesn't get a wrong button.
+  - When a show isn't in either database, ONYX learns from you: skip forward early in an episode, and the next episode of that season offers Skip Intro at the same point.
+- **Up Next at the credits.** When a credits timing is known, the next-episode card appears as the credits start, not 30 seconds before the end.
+- **Sleep timer** (player ≡ menu): 15, 30, 60 or 90 minutes, or the end of this episode or film. A one-minute warning appears before it ends. Then ONYX does the same as Settings → Power → Sleep: it stops playback, and turns the picture off where it can.
 ## 2.8.3
 
 - **Fix: the player overlay on the set-top box and Linux desktop.** Since 2.8.0, the overlay listened for two Android-only messages (fast channel changes and typed channel numbers). The box and desktop bridge refuses messages it doesn't know, which stopped the overlay from drawing. Both are now allowed.
