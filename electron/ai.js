@@ -29,6 +29,9 @@ import {
   parseContentReply,
   ASK_SYSTEM,
   parseAskReply,
+  GUIDE_MATCH_SYSTEM,
+  guideMatchPrompt,
+  parseGuideMatch,
 } from './aiText.js';
 
 export { applyEnglishNames };
@@ -355,6 +358,51 @@ If you don't know the title well enough to be accurate, reply with exactly: UNKN
     });
     const text = String(reply || '').trim();
     return { text: /^UNKNOWN\b/.test(text) ? '' : text.slice(0, 900) };
+  }).catch(() => ({ text: '' }));
+}
+
+// ---------- TV guide ----------
+
+/**
+ * Match leftover playlist channels to guide channels: [{ id, name, cands }] →
+ * { streamId: guideId | null } (null = Claude found no match). Only channels with
+ * candidates are asked; never invents programme times.
+ */
+export async function matchGuideChannels(unmatched) {
+  const { key } = await settings();
+  if (!key) return null;
+  const todo = (unmatched || []).filter((u) => u.cands?.length).slice(0, 240);
+  const out = {};
+  for (let i = 0; i < todo.length; i += 40) {
+    const batch = todo.slice(i, i + 40);
+    try {
+      const reply = await claude({ key, system: GUIDE_MATCH_SYSTEM, prompt: guideMatchPrompt(batch), maxTokens: 1500, timeoutMs: 45000 });
+      Object.assign(out, parseGuideMatch(reply, batch));
+    } catch (e) {
+      console.warn('[ai] guide match:', e.message);
+      break;
+    }
+  }
+  return out;
+}
+
+/** One sentence about a programme with no description in the guide (cached; shown marked AI). */
+export async function guideBlurb({ title, channel = '' } = {}) {
+  const { key } = await settings();
+  const t = String(title || '')
+    .trim()
+    .slice(0, 120);
+  if (!key || !t) return { text: '' };
+  return cachedList(`blurb:${t.toLowerCase()}`, 30 * 864e5, async () => {
+    const reply = await claude({
+      key,
+      system: `You write one-line TV guide descriptions for a UK TV box, in British English: one sentence, at most 25 words, no spoilers, no times or dates. Describe what the programme is (or the series, for an episode). If you don't know it well enough to be accurate, reply with exactly: UNKNOWN`,
+      prompt: `Programme: ${t}${channel ? `\nChannel: ${channel}` : ''}`,
+      maxTokens: 80,
+      timeoutMs: 15000,
+    });
+    const text = String(reply || '').trim();
+    return { text: /^UNKNOWN\b/.test(text) ? '' : text.slice(0, 220) };
   }).catch(() => ({ text: '' }));
 }
 

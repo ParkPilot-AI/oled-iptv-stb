@@ -19,6 +19,7 @@ import { ReminderPrompt } from './components/ReminderPrompt.jsx';
 import { Screensaver, useIdle } from './components/Screensaver.jsx';
 import { Focusable } from './components/Focusable.jsx';
 import { ItemMenu, openItemMenu } from './components/ItemMenu.jsx';
+import { GuideFix } from './components/GuideFix.jsx';
 import { Login } from './views/Login.jsx';
 import { Home } from './views/Home.jsx';
 import { LiveTV } from './views/LiveTV.jsx';
@@ -294,6 +295,7 @@ function MainApp() {
       {bootState === 'ready' && <ProvisionPrompt />}
       {bootState === 'ready' && <ControllerWatch />}
       {bootState === 'ready' && <ItemMenu />}
+      {bootState === 'ready' && <GuideFix />}
       <ConfirmHost />
       <AskEvents />
       <ReminderPrompt />

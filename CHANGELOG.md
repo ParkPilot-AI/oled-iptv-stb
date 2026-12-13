@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.15.0
+
+- **A more accurate TV guide.**
+  - **Channels find their listings by name.** Many playlists give channels a wrong guide id, or none at all. ONYX now reads the guide's own channel list and matches channels by name and country. "BBC One HD", "BBC 1" and "BBC One London" all find the same channel, and so do "ITV" and "ITV1" or "Channel 5" and "5". A +1 channel gets its own +1 listings.
+  - **Freeview listings for UK channels (on by default).** The Freeview guide covers the UK free-to-air channels, including the regional ones, with the broadcasters' own times for the next 7 days. Where it covers a channel well, the guide uses it in place of the provider's. Settings → Library has the switch and **Regional listings**, which picks the BBC One, ITV and Channel 4 region (London by default).
+  - **Guides that run early or late are put right.** If the provider's guide for a channel runs a whole hour out (common around the clock change), the times are shifted to match Freeview.
+  - **Gaps are filled live.** When the guide has nothing on now for a channel, ONYX asks the provider for its live now-and-next.
+  - **Claude matches the rest** (when AI is on). Channels the names couldn't match are sent with a few likely guide channels each, and Claude picks the same channel or none. It never sees or invents programme times. Each channel is only asked about once.
+  - **Fix one channel yourself.** In Live TV, highlight a channel, press ≡, then choose **Fix TV guide for this channel**. Pick the right guide channel (what's on now is shown to help), or choose Automatic to undo.
+  - **Extra guides.** Settings → Library → Extra TV guides takes your own XMLTV addresses. The best guide is chosen for each channel.
+  - **Cleaner listings.** Titles lose clutter like "(HD)", "[S]" and "New:". Live broadcasts show a red LIVE marker. Films, sport, news, kids' programmes and series each get a coloured stripe, with a key at the top of the guide and a label above the title.
+  - **A line about blank programmes** (when AI is on). If the guide has no description for the programme you're on, Claude writes one line, marked AI.
+  - **Guide status.** Settings → Library shows the guide sources, how many channels were matched, and any guides that were put right.
+
 ## 2.14.1
 
 - **Hyprland: video no longer disappears when a title starts (sound kept playing over the desktop).** With NVIDIA's 620 driver, its Vulkan layer and mpv both attached HDR colour information to the video window, and Hyprland closed mpv's display connection over it. mpv now draws with OpenGL on Wayland, so only mpv sends colour information; HDR10 still reaches the TV and hardware decoding stays on.

@@ -19,6 +19,7 @@ import { clock, progressPct, humanDuration } from '../lib/format.js';
 import { localeCountry, orderCats } from '../lib/region.js';
 import { warmLogos } from '../lib/logowarm.js';
 import { toggleReminder, isReminded } from '../lib/reminders.js';
+import { api } from '../lib/api.js';
 
 const WINDOW = 2 * 3600e3; // visible time span
 const MAX_AHEAD = 34 * 3600e3; // how far right the window may scroll
@@ -336,7 +337,7 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
               <Focusable
                 key={p.start}
                 data-epg-key={`${rowIndex}:${p.start}`}
-                className={`prog ${live ? 'is-live' : ''} ${p.start < ws ? 'cut-left' : ''} ${p.placeholder ? 'is-empty' : ''}`}
+                className={`prog ${live ? 'is-live' : ''} ${p.start < ws ? 'cut-left' : ''} ${p.placeholder ? 'is-empty' : ''} ${p.tag ? `tag-${p.tag}` : ''}`}
                 style={{ left: `${((a - ws) / span) * 100}%`, width: `${((b - a) / span) * 100}%` }}
                 favItem={ch}
                 autoFocus={p.start === focusedStart}
@@ -349,6 +350,7 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
                       ⏰{' '}
                     </span>
                   )}
+                  {p.live && <span className="prog-livebadge">LIVE </span>}
                   {p.title}
                 </span>
                 {!p.placeholder && (
@@ -374,6 +376,7 @@ function Hero({ channel, prog, now }) {
   const when = !real ? '' : live ? 'LIVE' : mins < 60 ? `In ${mins} min` : `${dayLabel(prog.start)} ${clock(prog.start)}`;
   return (
     <section className="guide-hero">
+      <GuideLegend />
       <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Monogram name={channel.name} />} />
       <div className="hero-text">
         <div className="hero-meta">
@@ -382,6 +385,8 @@ function Hero({ channel, prog, now }) {
             {channel.num ? `${channel.num} · ` : ''}
             {channel.name}
           </span>
+          {real && TAG_LABEL[prog.tag] && <span className={`tag tag-genre tag-${prog.tag}`}>{TAG_LABEL[prog.tag]}</span>}
+          {real && prog.live && !live && <span className="tag tag-live">Live broadcast</span>}
           {real && (
             <span className="muted">
               {clock(prog.start)} – {clock(prog.stop)} · {humanDuration((prog.stop - prog.start) / 1000)}
@@ -395,7 +400,51 @@ function Hero({ channel, prog, now }) {
           </div>
         )}
         {real && prog.desc && <p className="hero-desc">{prog.desc}</p>}
+        {real && !prog.desc && <AiBlurb title={prog.title} channel={channel.name} />}
       </div>
     </section>
+  );
+}
+
+const TAG_LABEL = { film: 'Film', sport: 'Sport', news: 'News', kids: 'Kids', series: 'Series' };
+
+/** Colour key for the programme stripes. */
+function GuideLegend() {
+  return (
+    <div className="guide-legend" aria-hidden="true">
+      {Object.entries(TAG_LABEL).map(([k, v]) => (
+        <span key={k} className={`legend-${k}`}>
+          {v}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** No description in the guide: one line from Claude (when AI is on), marked AI. */
+function AiBlurb({ title, channel }) {
+  const on = useStore((s) => !!s.settings?.aiKey && s.settings?.ai !== false);
+  const [text, setText] = useState('');
+  useEffect(() => {
+    setText('');
+    if (!on || !title || title.length < 3) return;
+    let cancelled = false;
+    // Only for a programme you stay on (not every one you pass).
+    const t = setTimeout(() => {
+      api
+        .invoke('ai:blurb', { title, channel })
+        .then((r) => !cancelled && setText(r?.text || ''))
+        .catch(() => {});
+    }, 900);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [on, title, channel]);
+  if (!text) return null;
+  return (
+    <p className="hero-desc hero-ai">
+      <span className="tag tag-muted">AI</span> {text}
+    </p>
   );
 }

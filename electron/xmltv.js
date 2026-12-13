@@ -40,16 +40,47 @@ function parseAttrs(s) {
 
 const TITLE_RE = /<title\b[^>]*>([\s\S]*?)<\/title>/i;
 const DESC_RE = /<desc\b[^>]*>([\s\S]*?)<\/desc>/i;
+const CATEGORY_RE = /<category\b[^>]*>([\s\S]*?)<\/category>/gi;
+const NAME_RE = /<display-name\b[^>]*>([\s\S]*?)<\/display-name>/gi;
 
 /**
- * @param {(p:{channel:string,start:number,stop:number,title:string,desc:string})=>void} onProgramme
+ * @param {(p:{channel:string,start:number,stop:number,title:string,desc:string,categories:string[]})=>void} onProgramme
+ * @param {(c:{id:string,names:string[]})=>void} [onChannel] — the guide's channel list
+ *   (XMLTV puts it before the programmes; it's what lets channels be matched by name).
  */
-export function createXmltvParser(onProgramme) {
+export function createXmltvParser(onProgramme, onChannel) {
   let buf = '';
   let count = 0;
 
-  function drain(final) {
+  function channels() {
+    if (!onChannel) return;
     let pos = 0;
+    for (;;) {
+      const open = buf.indexOf('<channel', pos);
+      const prog = buf.indexOf('<programme', pos);
+      if (open === -1 || (prog !== -1 && prog < open)) return pos;
+      const close = buf.indexOf('</channel>', open);
+      if (close === -1) return open;
+      const block = buf.slice(open, close);
+      const headEnd = block.indexOf('>');
+      const attrs = parseAttrs(block.slice(8, headEnd));
+      if (attrs.id)
+        onChannel({
+          id: decodeEntities(attrs.id),
+          names: [...block.slice(headEnd + 1).matchAll(NAME_RE)].map((m) => decodeEntities(m[1]).trim()).filter(Boolean),
+        });
+      pos = close + 10;
+    }
+  }
+
+  function drain(final) {
+    const after = channels();
+    if (after != null && buf.indexOf('<programme') === -1) {
+      // Still in the channel list: keep from where it stopped.
+      buf = final ? '' : buf.slice(after);
+      return;
+    }
+    let pos = after || 0;
     for (;;) {
       const open = buf.indexOf('<programme', pos);
       if (open === -1) {
@@ -78,6 +109,7 @@ export function createXmltvParser(onProgramme) {
           stop: Number.isFinite(stop) ? stop : start + 3600000,
           title: decodeEntities(t?.[1] || ''),
           desc: decodeEntities(d?.[1] || ''),
+          categories: [...body.matchAll(CATEGORY_RE)].map((m) => decodeEntities(m[1]).trim()),
         });
       }
       pos = close + 12;
@@ -108,7 +140,10 @@ export function createEpgCollector({ from, to, wanted, maxDesc = 400 }) {
     if (p.stop < from || p.start > to) return;
     const key = p.channel.toLowerCase();
     if (wanted && !wanted.has(key)) return;
-    (index[key] ||= []).push([p.start, p.stop, p.title, p.desc.length > maxDesc ? p.desc.slice(0, maxDesc) + '…' : p.desc]);
+    const row = [p.start, p.stop, p.title, p.desc.length > maxDesc ? p.desc.slice(0, maxDesc) + '…' : p.desc];
+    // Optional: programme tag (film/sport/news/kids/series) and a live flag.
+    if (p.tag || p.live) row.push(p.tag || '', p.live ? 1 : 0);
+    (index[key] ||= []).push(row);
     kept++;
   };
   return {
@@ -127,6 +162,14 @@ export function createEpgCollector({ from, to, wanted, maxDesc = 400 }) {
 }
 
 /** Binary search helpers over a sorted programme list. */
+/** [start, stop, title, desc, tag?, live?] → programme object. */
+export function progObj(p) {
+  const o = { start: p[0], stop: p[1], title: p[2], desc: p[3] };
+  if (p[4]) o.tag = p[4];
+  if (p[5]) o.live = true;
+  return o;
+}
+
 export function nowNext(list, at = Date.now()) {
   if (!list?.length) return { now: null, next: null };
   let lo = 0;
@@ -139,7 +182,7 @@ export function nowNext(list, at = Date.now()) {
       lo = mid + 1;
     } else hi = mid - 1;
   }
-  const toObj = (p) => (p ? { start: p[0], stop: p[1], title: p[2], desc: p[3] } : null);
+  const toObj = (p) => (p ? progObj(p) : null);
   const cur = idx >= 0 && list[idx][1] > at ? list[idx] : null;
   return { now: toObj(cur), next: toObj(list[idx + 1]) };
 }
@@ -149,7 +192,7 @@ export function range(list, from, limit = 12) {
   const out = [];
   for (const p of list) {
     if (p[1] <= from) continue;
-    out.push({ start: p[0], stop: p[1], title: p[2], desc: p[3] });
+    out.push(progObj(p));
     if (out.length >= limit) break;
   }
   return out;

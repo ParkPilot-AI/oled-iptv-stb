@@ -1254,6 +1254,7 @@ small {
   padding-bottom: 1rem;
 }
 .guide-hero {
+  position: relative;
   flex: none;
   height: 13.5rem;
   display: flex;
@@ -1452,6 +1453,93 @@ small {
 .prog.is-live {
   background: #1a1a1a;
   background-clip: padding-box;
+}
+/* Programme types (from the guide's categories): a stripe on the left edge. */
+.prog[class*='tag-']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0.3rem;
+  background: var(--stripe);
+}
+.prog.tag-film,
+.legend-film,
+.tag-genre.tag-film {
+  --stripe: #b07cff;
+}
+.prog.tag-sport,
+.legend-sport,
+.tag-genre.tag-sport {
+  --stripe: #3ccf6e;
+}
+.prog.tag-news,
+.legend-news,
+.tag-genre.tag-news {
+  --stripe: #e5484d;
+}
+.prog.tag-kids,
+.legend-kids,
+.tag-genre.tag-kids {
+  --stripe: #ffb224;
+}
+.prog.tag-series,
+.legend-series,
+.tag-genre.tag-series {
+  --stripe: #3e9bff;
+}
+.tag-genre {
+  background: transparent;
+  color: var(--stripe);
+  border: 1px solid var(--stripe);
+}
+.prog-livebadge {
+  color: #ff5a5f;
+  font-weight: 700;
+  font-size: 0.85em;
+}
+.prog:focus .prog-livebadge {
+  color: inherit;
+}
+.guide-legend {
+  position: absolute;
+  top: 0.4rem;
+  right: 0;
+  display: flex;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.guide-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.35rem;
+  border-radius: 0.15rem;
+  background: var(--stripe);
+}
+.hero-ai .tag {
+  margin-right: 0.4rem;
+  font-size: 0.75rem;
+}
+.guide-fix-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.guide-fix-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  text-align: left;
+}
+.guide-fix-name .tag {
+  margin-left: 0.5rem;
+}
+.guide-fix-sub {
+  font-size: 0.85rem;
 }
 .prog.is-empty {
   background: #0b0b0b;
@@ -3039,4 +3127,9 @@ body:focus,
 }
 .sync-modal {
   max-width: 64rem;
+}
+.setting-note {
+  margin: 0.3rem 0 0.8rem;
+  padding: 0 1.4rem;
+  font-size: 0.9rem;
 }

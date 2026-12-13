@@ -12,6 +12,8 @@ export function useNowNext(items) {
   const [tick, setTick] = useState(0);
   const [data, setData] = useState({});
   const key = useMemo(() => [...new Set(items.map((i) => i.epg).filter(Boolean))].join('\n'), [items]);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 60000);
@@ -25,6 +27,14 @@ export function useNowNext(items) {
       try {
         const r = await api.invoke('epg:nowNext', { profileId: pid, ids: key.split('\n') });
         if (!cancelled) setData((d) => ({ ...d, ...r }));
+        // Nothing on now in the guide: ask the provider live (a few channels, cached 10 min).
+        const gaps = itemsRef.current.filter((i) => i.epg && !r[i.epg]?.now).slice(0, 8);
+        if (gaps.length && !cancelled) {
+          const live = await api.invoke('epg:live', { profileId: pid, ids: gaps.map((i) => i.id) });
+          const add = {};
+          for (const i of gaps) if (live[i.id]?.now || live[i.id]?.next) add[i.epg] = live[i.id];
+          if (!cancelled && Object.keys(add).length) setData((d) => ({ ...d, ...add }));
+        }
       } catch {
         /* guide optional */
       }
