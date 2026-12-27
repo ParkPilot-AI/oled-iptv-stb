@@ -1,5 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useStore, setState, boot, toggleFavorite, favRegistry, activateProfile, getState, powerOff, toast, sleep, wake, watchNow, play } from './lib/store.js';
+import {
+  useStore,
+  setState,
+  boot,
+  toggleFavorite,
+  favRegistry,
+  activateProfile,
+  getState,
+  powerOff,
+  toast,
+  sleep,
+  wake,
+  watchNow,
+  play,
+  resumeEntry,
+  openItem,
+} from './lib/store.js';
 import { dispatchKey, dispatchKeyUp, setLongPressHandler, useBack, useKeyHandler, keyAction, setKeyOverrides, overridesFrom } from './nav/keys.js';
 import { VolumeHud, changeVolume } from './components/VolumeHud.jsx';
 import { JobModal, useProvision } from './components/SystemUpdate.jsx';
@@ -25,7 +41,7 @@ import { Home } from './views/Home.jsx';
 import { LiveTV } from './views/LiveTV.jsx';
 import { Library } from './views/Library.jsx';
 import { Favorites } from './views/Favorites.jsx';
-import { Search } from './views/Search.jsx';
+import { Search, presetSearch } from './views/Search.jsx';
 import { Settings } from './views/Settings.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
@@ -258,6 +274,30 @@ function MainApp() {
     },
     { priority: -5 }
   );
+  // Opened from another app on the TV (Lumen's Continue watching and picks): resume a film or
+  // episode, show a series, or search. On a cold start, wait for the playlist to be ready.
+  useEffect(() => {
+    let alive = true;
+    const take = async () => {
+      const req = await api.invoke('ui:takeOpen').catch(() => null);
+      if (!req || !alive) return;
+      for (let i = 0; i < 80 && alive && !getState().profileId; i++) await new Promise((r) => setTimeout(r, 250));
+      if (!alive || !getState().profileId) return;
+      const it = req.item;
+      if (it && (it.kind === 'movie' || it.kind === 'episode')) resumeEntry({ item: it });
+      else if (it && it.kind === 'series') openItem(it);
+      else if (req.query) {
+        presetSearch(req.query);
+        goTo('search');
+      }
+    };
+    take();
+    const off = api.on('ui:open', take);
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, []);
   useEffect(
     () =>
       api.on('ui:navigate', ({ to } = {}) => {

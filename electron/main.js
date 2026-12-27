@@ -808,6 +808,8 @@ const handlers = {
     if (['home', 'guide', 'logo'].includes(to)) sendMain('ui:navigate', { to });
     return true;
   },
+  // Requests from other apps (Lumen) exist only on Android: nothing to collect here.
+  'ui:takeOpen': () => null,
   'phonelogin:start': (arg) => phoneLogin.start(arg || {}),
   'phonelogin:stop': () => phoneLogin.stop(),
   'bt:status': () => bluetooth.status(),

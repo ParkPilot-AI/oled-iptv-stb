@@ -33,6 +33,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Opened from another app on the TV (the Lumen launcher): resume a film or episode,
+                 show a series, or search. See MainActivity.openRequest. -->
+            <intent-filter>
+                <action android:name="tv.onyx.app.action.OPEN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <provider

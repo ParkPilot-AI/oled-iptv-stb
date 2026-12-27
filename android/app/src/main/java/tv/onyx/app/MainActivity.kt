@@ -2,6 +2,7 @@ package tv.onyx.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -63,6 +64,24 @@ class MainActivity : Activity() {
         osd.loadUrl("${WebHost.ORIGIN}/index.html#osd")
         main.requestFocus()
         Thread { Images.prune(this) }.start()
+        takeOpenIntent(intent)
+    }
+
+    // ---------- opened from another app (Lumen's Continue watching and picks) ----------
+    /** The last request from another app, until the menus page collects it (Bridge.takeOpen). */
+    @Volatile var pendingOpen: String? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeOpenIntent(intent)
+    }
+
+    private fun takeOpenIntent(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN) return
+        pendingOpen = openRequest(intent.getStringExtra("item"), intent.getStringExtra("query")) ?: return
+        // A running page collects it now; on a cold start the page asks once it's ready.
+        emitTo(main, "ui:open", "{}")
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -211,6 +230,35 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val ACTION_OPEN = "tv.onyx.app.action.OPEN"
+        private val OPEN_KINDS = setOf("movie", "episode", "series")
+        private val ITEM_FIELDS = listOf(
+            "kind", "id", "name", "icon", "ext", "season", "episode", "plot", "duration",
+            "seriesId", "seriesName", "seriesIcon", "seriesTmdb", "tmdbId",
+        )
+
+        /**
+         * What another app asked for, as {item?, query?} JSON, or null. Any app on the TV can send
+         * this, so only a film, episode or series from the viewer's own playlist is accepted, with
+         * known fields only (never a file path or a stream address), or a short search.
+         */
+        fun openRequest(itemJson: String?, query: String?): String? {
+            val out = JSONObject()
+            if (!itemJson.isNullOrBlank()) {
+                val src = runCatching { JSONObject(itemJson) }.getOrNull() ?: return null
+                if (src.optString("kind") !in OPEN_KINDS || src.opt("id") == null) return null
+                val item = JSONObject()
+                for (k in ITEM_FIELDS) {
+                    val v = src.opt(k) ?: continue
+                    if (v is String || v is Number || v is Boolean) item.put(k, if (v is String) v.take(2000) else v)
+                }
+                out.put("item", item)
+            }
+            val q = query?.trim()?.take(100)
+            if (!q.isNullOrEmpty()) out.put("query", q)
+            return if (out.length() == 0) null else out.toString()
+        }
+
         const val REQ_VOICE = 4711
         val KEY_NAMES = mapOf(
             KeyEvent.KEYCODE_BACK to "BrowserBack",

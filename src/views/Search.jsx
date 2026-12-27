@@ -16,6 +16,12 @@ import { runAsk, listenAgain, voiceAvailable, closeAsk } from '../lib/ask.js';
 
 const memory = { q: '', chip: null };
 
+/** Start the next search with this text (another app asked ONYX to search for a title). */
+export function presetSearch(q) {
+  memory.q = String(q || '');
+  memory.chip = null;
+}
+
 /** Recent searches for this playlist and household profile. */
 function useRecentSearches() {
   const profileId = useStore((s) => s.profileId);

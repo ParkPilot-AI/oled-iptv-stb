@@ -233,6 +233,11 @@ const handlers = {
   'ai:english': ({ text }) => ai.englishText(text),
   'ai:suggest': ({ query }) => ai.suggest(query),
   'ai:ask': (q) => ai.ask(q),
+  // Opened from another app on the TV (Lumen): MainActivity keeps the request until asked.
+  'ui:takeOpen': () => {
+    const s = N.takeOpen?.();
+    return s ? JSON.parse(s) : null;
+  },
   // Sync across devices (electron/cloudsync.js).
   'cloudsync:now': ({ profileId }) => cloudsync.syncNow(profileId),
   'cloudsync:status': async ({ profileId }) => {
