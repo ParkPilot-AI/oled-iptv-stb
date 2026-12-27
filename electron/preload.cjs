@@ -40,6 +40,7 @@ const INVOKE = new Set([
   'system:sleep',
   'system:wake',
   'ui:navigate',
+  'ui:takeOpen',
   'storage:drives',
   'storage:list',
   'storage:eject',
@@ -122,6 +123,7 @@ const EVENTS = new Set([
   'storage:changed',
   'remote:key',
   'ui:navigate',
+  'ui:open',
   'remote:raw',
   'settings:keys',
 ]);

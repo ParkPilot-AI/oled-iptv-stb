@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Open from the Lumen launcher (Android TV).** Lumen's Continue watching row and its "What shall we watch?" picks can open ONYX straight to a film or episode (resuming where you left off), a series page, or a search. Other apps send ONYX the `tv.onyx.app.action.OPEN` intent with an `item` (film, episode or series from your own playlist, known fields only) or a `query`.
+
 ## 2.15.1
 
 - **Fix: sync across devices now works when devices were set up with different server addresses.** Devices used to share only if the provider's address had been entered exactly the same way. Providers often give more than one address (http and https, different ports, backup domains), so two TVs on the same account could each sync only with themselves. Devices now share by provider username and household profile.

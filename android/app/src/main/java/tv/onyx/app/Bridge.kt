@@ -39,6 +39,14 @@ class Bridge(private val activity: MainActivity, private val osdPage: Boolean) {
 
     @JavascriptInterface fun exit() = activity.runOnUiThread { activity.finishAndRemoveTask() }
 
+    /** A request from another app (MainActivity.openRequest), once; null when there's none. */
+    @JavascriptInterface fun takeOpen(): String? {
+        if (osdPage) return null
+        val v = activity.pendingOpen
+        activity.pendingOpen = null
+        return v
+    }
+
     /** Ask ONYX: is there a speech recogniser (Shield / Google TV yes, Fire TV no)? */
     @JavascriptInterface fun voiceAvailable(): Boolean = activity.voiceAvailable()
 
