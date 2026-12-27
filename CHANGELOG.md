@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.1
+
+- **Fix: Cast & crew photos now load.** The photos on film and series pages, and on a person's page, were loaded straight from TMDB. Every other picture in ONYX goes through its own image cache, and these now do too, so they load and stay saved on the device. A photo that can't load shows the person's initials instead of a blank circle.
+
 ## 2.16.0
 
 - **Open from the Lumen launcher (Android TV).** Lumen's Continue watching row and its "What shall we watch?" picks can open ONYX straight to a film or episode (resuming where you left off), a series page, or a search. Other apps send ONYX the `tv.onyx.app.action.OPEN` intent with an `item` (film, episode or series from your own playlist, known fields only) or a `query`.
