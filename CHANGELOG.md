@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.0
 
 - **Open from the Lumen launcher (Android TV).** Lumen's Continue watching row and its "What shall we watch?" picks can open ONYX straight to a film or episode (resuming where you left off), a series page, or a search. Other apps send ONYX the `tv.onyx.app.action.OPEN` intent with an `item` (film, episode or series from your own playlist, known fields only) or a `query`.
 
