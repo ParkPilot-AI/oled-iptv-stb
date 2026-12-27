@@ -1,7 +1,7 @@
 // Cast & crew on title pages, a person's page (their work in your playlist), a
 // film's collection, and "Catch me up" (AI recap). TMDB via electron/discover.js.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../lib/api.js';
+import { api, imgUrl } from '../lib/api.js';
 import { useStore, getState, setState, openItem } from '../lib/store.js';
 import { matchMixed } from '../lib/discover.js';
 import { Focusable } from './Focusable.jsx';
@@ -50,7 +50,9 @@ export function CastRow({ kind, tmdbId }) {
       <div className="cast-scroll">
         {people.map((p) => (
           <Focusable key={`${p.id}:${p.role}`} className="cast-chip" onSelect={() => openPerson(p)}>
-            <span className="cast-photo">{p.photo ? <img src={p.photo} alt="" loading="lazy" /> : <Monogram name={p.name} />}</span>
+            <span className="cast-photo">
+              <Photo src={p.photo} width={185} name={p.name} />
+            </span>
             <span className="cast-name">{p.name}</span>
             <small className="cast-role">{p.role}</small>
           </Focusable>
@@ -86,7 +88,7 @@ export function PersonPage({ person, back }) {
     <div ref={ref} className="detail person-page">
       <div className="person-head">
         <span className="person-photo">
-          {person.photo || d?.photo ? <img src={d?.photo || person.photo} alt="" /> : <Monogram name={d?.name || person.name} />}
+          <Photo src={d?.photo || person.photo} width={420} name={d?.name || person.name} />
         </span>
         <div>
           <h1>{d?.name || person.name}</h1>
@@ -192,4 +194,13 @@ export function RecapModal({ title, year, season, episode, kind, label, onClose 
       </div>
     </Modal>
   );
+}
+
+/** A TMDB photo through the app's image cache (raw remote URLs don't load in the app); initials if none or it fails. */
+function Photo({ src, width, name }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  const url = imgUrl(src, width);
+  if (!url || failed) return <Monogram name={name} />;
+  return <img src={url} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} />;
 }
