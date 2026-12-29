@@ -1,5 +1,5 @@
 import { useEffect, useState, useDeferredValue, useMemo } from 'react';
-import { useStore, openItem, getState } from '../lib/store.js';
+import { useStore, openItem, getState, setState } from '../lib/store.js';
 import { api } from '../lib/api.js';
 import { searchCatalog } from '../lib/search.js';
 import { useNowNext } from '../lib/epg.js';
@@ -72,6 +72,30 @@ export function Search() {
     memory.q = q;
     memory.chip = chip;
   }, [q, chip]);
+  // Search starts empty each time it's opened: leaving it clears the box, the
+  // filter and any answer (recent searches keep what you looked for).
+  useEffect(
+    () => () => {
+      memory.q = '';
+      memory.chip = null;
+      setState({ searchSet: null, ask: null });
+    },
+    []
+  );
+  // Coming back to ONYX after a while away (15 minutes or more) also starts afresh.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt >= 15 * 60e3) {
+        setQ('');
+        setChip(null);
+        setState({ searchSet: null, ask: null });
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
   useEffect(() => {
     if (q.trim()) setChip(null);
   }, [q]);

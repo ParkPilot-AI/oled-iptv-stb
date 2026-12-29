@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.2
+
+- **Search starts empty each time you open it.** Leaving Search clears the box, the filter and any Ask ONYX answer, so it's fresh next time. Coming back to ONYX after 15 minutes or more away also clears it. What you searched for is still under Recent searches. Opening a film or series from the results and pressing Back still returns you to your results.
+
 ## 2.16.1
 
 - **Fix: Cast & crew photos now load.** The photos on film and series pages, and on a person's page, were loaded straight from TMDB. Every other picture in ONYX goes through its own image cache, and these now do too, so they load and stay saved on the device. A photo that can't load shows the person's initials instead of a blank circle.
