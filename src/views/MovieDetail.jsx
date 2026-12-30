@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAiOn, useEnglish, pickPlot } from '../lib/english.js';
 import { api } from '../lib/api.js';
-import { useStore, setState, getState, play, toggleFavorite, isFavorite } from '../lib/store.js';
+import { useStore, setState, getState, play, toggleFavorite, isFavorite, progressPatch } from '../lib/store.js';
 import { Focusable } from '../components/Focusable.jsx';
 import { LazyImg } from '../components/Cards.jsx';
 import { TrailerButton } from '../components/TrailerButton.jsx';
@@ -45,7 +45,7 @@ export async function clearProgress(key) {
   const { progress, profileId } = getState();
   const next = { ...progress };
   delete next[key];
-  setState({ progress: next });
+  setState(progressPatch(next));
   await api.invoke('doc:set', { profileId, name: 'progress', data: next });
 }
 

@@ -15,6 +15,7 @@ import { createXmltvParser, createEpgCollector } from '../xmltv.js';
 import { guideIndex, matchChannel, bestGuide, guideOffset, shiftList, tidyTitle, isLiveTitle, programmeTag, candidateFinder } from '../epgmatch.js';
 import fs from 'node:fs';
 import { buildIptvMatcher, buildTvLogoMatcher, homeCountryOf, pickLogos } from '../artmatch.js';
+import { fillAdultCategories } from '../adultfetch.js';
 
 const IPTV_ORG = process.env.IPTV_ORG_API || 'https://iptv-org.github.io/api';
 
@@ -65,13 +66,20 @@ async function loadCatalog(creds, post) {
   const live = normLive(await get('get_live_streams'));
   post({ stage: 'movies', live: live.length });
   const [vod, series] = await Promise.all([get('get_vod_streams'), get('get_series')]);
-  return {
+  const out = {
     live: { categories: normCategories(liveCats), items: live },
     vod: { categories: normCategories(vodCats), items: normVod(vod) },
     series: { categories: normCategories(seriesCats), items: normSeries(series) },
     fetchedAt: Date.now(),
   };
+  // Many panels leave adult categories out of the full lists and only give their
+  // titles when the category is asked for by itself: fetch those (best effort).
+  post({ stage: 'adult' });
+  await fillAdultCategories(creds, out.vod, 'get_vod_streams', normVod, fetchJson);
+  await fillAdultCategories(creds, out.series, 'get_series', normSeries, fetchJson);
+  return out;
 }
+
 
 /** Stream one XMLTV document (gzip sniffed) into a parser; returns bytes read. */
 async function streamXmltv(url, parser, onBytes) {

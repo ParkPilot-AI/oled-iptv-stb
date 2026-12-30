@@ -3,7 +3,7 @@
 // device changed. The work happens in electron/cloudsync.js.
 import { useEffect } from 'react';
 import { api } from './api.js';
-import { getState, setState, useStore, view } from './store.js';
+import { getState, setState, useStore, view, progressPatch } from './store.js';
 
 let favTimer = null;
 
@@ -18,7 +18,8 @@ export async function syncNow() {
 
 async function reloadDocs(pid, docs) {
   const patch = {};
-  if (docs.includes('progress')) patch.progress = (await api.invoke('doc:get', { profileId: pid, name: 'progress' }).catch(() => null)) || {};
+  if (docs.includes('progress'))
+    Object.assign(patch, progressPatch((await api.invoke('doc:get', { profileId: pid, name: 'progress' }).catch(() => null)) || {}));
   if (docs.includes('favorites')) {
     const favs = await api.invoke('doc:get', { profileId: pid, name: 'favorites' }).catch(() => null);
     Object.assign(patch, view(getState().catalogRaw, favs || {}));

@@ -1,4 +1,4 @@
-// Adult channels: Hidden by default; an optional 4-digit PIN guards switching to Shown.
+// Adult content: Hidden by default; an optional 4-digit PIN guards switching to Shown.
 // Only a salted hash of the PIN is stored, and the renderer never sees it.
 import crypto from 'node:crypto';
 
@@ -27,3 +27,6 @@ export function pinPatch(s, { pin, current }) {
   if (!validPin(pin)) throw new Error('The PIN must be 4 digits');
   return { adultPinHash: hashPin(pin) };
 }
+
+/** Opening the Adult section: true when no PIN is set or this is the PIN. */
+export const checkPin = (s, pin) => !s.adultPinHash || hashPin(pin) === s.adultPinHash;

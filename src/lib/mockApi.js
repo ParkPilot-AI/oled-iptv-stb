@@ -119,6 +119,9 @@ function makeCatalog() {
     const m = vod[i];
     vod.push({ ...m, id: 90000 + i, name: `${m.name} 4K`, cat: '107' }, { ...m, id: 91000 + i, name: `${m.name} SD` });
   }
+  // Demo adult category (plain placeholder titles): Settings → General → Adult content.
+  vodCats.push({ id: '190', name: 'XXX | Adults' }, { id: '191', name: 'VOD Hidden', adult: true });
+  for (let i = 0; i < 40; i++) vod.push({ kind: 'movie', id: 95000 + i, name: `Late Feature ${i + 1}`, cat: i % 4 ? '190' : '191', icon: posterArt(i + 40, `Late Feature ${i + 1}`), rating: 0, added: 1700100000 + i, ext: 'mp4' });
   live.forEach((c, i) => i < 2000 && (c.icon = channelLogo(i, c.name)));
   series.forEach((m, i) => (m.icon = posterArt(i + 11, m.name)));
   return {
@@ -328,6 +331,7 @@ export function createMockApi() {
       ls.set('settings', settings);
       return { ...settings, adultPinSet: !!settings.adultPin };
     },
+    'adult:check': ({ pin }) => !settings.adultPin || pin === settings.adultPin,
     'adult:pin': ({ pin, current }) => {
       if (settings.adultPin && current !== settings.adultPin) throw new Error('Wrong PIN');
       if (pin && !/^\d{4}$/.test(pin)) throw new Error('The PIN must be 4 digits');

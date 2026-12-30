@@ -44,7 +44,7 @@ export function episodesAfter(info, last) {
 const checked = new Map(); // `${seriesId}:${added}` → result or null (this session)
 
 export function useNewEpisodes(max = 8) {
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const catalog = useStore((s) => s.catalog);
   const pid = useStore((s) => s.profileId);
   const candidates = useMemo(() => updatedSince(watchedSeries(progress), catalog?.series?.items).slice(0, max), [progress, catalog, max]);

@@ -152,6 +152,12 @@ const ENGLISH = new Set(['GB', 'US', 'IE', 'CA', 'AU']);
 // "Adult Swim" and "Young Adult" are not adult content; "18+" / "+18" need their own
 // boundaries because \b never matches next to "+".
 export const ADULT_RE = /\b(?:xxx|porn|playboy|hustler|brazzers|private|dorcel|redlight|(?<!young[\s-])adults?(?![\s-]*swim))\b|(?<![\w+])(?:18\s?\+|\+\s?18)(?!\w)|🔞/i;
+// Category names only (wider: also "Erotic", "Adultos", "Erwachsene", "NSFW", "Sexy"…).
+// Not for titles: a film called "Sex Education" isn't adult.
+export const ADULT_CAT_RE = new RegExp(
+  `${ADULT_RE.source}|\\b(?:erotic[ao]?|erotik|érotique|adultos|adulte|adulti|erwachsene|nsfw|hentai|sexy|xxx\\w*)\\b`,
+  'i'
+);
 const RULES = [
   ['adult', ADULT_RE],
   ['kids', /\b(kids?|child(ren)?|cartoons?|junior|jr|baby|toons?|cbeebies|cbbc|nick(elodeon|jr|toons)?|disney (channel|jr|junior|xd)|boomerang|pop|tiny pop|cartoonito|ketchup|duck ?tv|kika|gulli)\b/i],

@@ -25,6 +25,7 @@ const INVOKE = new Set([
   'discover:lists',
   'adult:show',
   'adult:pin',
+  'adult:check', // the PIN when opening the Adult section
   'trailer:get',
   'trailer:play',
   'system:provision:status',

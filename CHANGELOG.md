@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.17.0
+
+- **Adult section.** Turn on **Settings → General → Adult content** (renamed from "Adult channels") to add **Adult** to the side menu, with a lock icon. It has all your provider's adult films and series, with Recently added, Films and Series, and one tab per adult category.
+  - Adult films and series never appear in Movies, TV Shows, Home, Search, Continue Watching or Favourites. They stay in Adult.
+  - Adult channels still appear in Live TV when adult content is on.
+  - **PIN:** if you set an **Adult PIN**, it's needed to turn adult content on, and each time you open Adult. Kids profiles never see adult content.
+- **Finds adult titles the app missed before.**
+  - It now uses the provider's own adult marking (`is_adult`) on categories and titles.
+  - It recognises more category names: "Erotic", "Adultos", "Adulte", "Erwachsene", "NSFW", "Sexy" and others.
+  - Many providers leave adult categories out of their full film list. ONYX now asks for each of those categories by itself when it loads the playlist.
+
 ## 2.16.2
 
 - **Search starts empty each time you open it.** Leaving Search clears the box, the filter and any Ask ONYX answer, so it's fresh next time. Coming back to ONYX after 15 minutes or more away also clears it. What you searched for is still under Recent searches. Opening a film or series from the results and pressing Back still returns you to your results.

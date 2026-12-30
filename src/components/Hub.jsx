@@ -106,7 +106,7 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
   );
 
   const isFav = useStore((s) => (cur ? isFavorite(s.favorites, cur) : false));
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const canResume = !!(cur && resumeFor(progress, cur));
 
   const focusHero = (h) => {

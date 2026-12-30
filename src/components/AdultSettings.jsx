@@ -1,7 +1,9 @@
-// Settings → General: "Adult channels: Hidden / Shown" and the optional 4-digit PIN.
+// Settings → General: "Adult content: Hidden / Shown" and the optional 4-digit PIN.
+// Shown: adult channels in Live TV, and adult films and series in their own Adult section.
 import { useState } from 'react';
 import { api } from '../lib/api.js';
-import { setState, toast, refreshView, adultStatus } from '../lib/store.js';
+import { setState, getState, toast, refreshView, adultStatus } from '../lib/store.js';
+import { adultTitleCount } from '../lib/adult.js';
 import { Focusable } from './Focusable.jsx';
 import { Modal } from './Modal.jsx';
 import { VirtualKeyboard } from './VirtualKeyboard.jsx';
@@ -17,12 +19,16 @@ export function PinDialog({ title, onDone, onClose }) {
   );
 }
 
-/** Toast after switching to Shown: say so when there is nothing for it to reveal. */
+/** Toast after switching to Shown: what it revealed, and where. */
 function shownToast() {
-  const { count, kids } = adultStatus();
-  if (kids) return toast('Adult channels shown for other profiles · this is a Kids profile', 4000);
-  if (!count) return toast('Adult channels shown · your provider’s playlist has no adult channels, films or series', 5000);
-  toast(`Adult channels shown · ${count.toLocaleString()} channels and titles`);
+  const { kids } = adultStatus();
+  if (kids) return toast('Adult content shown for other profiles · this is a Kids profile', 4000);
+  const { channels, movies, series } = adultTitleCount(getState().catalogRaw);
+  if (!channels && !movies && !series) return toast('Adult content shown · your provider’s playlist has no adult channels, films or series', 5000);
+  const bits = [];
+  if (movies || series) bits.push(`${(movies + series).toLocaleString()} films and series in Adult`);
+  if (channels) bits.push(`${channels.toLocaleString()} channels in Live TV`);
+  toast(`Adult content shown · ${bits.join(' · ')}`, 5000);
 }
 
 export function AdultRows({ settings }) {
@@ -37,7 +43,8 @@ export function AdultRows({ settings }) {
   const toggle = async () => {
     if (settings.showAdult) {
       apply(await api.invoke('adult:show', { show: false }));
-      return toast('Adult channels hidden');
+      if (getState().section === 'adult') setState({ section: 'home' });
+      return toast('Adult content hidden');
     }
     if (settings.adultPinSet) return setDialog('unlock');
     apply(await api.invoke('adult:show', { show: true }));
@@ -69,24 +76,20 @@ export function AdultRows({ settings }) {
   return (
     <>
       <Focusable className="setting-row" onSelect={toggle}>
-        <span>Adult channels</span>
+        <span>Adult content</span>
         <span className="setting-value">
           {settings.showAdult ? 'Shown' : 'Hidden'} <span className="muted">›</span>
         </span>
       </Focusable>
       <Focusable className="setting-row" onSelect={() => setDialog(settings.adultPinSet ? 'current' : 'new')}>
-        <span>Adult channels PIN</span>
+        <span>Adult PIN</span>
         <span className="setting-value muted">{settings.adultPinSet ? 'Set · OK to change' : 'Not set'}</span>
       </Focusable>
       {dialog && (
         <PinDialog
           key={dialog}
           title={
-            dialog === 'unlock'
-              ? 'Enter PIN to show adult channels'
-              : dialog === 'current'
-                ? 'Enter current PIN'
-                : 'New 4-digit PIN (OK with none to remove it)'
+            dialog === 'unlock' ? 'Enter PIN to show adult content' : dialog === 'current' ? 'Enter current PIN' : 'New 4-digit PIN (OK with none to remove it)'
           }
           onDone={onPin}
           onClose={() => {

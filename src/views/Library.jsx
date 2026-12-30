@@ -19,7 +19,7 @@ const COLS = 8;
 export function Library({ section }) {
   const sec = useStore((s) => s.catalog[section]);
   const favs = useStore((s) => s.favorites[section === 'vod' ? 'movie' : 'series']);
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const mem = memory[section];
   const isVod = section === 'vod';
   const kind = isVod ? 'movie' : 'tv';

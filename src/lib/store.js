@@ -1,4 +1,4 @@
-import { filterAdult, filterFavs, adultCount } from './adult.js';
+import { filterAdult, filterFavs, filterProgress, adultCount } from './adult.js';
 import { dedupeSection, capItem } from './dedupe.js';
 import { applyTheme, applyFocusStyle } from './theme.js';
 import { nextEpisodeIn, withUpNext, epShort } from './nextEpisode.js';
@@ -23,6 +23,9 @@ let state = {
   favoritesAll: { live: [], movie: [], series: [] },
   catalogRaw: null,
   progress: {},
+  progressShown: {},
+  adult: null,
+  adultIds: null,
   section: 'home',
   detail: null, // {kind:'movie'|'series', item}
   toast: null,
@@ -84,13 +87,28 @@ function indexSection(sec, sortFn) {
  * All channels, Search, Home rows, zapping lists) comes from here, so the adult filter
  * applies everywhere. The unfiltered copies are kept for saving and for "Shown".
  */
-export function view(raw = state.catalogRaw, favs = state.favoritesAll, show = !!state.settings?.showAdult && !state.viewer?.kids) {
+export function view(raw = state.catalogRaw, favs = state.favoritesAll, show = !!state.settings?.showAdult && !state.viewer?.kids, progress = state.progress) {
   const f = filterAdult(raw, show);
   const all = { live: [], movie: [], series: [], ...(favs || {}) };
-  return { catalogRaw: raw, favoritesAll: all, catalog: raw ? indexCatalog(f.raw) : null, favorites: filterFavs(all, f.hidden, show) };
+  const d = state.settings?.dedupe !== false ? dedupeSection : (sec) => sec;
+  return {
+    catalogRaw: raw,
+    favoritesAll: all,
+    catalog: raw ? indexCatalog(f.raw) : null,
+    favorites: filterFavs(all, f.hidden, show, f.ids),
+    // The Adult section (adult content on): its own films and series.
+    adult:
+      f.adult && f.adult.vod.items.length + f.adult.series.items.length ? { vod: indexSection(d(f.adult.vod)), series: indexSection(d(f.adult.series)) } : null,
+    adultIds: f.ids,
+    // Progress as Home, rows and recommendations see it (no adult titles); detail pages use `progress`.
+    progressShown: filterProgress(progress, f.ids),
+  };
 }
 
-/** What "Adult channels: Shown" will reveal: { count, kids } (a Kids profile never shows any). */
+/** A new progress doc, with the copy the rows see. */
+export const progressPatch = (progress) => ({ progress: progress || {}, progressShown: filterProgress(progress || {}, state.adultIds) });
+
+/** What "Adult content: Shown" will reveal: { count, kids } (a Kids profile never shows any). */
 export const adultStatus = () => ({ count: adultCount(state.catalogRaw), kids: !!state.viewer?.kids });
 
 /** Re-apply the adult filter after the setting changes. */
@@ -175,7 +193,7 @@ export async function chooseViewer(id, pin) {
       api.invoke('doc:get', { profileId: pid, name: 'favorites' }),
       api.invoke('doc:get', { profileId: pid, name: 'progress' }),
     ]);
-    setState({ ...view(state.catalogRaw, favorites), progress: progress || {}, boot: 'ready', section: 'home', detail: null });
+    setState({ ...view(state.catalogRaw, favorites, undefined, progress || {}), progress: progress || {}, boot: 'ready', section: 'home', detail: null });
   } else await openPlaylist();
 }
 
@@ -201,7 +219,7 @@ export async function activateProfile(id, { force = false } = {}) {
     ]);
     setState({
       account,
-      ...view(raw, favorites),
+      ...view(raw, favorites, undefined, progress || {}),
       progress: progress || {},
       boot: 'ready',
       section: 'home',
@@ -300,7 +318,7 @@ api.on('player:closed', async (summary) => {
       /* offline or no series info: nothing to suggest */
     }
   }
-  setState({ progress, ...view(state.catalogRaw, favorites) });
+  setState({ progress, ...view(state.catalogRaw, favorites, undefined, progress) });
   if (next) toast(`Up next: ${epShort(next)}${next.name ? ` · ${next.name}` : ''} — first in Continue Watching`, 5000);
 });
 

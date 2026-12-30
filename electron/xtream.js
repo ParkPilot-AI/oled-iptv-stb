@@ -145,8 +145,11 @@ const num = (x) => {
 };
 const cat = (it) => str(it.category_id ?? (Array.isArray(it.category_ids) ? it.category_ids[0] : ''));
 
+// Panels that mark adult content say so with is_adult = 1 (on categories and titles).
+const adultFlag = (x) => (x && (x.is_adult === 1 || x.is_adult === '1' || x.is_adult === true) ? { adult: true } : {});
+
 export function normCategories(list) {
-  return arr(list).map((c) => ({ id: str(c.category_id), name: str(c.category_name).trim() || 'Untitled' }));
+  return arr(list).map((c) => ({ id: str(c.category_id), name: str(c.category_name).trim() || 'Untitled', ...adultFlag(c) }));
 }
 
 export function normLive(list) {
@@ -183,6 +186,7 @@ export function normVod(list) {
       ext: str(s.container_extension) || 'mp4',
       year: yearOf(s),
       ...(num(s.tmdb || s.tmdb_id) ? { tmdbId: num(s.tmdb || s.tmdb_id) } : {}),
+      ...adultFlag(s),
     }));
 }
 
@@ -199,6 +203,7 @@ export function normSeries(list) {
       added: num(s.last_modified),
       year: yearOf(s),
       ...(num(s.tmdb || s.tmdb_id) ? { tmdbId: num(s.tmdb || s.tmdb_id) } : {}),
+      ...adultFlag(s),
     }));
 }
 

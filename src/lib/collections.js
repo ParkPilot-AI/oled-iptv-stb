@@ -50,7 +50,7 @@ async function lookup(film, catalog, watchedIds) {
 
 export function useCompleteCollections() {
   const on = useStore((s) => !!s.settings?.tmdbKey && s.settings?.artSource !== 'off');
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const catalog = useStore((s) => s.catalog);
   const films = useMemo(() => watchedFilms(progress), [progress]);
   const sig = films.map((f) => f.id).join(',');

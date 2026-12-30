@@ -13,6 +13,7 @@ asarUnpack:
   - electron/xtream.js
   - electron/artmatch.js
   - electron/epgmatch.js
+  - electron/adultfetch.js
   - electron/data/**
 extraResources:
   # Drop mpv.exe (+ its DLLs, if any) in resources/mpv/win before running `npm run dist:win`.

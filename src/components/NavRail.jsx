@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: 'series', label: 'TV Shows', icon: 'series' },
   { id: 'media', label: 'USB & Media', icon: 'usb', whenDrives: true },
   { id: 'favorites', label: 'Favourites', icon: 'star' },
+  { id: 'adult', label: 'Adult', icon: 'lock', whenAdult: true },
   { id: 'search', label: 'Search', icon: 'search' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
@@ -23,6 +24,8 @@ export function NavRail({ section, onSelect }) {
   const settings = useStore((s) => s.settings);
   // "USB & Media" appears while a drive is connected (or while you're on it).
   const hasDrives = useStore((s) => (s.drives || []).length > 0);
+  // "Adult" appears while adult content is shown and the playlist has adult films or series.
+  const hasAdult = useStore((s) => !!s.adult);
   return (
     <nav
       ref={ref}
@@ -37,25 +40,27 @@ export function NavRail({ section, onSelect }) {
         <Mark className="rail-mark" height="1.5rem" />
         <Wordmark className="rail-label" height="1.5rem" />
       </div>
-      {SECTIONS.filter((s) => (!s.optional || settings?.[s.optional]) && (!s.whenDrives || hasDrives || section === s.id)).map((s) => (
-        <Focusable
-          key={s.id}
-          focusKey={`rail-${s.id}`}
-          className={`rail-item ${section === s.id ? 'is-active' : ''}`}
-          data-focus-default={section === s.id ? '' : undefined}
-          onSelect={() => {
-            onSelect(s.id);
-            // Move into the newly rendered content.
-            requestAnimationFrame(() => {
-              const main = document.querySelector('.content');
-              if (main) focusFirst(main);
-            });
-          }}
-        >
-          <Icon name={s.icon} size="1.75rem" />
-          <span className="rail-label">{s.label}</span>
-        </Focusable>
-      ))}
+      {SECTIONS.filter((s) => (!s.optional || settings?.[s.optional]) && (!s.whenDrives || hasDrives || section === s.id) && (!s.whenAdult || hasAdult)).map(
+        (s) => (
+          <Focusable
+            key={s.id}
+            focusKey={`rail-${s.id}`}
+            className={`rail-item ${section === s.id ? 'is-active' : ''}`}
+            data-focus-default={section === s.id ? '' : undefined}
+            onSelect={() => {
+              onSelect(s.id);
+              // Move into the newly rendered content.
+              requestAnimationFrame(() => {
+                const main = document.querySelector('.content');
+                if (main) focusFirst(main);
+              });
+            }}
+          >
+            <Icon name={s.icon} size="1.75rem" />
+            <span className="rail-label">{s.label}</span>
+          </Focusable>
+        )
+      )}
     </nav>
   );
 }

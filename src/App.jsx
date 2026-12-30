@@ -42,6 +42,7 @@ import { LiveTV } from './views/LiveTV.jsx';
 import { Library } from './views/Library.jsx';
 import { Favorites } from './views/Favorites.jsx';
 import { Search, presetSearch } from './views/Search.jsx';
+import { Adult } from './views/Adult.jsx';
 import { Settings } from './views/Settings.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
@@ -513,6 +514,7 @@ function Shell() {
     series: Library,
     favorites: Favorites,
     search: Search,
+    adult: Adult,
     settings: Settings,
     media: Media,
   }[section];

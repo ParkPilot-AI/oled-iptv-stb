@@ -137,7 +137,7 @@ const recsCache = new Map();
  */
 export function useBecauseYouWatched(max = 2) {
   const hasKey = useStore((s) => !!s.settings?.tmdbKey && s.settings?.artSource !== 'off');
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const catalog = useStore((s) => s.catalog);
   const sources = useMemo(() => {
     const seen = new Set();
@@ -242,7 +242,7 @@ let picksCache = null; // { sig, promise }
 /** "Picked For You": Claude's picks from what this viewer watched and favourited. */
 export function usePickedForYou() {
   const on = useStore(aiOnSel);
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const favs = useStore((s) => s.favorites);
   const catalog = useStore((s) => s.catalog);
   const req = useMemo(() => {

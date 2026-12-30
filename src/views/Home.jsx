@@ -25,7 +25,7 @@ const memory = { tab: 'featured' };
 
 export function Home() {
   const catalog = useStore((s) => s.catalog);
-  const progress = useStore((s) => s.progress);
+  const progress = useStore((s) => s.progressShown);
   const favs = useStore((s) => s.favorites);
   const [tab, setTab] = useState(memory.tab);
   const hubRef = useRef(null);

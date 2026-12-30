@@ -702,6 +702,7 @@ const handlers = {
     await store.saveViewers();
     return viewers.publicViewers(db);
   },
+  'adult:check': async (arg) => adult.checkPin(await store.getSettings(), arg?.pin),
   'adult:pin': async (arg) => adult.publicSettings(await store.updateSettings(adult.pinPatch(await store.getSettings(), arg || {}))),
   'volume:change': async ({ action }) => {
     let r = await audio.systemVolume(action).catch(() => null);

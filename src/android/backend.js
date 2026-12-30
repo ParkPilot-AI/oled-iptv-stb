@@ -148,6 +148,7 @@ const handlers = {
     if (arg?.show && (await activeViewerObj())?.kids) throw new Error('Not available on a Kids profile');
     return adult.publicSettings(await store.updateSettings(adult.showAdultPatch(await store.getSettings(), arg || {})));
   },
+  'adult:check': async (arg) => adult.checkPin(await store.getSettings(), arg?.pin),
   'adult:pin': async (arg) => adult.publicSettings(await store.updateSettings(adult.pinPatch(await store.getSettings(), arg || {}))),
 
   'viewers:list': async () => viewers.publicViewers(await store.loadViewers()),
