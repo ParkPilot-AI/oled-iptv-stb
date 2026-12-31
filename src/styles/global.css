@@ -147,6 +147,146 @@ small {
   }
 }
 
+/* ---------- start-up logo animation (components/LogoIntro.jsx) ---------- */
+.logo-intro {
+  --w: 26rem; /* wordmark width */
+  --o: 24.75%; /* the "O" is the first 343 / 1386 of the wordmark */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+}
+.logo-intro-word {
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 1386 / 315;
+  background: var(--text);
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+  /* Only the "O" at first (centred), then the word opens out to the right. */
+  clip-path: inset(0 calc(100% - var(--o)) 0 0);
+  transform: translateX(calc((100% - var(--o)) / 2));
+  opacity: 0;
+  animation:
+    intro-o 0.6s var(--ease-spring) forwards,
+    intro-open 0.75s cubic-bezier(0.65, 0, 0.35, 1) 0.6s forwards;
+}
+.logo-intro-gleam {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 0 43%, rgba(255, 214, 140, 0.9) 48%, #fff 50%, rgba(245, 158, 11, 0.8) 52%, transparent 57% 100%);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  animation: intro-gleam 0.9s ease-in-out 1.3s forwards;
+}
+.logo-intro-line {
+  position: relative;
+  width: var(--w);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgba(245, 245, 245, 0.16);
+  transform: scaleX(0);
+  animation: intro-line 0.7s var(--ease-spring) 1.5s forwards;
+}
+.logo-intro-line span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  left: -30%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: intro-shimmer 1.6s ease-in-out 2.2s infinite;
+}
+.logo-intro-text {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  animation: intro-fade 0.5s ease 1.9s forwards;
+}
+/* A later loading screen: the finished logo, no replay. */
+.logo-intro.is-settled .logo-intro-word,
+.logo-intro.is-settled .logo-intro-line,
+.logo-intro.is-settled .logo-intro-text {
+  animation: none;
+  opacity: 1;
+  clip-path: none;
+  transform: none;
+}
+.logo-intro.is-settled .logo-intro-gleam {
+  animation: none;
+  opacity: 0;
+}
+.logo-intro.is-settled .logo-intro-line span {
+  animation-delay: 0s;
+}
+@keyframes intro-o {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes intro-open {
+  from {
+    clip-path: inset(0 calc(100% - var(--o)) 0 0);
+    transform: translateX(calc((100% - var(--o)) / 2));
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes intro-gleam {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes intro-line {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes intro-shimmer {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@keyframes intro-fade {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-intro .logo-intro-word,
+  .logo-intro .logo-intro-line,
+  .logo-intro .logo-intro-text {
+    animation: none;
+    opacity: 1;
+    clip-path: none;
+    transform: none;
+  }
+  .logo-intro .logo-intro-gleam,
+  .logo-intro .logo-intro-line span {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex;

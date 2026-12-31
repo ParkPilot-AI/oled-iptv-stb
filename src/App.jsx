@@ -42,6 +42,7 @@ import { LiveTV } from './views/LiveTV.jsx';
 import { Library } from './views/Library.jsx';
 import { Favorites } from './views/Favorites.jsx';
 import { Search, presetSearch } from './views/Search.jsx';
+import { LogoIntro } from './components/LogoIntro.jsx';
 import { Settings } from './views/Settings.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
@@ -392,8 +393,7 @@ function ProvisionPrompt() {
 function Splash({ text }) {
   return (
     <div className="splash">
-      <div className="spinner" />
-      <p>{text}</p>
+      <LogoIntro text={text} />
     </div>
   );
 }
