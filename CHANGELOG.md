@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.18.0
+
+- **Live TV in the UK order, like Sky and Freeview.** UK channels now come first, with their Sky numbers: BBC One 101, BBC Two 102, ITV1 103, Channel 4 104, 5 105, then Sky One, Sky Atlantic, Dave, E4 and so on.
+  - Film channels are in the 300s, sport in the 400s (Sky Sports Main Event 401), news in the 500s (Sky News 501) and kids in the 600s (CBeebies 608). +1 channels are 100 higher (ITV1+1 203).
+  - The number keys tune to these numbers.
+  - Each section (Entertainment, Movies, Sports, News, Documentaries, Kids, Music) lists its mainstream UK channels first. The sections are in Sky's order.
+  - Where a playlist has several versions of a channel, the best one gets the number: your region (Settings → Library → Regional listings), then HD. The other versions follow from 800, and every other channel from 1000 in your provider's order.
+  - The provider's "UK:" prefix is hidden on these channels in the guide. Favourites follow the same numbers.
+  - **Settings → Library → Channel order**: Automatic (the UK order for UK playlists), UK: Sky & Freeview numbers, or Your provider's numbers.
+
 ## 2.17.0
 
 - **Catch-up TV.** For channels your provider records, the TV guide now goes back a day.

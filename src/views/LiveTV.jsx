@@ -27,14 +27,15 @@ const ROW_REM = 5.4;
 
 // cat: null until you pick one — then Favourites (if you have any) opens first.
 const memory = { cat: null, row: 0 };
+// In the order Sky lists them (Entertainment 1xx, Movies 3xx, Sports 4xx, News 5xx, Kids 6xx).
 const GENRES = [
   ['entertainment', 'Entertainment'],
-  ['documentaries', 'Documentaries'],
-  ['kids', 'Kids'],
   ['movies', 'Movies'],
-  ['music', 'Music'],
   ['sports', 'Sports'],
   ['news', 'News'],
+  ['documentaries', 'Documentaries'],
+  ['kids', 'Kids'],
+  ['music', 'Music'],
   ['international', 'International'],
   ['adult', 'Adult'],
 ];
@@ -48,7 +49,12 @@ const dayLabel = (t) => {
 
 export function LiveTV() {
   const live = useStore((s) => s.catalog.live);
-  const favs = useStore((s) => s.favorites.live);
+  const savedFavs = useStore((s) => s.favorites.live);
+  // Favourites as they are in the playlist now (current number, logo and guide).
+  const favs = useMemo(() => {
+    const byId = new Map(live.items.map((c) => [c.id, c]));
+    return savedFavs.map((f) => byId.get(f.id) || f).sort((a, b) => (a.num || 1e9) - (b.num || 1e9));
+  }, [savedFavs, live]);
   const [catId, setCatId] = useState(() => memory.cat ?? (favs.length ? '__fav' : '__all'));
   const homeCountry = useMemo(() => localeCountry(), []);
   // Favourites' logos ahead of time (they're what you open first).
@@ -331,8 +337,8 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
     <div className={`guide-row ${focusedRow ? 'is-focused' : ''}`}>
       <div className="guide-ch">
         <span className="guide-num">{ch.num || ''}</span>
-        <LazyImg src={ch.icon} width={160} className="guide-logo" fallback={<Monogram name={ch.name} />} />
-        <span className="guide-name">{ch.name}</span>
+        <LazyImg src={ch.icon} width={160} className="guide-logo" fallback={<Monogram name={shownName(ch)} />} />
+        <span className="guide-name">{shownName(ch)}</span>
         {fav && <Icon name="star" size="1rem" className="fav-star" />}
       </div>
       <div className="guide-track">
@@ -403,13 +409,13 @@ function Hero({ channel, prog, now }) {
   return (
     <section className="guide-hero">
       <GuideLegend />
-      <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Monogram name={channel.name} />} />
+      <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Monogram name={shownName(channel)} />} />
       <div className="hero-text">
         <div className="hero-meta">
           {when && <span className={`tag ${live ? 'tag-live' : past && channel.archive ? 'tag-again' : 'tag-muted'}`}>{when}</span>}
           <span>
             {channel.num ? `${channel.num} · ` : ''}
-            {channel.name}
+            {shownName(channel)}
           </span>
           {real && TAG_LABEL[prog.tag] && <span className={`tag tag-genre tag-${prog.tag}`}>{TAG_LABEL[prog.tag]}</span>}
           {real && prog.live && !live && <span className="tag tag-live">Live broadcast</span>}
@@ -434,6 +440,9 @@ function Hero({ channel, prog, now }) {
 }
 
 const CATCHUP_HOURS = 24;
+
+/** UK channels in the UK order are shown without the provider's "UK: " / "UK | " prefix (as on Sky). */
+const shownName = (ch) => (ch?.uk ? ch.name.replace(/^\s*[[(|]?\s*(?:UK|GB)\s*[\])|:-]+\s*/i, '') || ch.name : ch?.name || '');
 
 /** Play a finished programme from the provider's recordings. */
 function watchAgain(ch, p) {

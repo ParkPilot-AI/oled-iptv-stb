@@ -5,7 +5,8 @@ import path from 'node:path';
 import fsp from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { profileDir, readJson, writeJson, getCredentials, getSettings } from './store.js';
-import { classifyChannel, homeCountryOf } from './artmatch.js';
+import { classifyChannel, homeCountryOf, normChannelName } from './artmatch.js';
+import { ukOrder } from './ukchannels.js';
 import { apiUrl, fetchJson, normVodInfo, normSeriesInfo, normShortEpg, authenticate, catchupStart, serverOffset } from './xtream.js';
 import { nowNext, range, progObj } from './xmltv.js';
 import { englishNameMap, translateNames, applyEnglishNames, matchGuideChannels } from './ai.js';
@@ -95,7 +96,8 @@ export async function reapplyEnglish(notify) {
 
 /** Apply matched iptv-org logos to live channels according to the logo setting. */
 async function withChannelLogos(pid, cat) {
-  const mode = (await getSettings()).logoSource || 'missing';
+  const settings = await getSettings();
+  const mode = settings.logoSource || 'missing';
   const lg = memLogos.get(pid) || (await readJson(logosFile(pid), null));
   if (lg) memLogos.set(pid, lg);
   const map = mode === 'off' ? {} : lg?.map || {};
@@ -105,20 +107,25 @@ async function withChannelLogos(pid, cat) {
   const ep = memEpg.get(pid) || (await readJson(epgFile(pid), null));
   if (ep && !memEpg.has(pid)) memEpg.set(pid, ep);
   const assign = ep?.assign || {};
+  const items = cat.live.items.map((it0) => {
+    // The guide channel this channel was matched to (by name, Claude or by hand).
+    // Channels with no guide id get a stand-in, so live now/next can be keyed by it.
+    const g = assign[it0.id] || (it0.epg ? null : `sid:${it0.id}`);
+    const it = g ? { ...it0, epg: g, guideId: it0.epg } : it0;
+    const genre = classifyChannel({ name: it.name, catName: catName.get(String(it.cat)) || '', iptvCats: cats[it.id] || [], home });
+    const u = map[it.id];
+    if (!u) return { ...it, genre };
+    return mode === 'prefer' || !it.icon ? { ...it, genre, icon: u, providerIcon: it.icon } : { ...it, genre };
+  });
+  // Channel order (Settings → Library): UK channels the Sky / Freeview way (BBC One 101,
+  // ITV1 103 … Sky Sports 401 …), automatically for UK playlists, or the provider's own.
+  const order = settings.liveOrder || 'auto';
+  const uk = order === 'uk' || (order === 'auto' && home === 'GB');
   return {
     ...cat,
     live: {
       ...cat.live,
-      items: cat.live.items.map((it0) => {
-        // The guide channel this channel was matched to (by name, Claude or by hand).
-        // Channels with no guide id get a stand-in, so live now/next can be keyed by it.
-        const g = assign[it0.id] || (it0.epg ? null : `sid:${it0.id}`);
-        const it = g ? { ...it0, epg: g, guideId: it0.epg } : it0;
-        const genre = classifyChannel({ name: it.name, catName: catName.get(String(it.cat)) || '', iptvCats: cats[it.id] || [], home });
-        const u = map[it.id];
-        if (!u) return { ...it, genre };
-        return mode === 'prefer' || !it.icon ? { ...it, genre, icon: u, providerIcon: it.icon } : { ...it, genre };
-      }),
+      items: uk ? ukOrder(items, { region: settings.guideRegion, catCountry: (it) => normChannelName(catName.get(String(it.cat)) || '').country }) : items,
     },
   };
 }
