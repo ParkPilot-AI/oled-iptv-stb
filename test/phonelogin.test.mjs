@@ -68,6 +68,10 @@ test('one-time form: wrong path 404, GET form, POST fills the TV, link then expi
 test('API keys from the phone: at least one, spaces dropped, own event kind', async () => {
   const { parseKeys } = await import('../electron/phonelogin.js');
   assert.match(parseKeys('tmdbKey=&aiKey=').error, /at least one/);
+  assert.deepEqual(parseKeys(`guideUrls=${encodeURIComponent('https://a.tv/g.xml\n http://b.tv/epg.gz ')}`).fields, {
+    guideUrls: 'https://a.tv/g.xml http://b.tv/epg.gz',
+  });
+  assert.match(parseKeys('guideUrls=not-a-url').error, /guide address/);
   assert.deepEqual(parseKeys('tmdbKey=%20abc%20def%0A&aiKey=').fields, { tmdbKey: 'abcdef' });
   const got = [];
   const pl = createPhoneLogin({ onSubmit: (f, _u, kind) => got.push([kind, f]), address: () => '127.0.0.1', host: '127.0.0.1', port: 0 });

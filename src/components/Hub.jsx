@@ -80,8 +80,8 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
     return () => clearInterval(t);
   }, [hasSlides, onSpot, hero, slides, slide]);
 
-  // Spotlight buttons: [Resume / Watch now] [My List]. ◀ past the first button shows the
-  // previous slide (or goes to the side menu on the first slide), ▶ past My List the next.
+  // Spotlight buttons: [Resume / Watch now] [Favourites]. ◀ past the first button shows the
+  // previous slide (or goes to the side menu on the first slide), ▶ past Favourites the next.
   // Info opens the title's page.
   useKeyHandler(
     (action) => {
@@ -179,7 +179,7 @@ export function Hub({ rows, slides, tabs, rowsKey, empty, className = '' }) {
             <Icon name="play" size="1.2rem" /> {canResume ? 'Resume' : 'Watch now'}
           </Focusable>
           <Focusable ref={listRef} className={`btn spot-list ${isFav ? 'is-on' : ''}`} onFocus={spotFocus} onSelect={() => cur && toggleFavorite(cur)}>
-            <Icon name={isFav ? 'check' : 'plus'} size="1.2rem" /> My List
+            <Icon name={isFav ? 'check' : 'plus'} size="1.2rem" /> Favourites
           </Focusable>
           <div className="spot-dots" aria-hidden="true">
             {slides.map((s, i) => (
