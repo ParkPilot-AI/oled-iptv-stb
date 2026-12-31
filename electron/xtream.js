@@ -40,6 +40,9 @@ export function streamUrl(creds, item, opts = {}) {
       const ext = opts.liveFormat === 'm3u8' ? 'm3u8' : 'ts';
       return `${base}/live/${auth}/${item.id}.${ext}`;
     }
+    case 'catchup':
+      // A past (or the current) programme from the provider's recordings.
+      return `${base}/timeshift/${auth}/${item.minutes}/${item.startStr}/${item.id}.ts`;
     case 'movie':
       return `${base}/movie/${auth}/${item.id}.${item.ext || 'mp4'}`;
     case 'episode':
@@ -114,6 +117,37 @@ export async function fetchJson(url, opts) {
   }
 }
 
+/**
+ * A programme start as catch-up servers want it: "YYYY-MM-DD:HH-MM" in the
+ * server's own time. tz: the server's IANA zone (server_info.timezone), else
+ * offsetMs: server clock minus ours (from server_info.time_now), else UTC.
+ */
+export function catchupStart(ms, { tz, offsetMs } = {}) {
+  const pad = (n) => String(n).padStart(2, '0');
+  if (tz) {
+    try {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+          .formatToParts(new Date(ms))
+          .map((p) => [p.type, p.value])
+      );
+      return `${parts.year}-${parts.month}-${parts.day}:${parts.hour}-${parts.minute}`;
+    } catch {
+      /* unknown zone: fall through */
+    }
+  }
+  const d = new Date(ms + (offsetMs || 0));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}:${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}`;
+}
+
+/** server_info.time_now ("2026-12-31 09:50:12", server time) → server clock minus ours, rounded to 15 min. */
+export function serverOffset(timeNow, now = Date.now()) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(timeNow || ''));
+  if (!m) return 0;
+  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return Math.round((asUtc - now) / (15 * 60e3)) * 15 * 60e3;
+}
+
 /** Validate credentials; returns user_info/server_info or throws a friendly error. */
 export async function authenticate(creds) {
   const data = await fetchJson(apiUrl(creds), { timeoutMs: 15000 });
@@ -161,6 +195,7 @@ export function normLive(list) {
       icon: str(s.stream_icon),
       epg: str(s.epg_channel_id).trim(),
       archive: num(s.tv_archive) === 1,
+      ...(num(s.tv_archive) === 1 && num(s.tv_archive_duration) ? { archiveDays: num(s.tv_archive_duration) } : {}),
     }));
 }
 

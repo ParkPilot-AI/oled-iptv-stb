@@ -83,7 +83,8 @@ const GUIDE_AHEAD = 36 * 3600e3;
  * channel and cached until a new guide is loaded. Channels without XMLTV data
  * fall back to get_short_epg (only requested for the focused channel).
  */
-export function useSchedules(channels, focused) {
+/** pastMs: also fetch this far back (catch-up channels keep the last day of listings). */
+export function useSchedules(channels, focused, pastMs = 0) {
   const pid = useStore((s) => s.profileId);
   const ver = useStore((s) => s.epgVersion);
   const cache = useRef({ ver: -1, map: new Map(), short: new Map(), pending: new Set() });
@@ -96,16 +97,16 @@ export function useSchedules(channels, focused) {
     const ids = [...new Set(key.split('\n'))].filter((id) => id && !c.map.has(id) && !c.pending.has(id));
     if (!ids.length || !pid) return;
     ids.forEach((id) => c.pending.add(id));
-    const from = floorSlot(Date.now()) - SLOT;
+    const from = floorSlot(Date.now()) - Math.max(SLOT, pastMs);
     api
-      .invoke('epg:grid', { profileId: pid, ids, from, to: from + GUIDE_AHEAD })
+      .invoke('epg:grid', { profileId: pid, ids, from, to: floorSlot(Date.now()) - SLOT + GUIDE_AHEAD })
       .then((r) => {
         for (const id of ids) c.map.set(id, r[id] || []);
         bump((x) => x + 1);
       })
       .catch(() => ids.forEach((id) => c.map.set(id, [])))
       .finally(() => ids.forEach((id) => c.pending.delete(id)));
-  }, [key, pid, c]);
+  }, [key, pid, c, pastMs]);
 
   // Short-EPG fallback for the focused channel only (keeps load on the panel low).
   useEffect(() => {

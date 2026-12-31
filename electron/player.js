@@ -731,7 +731,7 @@ export class Player {
   _saveProgress({ watched = false } = {}) {
     const s = this.session;
     const st = this.state;
-    if (!s || !st || st.kind === 'live' || st.kind === 'trailer' || !st.pos) return; // trailers never count
+    if (!s || !st || st.kind === 'live' || st.kind === 'trailer' || st.kind === 'catchup' || !st.pos) return; // trailers and catch-up never count
     this.lastProgressSave = Date.now();
     const dur = st.dur > st.pos ? st.dur : 0; // ignore nonsense durations from some streams
     const key = `${st.kind}:${st.item.id}`;
@@ -806,6 +806,17 @@ export class Player {
         this._broadcast(true);
         return { message: this.state.autoSkip ? `Intros skipped for ${it.seriesName || 'this series'}` : 'Intros no longer skipped' };
       }
+      case 'go-live': {
+        // From a catch-up programme back to the channel, live.
+        const it = this.state.item;
+        if (it?.kind !== 'catchup') return { message: 'Already live' };
+        await this.play({
+          profileId: this.session.profileId,
+          items: [{ kind: 'live', id: it.id, name: it.channelName || it.name, icon: it.icon, epg: it.epg, archive: true }],
+          index: 0,
+        });
+        return { message: 'Live' };
+      }
       case 'voice': {
         // Ask ONYX while watching (aiText.js parseAskReply "player" commands).
         const secs = cmd.seconds || 30;
@@ -840,7 +851,8 @@ export class Player {
             await mpv.command('seek', cmd.command === 'back' ? -secs : secs, 'relative+exact');
             return { message: `${cmd.command === 'back' ? 'Back' : 'Forward'} ${secs} seconds` };
           case 'restart':
-            if (this.state.kind === 'live') return { message: 'Can’t restart live TV' };
+            // Live: from the start of the programme, from the provider's recordings (catch-up channels).
+            if (this.state.kind === 'live') return (await this.ui.restartLive?.(this.session, this.state.item)) || { message: 'Can’t restart this channel' };
             await mpv.command('seek', 0, 'absolute');
             return { message: 'From the start' };
           case 'next_episode':

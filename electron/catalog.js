@@ -6,7 +6,7 @@ import fsp from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { profileDir, readJson, writeJson, getCredentials, getSettings } from './store.js';
 import { classifyChannel, homeCountryOf } from './artmatch.js';
-import { apiUrl, fetchJson, normVodInfo, normSeriesInfo, normShortEpg } from './xtream.js';
+import { apiUrl, fetchJson, normVodInfo, normSeriesInfo, normShortEpg, authenticate, catchupStart, serverOffset } from './xtream.js';
 import { nowNext, range, progObj } from './xmltv.js';
 import { englishNameMap, translateNames, applyEnglishNames, matchGuideChannels } from './ai.js';
 import { candidateFinder } from './epgmatch.js';
@@ -237,7 +237,7 @@ export async function loadEpg(pid, { force = false } = {}, notify) {
         const cat = memCatalog.get(pid) || (await loadCatalogRaw(pid, {}, notify));
         const settings = await getSettings();
         const fix = await getEpgFix(pid);
-        const items = cat.live.items.map(({ id, name, epg }) => ({ id, name, epg }));
+        const items = cat.live.items.map(({ id, name, epg, archive }) => ({ id, name, epg, ...(archive ? { archive: true } : {}) }));
         const wanted = [...new Set(items.map((s) => s.epg).filter(Boolean))];
         const options = { wanted, items, overrides: fix.overrides, ai: fix.ai, region: settings.guideRegion, sources: guideSources(settings) };
         const epg = await runJob('epg', { creds, options }, (pr) => notify?.('epg:progress', pr));
@@ -422,6 +422,52 @@ export function epgSearch(pid, { keywords = [], from = Date.now(), to = null, li
   }
   out.sort((a, b) => a.start - b.start);
   return out.slice(0, limit);
+}
+
+// ---------- catch-up ----------
+
+const clocks = new Map(); // pid → { at, tz, offsetMs }
+/** The provider's clock (time zone, or offset from ours), cached for 6 h. */
+async function serverClock(pid) {
+  const c = clocks.get(pid);
+  if (c && Date.now() - c.at < 6 * 3600e3) return c;
+  let v = { tz: null, offsetMs: 0 };
+  try {
+    const { server } = await authenticate(await getCredentials(pid));
+    v = { tz: server.timezone || null, offsetMs: serverOffset(server.timeNow) };
+  } catch {
+    /* fall back to UTC */
+  }
+  clocks.set(pid, { ...v, at: Date.now() });
+  return v;
+}
+
+/**
+ * A playable catch-up item for a programme on a channel with catch-up: a past
+ * one, or the one on now (from its start). Throws a plain message if it can't be.
+ */
+export async function catchupItem(pid, channel, prog) {
+  if (!channel?.archive) throw new Error('This channel doesn’t keep programmes to watch again');
+  const now = Date.now();
+  if (!prog || !(prog.start < now)) throw new Error('That programme hasn’t started yet');
+  const days = channel.archiveDays || 7;
+  if (prog.start < now - days * 864e5) throw new Error(`Your provider keeps ${days} day${days > 1 ? 's' : ''} of this channel`);
+  const clock = await serverClock(pid);
+  // Up to the end of the programme (a few minutes over, as guides run late).
+  const minutes = Math.max(1, Math.ceil((Math.max(prog.stop, prog.start + 60e3) - prog.start) / 60000) + 5);
+  return {
+    kind: 'catchup',
+    id: channel.id,
+    name: prog.title || channel.name,
+    channelName: channel.name,
+    icon: channel.icon,
+    epg: channel.epg,
+    start: prog.start,
+    stop: prog.stop,
+    desc: prog.desc || '',
+    minutes,
+    startStr: catchupStart(prog.start, clock),
+  };
 }
 
 export async function shortEpg(pid, streamId, limit = 6) {

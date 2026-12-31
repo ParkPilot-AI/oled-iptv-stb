@@ -1,6 +1,7 @@
 import { useEffect, useState, useDeferredValue, useMemo } from 'react';
 import { useStore, openItem, getState, setState } from '../lib/store.js';
 import { api } from '../lib/api.js';
+import { searchMemory } from '../lib/searchMemory.js';
 import { searchCatalog } from '../lib/search.js';
 import { useNowNext } from '../lib/epg.js';
 import { useDiscover, useAiSuggestions } from '../lib/discover.js';
@@ -14,13 +15,7 @@ import { Icon } from '../components/Icons.jsx';
 import { AskResults } from '../components/AskOnyx.jsx';
 import { runAsk, listenAgain, voiceAvailable, closeAsk } from '../lib/ask.js';
 
-const memory = { q: '', chip: null };
-
-/** Start the next search with this text (another app asked ONYX to search for a title). */
-export function presetSearch(q) {
-  memory.q = String(q || '');
-  memory.chip = null;
-}
+const memory = searchMemory;
 
 /** Recent searches for this playlist and household profile. */
 function useRecentSearches() {

@@ -117,7 +117,7 @@ async function streamXmltv(url, parser, onBytes) {
  * Keys: provider guide ids as they are; extra sources as "s<n>:<id>".
  */
 async function loadEpg(creds, opts, post) {
-  const { wanted, items = [], overrides = {}, ai = {}, region, sources = [], pastHours = 3, futureHours = 36 } = opts;
+  const { wanted, items = [], overrides = {}, ai = {}, region, sources = [], pastHours = 3, futureHours = 36, archiveHours = 24 } = opts;
   const now = Date.now();
   const all = [{ url: xmltvUrl(creds), name: 'Provider', prefix: '' }, ...sources.map((s, i) => ({ ...s, prefix: `s${i + 1}:` }))];
   const results = [];
@@ -131,11 +131,23 @@ async function loadEpg(creds, opts, post) {
     const start = () => {
       gi = guideIndex(chans);
       const want = new Set((wanted || []).map((w) => String(w).toLowerCase()));
-      if (chans.length) for (const it of items) {
-        const k = matchChannel(it, gi, { overrides: src.prefix ? {} : overrides, ai: src.prefix ? {} : ai, region });
+      // Channels with catch-up keep the last day of listings (to watch again).
+      const archive = new Set();
+      for (const it of items) {
+        const k = chans.length ? matchChannel(it, gi, { overrides: src.prefix ? {} : overrides, ai: src.prefix ? {} : ai, region }) : null;
         if (k) want.add(k);
+        if (it.archive) {
+          if (k) archive.add(k);
+          if (it.epg && !src.prefix) archive.add(String(it.epg).toLowerCase());
+        }
       }
-      collector = createEpgCollector({ from: now - pastHours * 3600e3, to: now + futureHours * 3600e3, wanted: want.size ? want : null });
+      collector = createEpgCollector({
+        from: now - pastHours * 3600e3,
+        to: now + futureHours * 3600e3,
+        wanted: want.size ? want : null,
+        archiveFrom: now - archiveHours * 3600e3,
+        archive,
+      });
     };
     const parser = createXmltvParser(
       (p) => {

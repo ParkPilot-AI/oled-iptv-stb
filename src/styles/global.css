@@ -3296,3 +3296,60 @@ body:focus,
   padding: 0 1.4rem;
   font-size: 0.9rem;
 }
+
+/* ---------- safety net (components/ErrorBoundary.jsx) ---------- */
+.error-panel {
+  max-width: 40rem;
+  margin: 18vh auto 0;
+  padding: 2rem 2.4rem;
+  border-radius: 1rem;
+  background: #111114;
+  text-align: center;
+}
+.error-panel h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.8rem;
+}
+.error-actions {
+  margin-top: 1.4rem;
+  display: flex;
+  justify-content: center;
+}
+.shell > .error-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.92);
+}
+
+/* ---------- catch-up in the guide ---------- */
+.prog.is-past {
+  opacity: 0.55;
+}
+.prog.is-past.is-catchup {
+  opacity: 0.85;
+}
+.prog.is-past:focus {
+  opacity: 1;
+}
+.prog-again {
+  color: var(--accent);
+  font-weight: 700;
+}
+.prog:focus .prog-again {
+  color: inherit;
+}
+.tag-again {
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--accent);
+}
+.hero-hint {
+  margin-top: 0.4rem;
+  font-size: 0.95rem;
+}

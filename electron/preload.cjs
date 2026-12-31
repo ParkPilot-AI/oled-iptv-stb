@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = new Set([
   'app:info',
+  'app:error', // the error log (Settings, System, Diagnostics)
+  'app:errors',
+  'app:errors-clear',
   'app:quit',
   'app:restart',
   'app:toggleFullscreen',
@@ -71,6 +74,7 @@ const INVOKE = new Set([
   'epg:candidates', // Fix guide for this channel: the picker
   'epg:fix',
   'epg:live', // live now and next from the provider for channels with a gap
+  'catchup:play', // watch a past programme again (catch-up channels)
   'ai:blurb', // one line about a programme with no description
   'ask:show',
   'catalog:load',
