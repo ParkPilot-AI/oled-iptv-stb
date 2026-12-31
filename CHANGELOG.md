@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.5
+
+- **Fix: the start-up animation now plays.** It used to show only a still logo. The animation only ran on the first "Starting…" screen, which lasts a split second, and the "Loading playlist…" screen after it showed the finished logo. It's now a single animation over the whole start-up. It always plays through, then fades into Home, the profile picker or the login screen. It also keeps moving smoothly while the app is busy loading the playlist.
+
 ## 2.16.4
 
 - **A start-up animation in place of the spinner.** When ONYX opens:

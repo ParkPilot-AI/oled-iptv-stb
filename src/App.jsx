@@ -42,7 +42,7 @@ import { LiveTV } from './views/LiveTV.jsx';
 import { Library } from './views/Library.jsx';
 import { Favorites } from './views/Favorites.jsx';
 import { Search, presetSearch } from './views/Search.jsx';
-import { LogoIntro } from './components/LogoIntro.jsx';
+import { LogoIntro, StartupIntro, introPlayed } from './components/LogoIntro.jsx';
 import { Settings } from './views/Settings.jsx';
 import { Media } from './views/Media.jsx';
 import { WhoIsWatching } from './views/WhoIsWatching.jsx';
@@ -337,6 +337,7 @@ function MainApp() {
       {bootState === 'ready' && <ControllerWatch />}
       {bootState === 'ready' && <ItemMenu />}
       {bootState === 'ready' && <GuideFix />}
+      <StartupIntro />
       <ConfirmHost />
       <AskEvents />
       <ReminderPrompt />
@@ -391,11 +392,9 @@ function ProvisionPrompt() {
 }
 
 function Splash({ text }) {
-  return (
-    <div className="splash">
-      <LogoIntro text={text} />
-    </div>
-  );
+  // Under the start-up intro this stays empty (the intro shows the logo and status);
+  // later loading screens show the finished logo.
+  return <div className="splash">{introPlayed() ? <LogoIntro text={text} settled /> : null}</div>;
 }
 
 function CatalogLoading() {
