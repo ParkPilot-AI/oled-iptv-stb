@@ -3,6 +3,7 @@
 ## 2.16.5
 
 - **Fix: the start-up animation now plays.** It used to show only a still logo. The animation only ran on the first "Starting…" screen, which lasts a split second, and the "Loading playlist…" screen after it showed the finished logo. It's now a single animation over the whole start-up. It always plays through, then fades into Home, the profile picker or the login screen. It also keeps moving smoothly while the app is busy loading the playlist.
+- **Longer descriptions in the spotlight.** The description at the top of Home, Movies and TV Shows now shows up to 4 lines above the Featured buttons (5 where there are none), instead of 2. It's set a little narrower so it stays easy to read and never runs into the buttons or rows.
 
 ## 2.16.4
 

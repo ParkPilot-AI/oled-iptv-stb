@@ -1920,14 +1920,17 @@ small {
 .spot-progress {
   width: 24rem;
 }
+/* Up to 5 lines (4 above the Featured buttons): fits under the tallest header
+   (badge + title logo + subtitle + tags + progress) without reaching the rows. */
 .spot-synopsis {
   margin-top: 0.9rem;
-  max-width: 50rem;
+  max-width: 46rem;
   font-size: 1.2rem;
   line-height: 1.5;
   color: #c7c7cc;
+  text-wrap: pretty;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2317,7 +2320,7 @@ small {
   font-size: 0.95rem;
 }
 .has-carousel .spot-synopsis {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
 }
 
 /* Movies / TV Shows "Discover": the hub fills the page; the title sits over the spotlight. */
