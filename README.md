@@ -220,7 +220,7 @@ In text fields and on Search, typing on a physical keyboard goes straight in, an
 
 Changes apply to what's playing. **Volume Up / Down / Mute** keys change the box's volume anywhere in the app, with an on-screen level indicator.
 
-**Discovery (needs a TMDB key).** Every section opens on a spotlight (◀ ▶ past the buttons to browse; it also advances by itself) with **Resume** / **Watch now** and a **My List** toggle (Info opens the title's page), then four rows:
+**Discovery (needs a TMDB key).** Every section opens on a spotlight (◀ ▶ past the buttons to browse; it also advances by itself) with **Resume** / **Watch now** and a **Favourites** toggle (Info opens the title's page), then four rows:
 
 - **Home** — spotlight: new episodes of shows you watch (the provider updated the series since you last watched it), then the biggest new releases. Rows: **Continue Watching** (16:9 cards with time left and the episode, e.g. S2:E4 “The Aftermath”), **Top 10 Today** (numbered; films and shows from TMDB's daily trending — there are no per-country charts), **Because You Watched …**, and **New & Noteworthy** (added in the last 14 days) or **On Live Now** (favourite channels).
 - **Movies** — the spotlight adds age rating (UK, else US) and runtime. Rows: **Trending Movies** (or **Continue Watching Movies** when you have unfinished films), **Critically Acclaimed** (TMDB's top rated with many votes — there's no awards data), a mood shelf picked from your taste (e.g. *Edge-of-Your-Seat Thrillers*, *90-Minute Laughs*; changes daily), and **Hidden Gems** (highly rated, fewer votes).

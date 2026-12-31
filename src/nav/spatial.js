@@ -20,6 +20,8 @@ export const SEL = '[data-focusable]:not([data-disabled])';
 const scopes = [];
 const memory = new Map();
 let lastRect = null;
+// The content button focused just before the side menu was entered (▶ returns to it).
+let beforeSide = null;
 
 export const currentScope = () => (scopes.length ? scopes[scopes.length - 1].el : document.body);
 
@@ -186,7 +188,9 @@ function rowMove(cur, dir, scope) {
   if (dir === 'left' || dir === 'right') {
     const next = cards[i + (dir === 'right' ? 1 : -1)];
     if (next) return focusEl(next);
-    return dir === 'right' ? true : null; // end of the row: stay · start: on to the side menu
+    // End of the row: stay. Start of the row: straight to the side menu, never into
+    // a card of another row that happens to sit further left.
+    return dir === 'right' ? true : toSide(scope);
   }
   const ri = rows.indexOf(row);
   const target = rows[ri + (dir === 'down' ? 1 : -1)];
@@ -203,6 +207,40 @@ function rowMove(cur, dir, scope) {
   return focusEl(pickInRow(r, head.filter((c) => c.r.bottom >= lowest - 4)));
 }
 
+/** Into the side menu at the current section (or where it was left); stays put if there's none. */
+function toSide(scope) {
+  const side = scope.querySelector('[data-focus-side]');
+  if (!side) return true;
+  const g = side.getAttribute('data-focus-group') || side.querySelector('[data-focus-group]')?.getAttribute('data-focus-group');
+  const active = side.querySelector(`${SEL}.is-active`);
+  if (active && isVisible(active)) return focusEl(active);
+  return (g && focusGroup(g, scope)) || focusFirst(side) || true;
+}
+
+/**
+ * ▶ from the side menu: back to the button you left it from, if it's still there;
+ * otherwise the nearest button to the right of the menu's icon column. (The open
+ * menu covers the left of the page, so measuring from its full width would skip
+ * past the first button, e.g. Home's "Featured" tab.)
+ */
+function fromSideRight(cur, scope) {
+  if (beforeSide?.isConnected && scope.contains(beforeSide) && isVisible(beforeSide) && !beforeSide.closest('[data-focus-side]')) return focusEl(beforeSide);
+  const r = cur.getBoundingClientRect();
+  const icon = cur.querySelector('svg')?.getBoundingClientRect();
+  const from = icon ? { left: r.left, right: icon.right, top: r.top, bottom: r.bottom, width: icon.right - r.left, height: r.height } : r;
+  let best = null;
+  let bestScore = Infinity;
+  for (const el of focusables(scope)) {
+    if (el.closest('[data-focus-side]')) continue;
+    const s = score(from, el.getBoundingClientRect(), 'right');
+    if (s < bestScore) {
+      bestScore = s;
+      best = el;
+    }
+  }
+  return best ? focusEl(best) : false;
+}
+
 export function move(dir) {
   const scope = currentScope();
   const cur = document.activeElement;
@@ -214,6 +252,7 @@ export function move(dir) {
     const moved = rowMove(cur, dir, scope);
     if (moved != null) return moved;
   }
+  if (dir === 'right' && !cur.getAttribute('data-nav-right') && cur.closest('[data-focus-side]')) return fromSideRight(cur, scope);
 
   const override = cur.getAttribute(`data-nav-${dir}`);
   if (override === 'none') return false;
@@ -276,6 +315,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusin', (e) => {
     const el = e.target;
     if (el?.matches?.(SEL)) {
+      const prev = e.relatedTarget;
+      if (el.closest('[data-focus-side]') && prev?.matches?.(SEL) && !prev.closest('[data-focus-side]')) beforeSide = prev;
       const g = groupName(el);
       if (g) memory.set(g, el);
       lastRect = el.getBoundingClientRect();
