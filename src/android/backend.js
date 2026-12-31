@@ -4,6 +4,7 @@
 // with Node and Electron APIs replaced by small shims (src/android/shims) and the
 // native side (window.OnyxNative): files, the network proxy, Keystore, and the
 // video player (Media3 ExoPlayer, driven through src/android/mpv.js).
+import * as errorlog from '../../electron/errorlog.js';
 import './globals.js';
 import * as store from '../../electron/store.js';
 import * as catalog from '../../electron/catalog.js';
@@ -101,6 +102,9 @@ const unsupported = () => {
 const LIVE_KEYS = new Set(['subMode', 'subLang', 'subSize', 'subBackground', 'audioLang']);
 
 const handlers = {
+  'app:error': (e) => errorlog.logError(e, N.version()),
+  'app:errors': () => errorlog.readErrors(),
+  'app:errors-clear': () => errorlog.clearErrors(),
   'app:info': async () => ({
     version: N.version(),
     platform: 'android',
@@ -213,6 +217,7 @@ const handlers = {
   'epg:candidates': ({ profileId, ...q }) => catalog.epgCandidates(profileId, q),
   'epg:fix': ({ profileId, streamId, key }) => catalog.epgFixChannel(profileId, streamId, key, sendMain),
   'epg:live': ({ profileId, ids }) => catalog.epgLive(profileId, ids),
+  'catchup:play': async ({ profileId, channel, prog }) => player.play({ profileId, items: [await catalog.catchupItem(profileId, channel, prog)], index: 0 }),
   'ai:blurb': (q) => ai.guideBlurb(q),
   'vod:info': ({ profileId, item }) => catalog.vodInfo(profileId, item),
   'series:info': ({ profileId, item }) => catalog.seriesInfo(profileId, item),
@@ -346,6 +351,19 @@ const handlers = {
 
 // Sleep timer (player ≡ menu) ends with the app's own Sleep.
 player.ui.sleep = () => handlers['system:sleep']();
+// Live → "Watch from the start": the programme on now, from the provider's recordings.
+player.ui.restartLive = async (session, item) => {
+  if (!item?.archive) return { message: 'This channel doesn’t keep programmes to watch again' };
+  const now = item.epg ? catalog.epgNowNext(session.profileId, [item.epg])[item.epg]?.now : null;
+  if (!now) return { message: 'No guide for this programme, so it can’t restart' };
+  try {
+    const cu = await catalog.catchupItem(session.profileId, item, now);
+    await player.play({ profileId: session.profileId, items: [cu], index: 0 });
+    return { message: `From the start: ${now.title}` };
+  } catch (e) {
+    return { message: e.message };
+  }
+};
 
 /** "2.10.0" > "2.9.3" */
 export function newerVersion(a, b) {

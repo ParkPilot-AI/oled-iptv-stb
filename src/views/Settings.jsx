@@ -464,6 +464,28 @@ function screenFit() {
   return `${px} · menus ${w}×${h} of ${sw}×${sh}${fits ? ' · fits' : ' · DOESN’T FIT'} · ${devicePixelRatio}×`;
 }
 
+/** Settings → System: the device's error log (errors the safety net caught). OK clears it. */
+function ErrorLogRow() {
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    api
+      .invoke('app:errors')
+      .then(setList)
+      .catch(() => setList([]));
+  }, []);
+  if (!list) return null;
+  const last = list[list.length - 1];
+  const when = last ? new Date(last.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const total = list.reduce((n, e) => n + (e.count || 1), 0);
+  return (
+    <Action
+      label="Error log"
+      value={last ? `${total} error${total > 1 ? 's' : ''} · last ${when}: ${last.message.slice(0, 60)} · OK to clear` : 'No errors'}
+      onSelect={last ? () => api.invoke('app:errors-clear').then(setList) : undefined}
+    />
+  );
+}
+
 /** How well the guide matched: sources, channels matched, guides corrected. Refreshes with the guide. */
 function GuideStatus({ pid }) {
   const ver = useStore((s) => s.epgVersion);
@@ -838,6 +860,7 @@ export function Settings() {
               </>
             )}
             <SyncSettings />
+            <ErrorLogRow />
           </>
         )}
         {col(

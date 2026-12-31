@@ -7,7 +7,7 @@
 // Navigation uses a time cursor (like a set-top box): ◀▶ step programme by
 // programme and scroll the time window; ▲▼ change channel at the same time.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useStore, openItem, isFavorite } from '../lib/store.js';
+import { useStore, openItem, isFavorite, getState, toast } from '../lib/store.js';
 import { useSchedules, SLOT, floorSlot } from '../lib/epg.js';
 import { Focusable } from '../components/Focusable.jsx';
 import { LazyImg } from '../components/Cards.jsx';
@@ -86,8 +86,10 @@ export function LiveTV() {
     const t = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(t);
   }, []);
-  const minStart = floorSlot(now);
-  const [winStart, setWinStart] = useState(minStart);
+  // Channels your provider records (catch-up): the guide goes back a day.
+  const hasArchive = useMemo(() => channels.some((c) => c.archive), [channels]);
+  const minStart = floorSlot(now - (hasArchive ? CATCHUP_HOURS * 3600e3 : 0));
+  const [winStart, setWinStart] = useState(() => floorSlot(Date.now()));
   const ws = Math.max(winStart, minStart);
   const winEnd = ws + WINDOW;
 
@@ -113,7 +115,7 @@ export function LiveTV() {
 
   const shown = useMemo(() => channels.slice(top, top + visibleRows), [channels, top, visibleRows]);
   const focusedChannel = channels[row];
-  const scheduleOf = useSchedules(shown, focusedChannel);
+  const scheduleOf = useSchedules(shown, focusedChannel, hasArchive ? CATCHUP_HOURS * 3600e3 : 0);
 
   /** Programmes of a channel, or one placeholder block covering the window. */
   const progsOf = useCallback(
@@ -305,7 +307,14 @@ export function LiveTV() {
               setCursor((c) => (p.start <= c && p.stop > c ? c : Math.max(p.start, ws)));
             }}
             // OK on a programme that hasn't started: remind me (again: forget it); otherwise watch.
-            onSelect={(p) => (p && !p.placeholder && p.start > Date.now() ? toggleReminder(p, ch) : openItem(ch, channels))}
+            onSelect={(p) => {
+              if (!p || p.placeholder) return openItem(ch, channels);
+              if (p.start > Date.now()) return toggleReminder(p, ch);
+              // Finished, on a channel with catch-up: watch it again.
+              if (p.stop <= Date.now() && ch.archive) return watchAgain(ch, p);
+              if (p.stop <= Date.now()) return toast('This channel doesn’t keep programmes to watch again');
+              return openItem(ch, channels);
+            }}
           />
         ))}
         {nowPct >= 0 && nowPct <= 100 && <div className="guide-now" style={{ '--now': nowPct / 100, height: `${shown.length * ROW_REM}rem` }} />}
@@ -333,11 +342,12 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
             const a = Math.max(p.start, ws);
             const b = Math.min(p.stop, winEnd);
             const live = p.start <= now && p.stop > now;
+            const past = !p.placeholder && p.stop <= now;
             return (
               <Focusable
                 key={p.start}
                 data-epg-key={`${rowIndex}:${p.start}`}
-                className={`prog ${live ? 'is-live' : ''} ${p.start < ws ? 'cut-left' : ''} ${p.placeholder ? 'is-empty' : ''} ${p.tag ? `tag-${p.tag}` : ''}`}
+                className={`prog ${live ? 'is-live' : ''} ${past ? (ch.archive ? 'is-past is-catchup' : 'is-past') : ''} ${p.start < ws ? 'cut-left' : ''} ${p.placeholder ? 'is-empty' : ''} ${p.tag ? `tag-${p.tag}` : ''}`}
                 style={{ left: `${((a - ws) / span) * 100}%`, width: `${((b - a) / span) * 100}%` }}
                 favItem={ch}
                 autoFocus={p.start === focusedStart}
@@ -351,6 +361,11 @@ const GuideRow = memo(function GuideRow({ ch, rowIndex, focusedRow, focusedStart
                     </span>
                   )}
                   {p.live && <span className="prog-livebadge">LIVE </span>}
+                  {past && ch.archive && (
+                    <span className="prog-again" title="Watch again">
+                      ↺{' '}
+                    </span>
+                  )}
                   {p.title}
                 </span>
                 {!p.placeholder && (
@@ -373,14 +388,25 @@ function Hero({ channel, prog, now }) {
   const real = prog && !prog.placeholder;
   const live = real && prog.start <= now && prog.stop > now;
   const mins = real ? Math.round((prog.start - now) / 60000) : 0;
-  const when = !real ? '' : live ? 'LIVE' : mins < 60 ? `In ${mins} min` : `${dayLabel(prog.start)} ${clock(prog.start)}`;
+  const past = real && prog.stop <= now;
+  const when = !real
+    ? ''
+    : live
+      ? 'LIVE'
+      : past
+        ? channel.archive
+          ? 'Watch again'
+          : 'Ended'
+        : mins < 60
+          ? `In ${mins} min`
+          : `${dayLabel(prog.start)} ${clock(prog.start)}`;
   return (
     <section className="guide-hero">
       <GuideLegend />
       <LazyImg src={channel.icon} width={320} className="hero-logo" fallback={<Monogram name={channel.name} />} />
       <div className="hero-text">
         <div className="hero-meta">
-          {when && <span className={`tag ${live ? 'tag-live' : 'tag-muted'}`}>{when}</span>}
+          {when && <span className={`tag ${live ? 'tag-live' : past && channel.archive ? 'tag-again' : 'tag-muted'}`}>{when}</span>}
           <span>
             {channel.num ? `${channel.num} · ` : ''}
             {channel.name}
@@ -401,9 +427,20 @@ function Hero({ channel, prog, now }) {
         )}
         {real && prog.desc && <p className="hero-desc">{prog.desc}</p>}
         {real && !prog.desc && <AiBlurb title={prog.title} channel={channel.name} />}
+        {real && channel.archive && (past || live) && <p className="hero-hint muted">{past ? 'OK to watch again' : 'Watching: ≡ → Watch from the start'}</p>}
       </div>
     </section>
   );
+}
+
+const CATCHUP_HOURS = 24;
+
+/** Play a finished programme from the provider's recordings. */
+function watchAgain(ch, p) {
+  const { profileId } = getState();
+  api
+    .invoke('catchup:play', { profileId, channel: ch, prog: { start: p.start, stop: p.stop, title: p.title, desc: p.desc } })
+    .catch((e) => toast(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 5000));
 }
 
 const TAG_LABEL = { film: 'Film', sport: 'Sport', news: 'News', kids: 'Kids', series: 'Series' };

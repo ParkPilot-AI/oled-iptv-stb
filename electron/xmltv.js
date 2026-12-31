@@ -133,12 +133,17 @@ export function createXmltvParser(onProgramme, onChannel) {
  * Build a compact EPG index: { [channelIdLower]: [[start, stop, title, desc], ...] }
  * keeping only programmes in [from, to] for wanted channels (if a set is given).
  */
-export function createEpgCollector({ from, to, wanted, maxDesc = 400 }) {
+/**
+ * archiveFrom / archive: listings that ended before `from` are kept back to
+ * archiveFrom only for channels in `archive` (channels with catch-up).
+ */
+export function createEpgCollector({ from, to, wanted, maxDesc = 400, archiveFrom, archive }) {
   const index = Object.create(null);
   let kept = 0;
   const onProgramme = (p) => {
-    if (p.stop < from || p.start > to) return;
     const key = p.channel.toLowerCase();
+    if (p.start > to) return;
+    if (p.stop < from && !(archive?.has(key) && p.stop >= archiveFrom)) return;
     if (wanted && !wanted.has(key)) return;
     const row = [p.start, p.stop, p.title, p.desc.length > maxDesc ? p.desc.slice(0, maxDesc) + '…' : p.desc];
     // Optional: programme tag (film/sport/news/kids/series) and a live flag.

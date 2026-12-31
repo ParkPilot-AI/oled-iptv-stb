@@ -36,30 +36,69 @@ import { Screensaver, useIdle } from './components/Screensaver.jsx';
 import { Focusable } from './components/Focusable.jsx';
 import { ItemMenu, openItemMenu } from './components/ItemMenu.jsx';
 import { GuideFix } from './components/GuideFix.jsx';
-import { Login } from './views/Login.jsx';
 import { Home } from './views/Home.jsx';
-import { LiveTV } from './views/LiveTV.jsx';
-import { Library } from './views/Library.jsx';
-import { Favorites } from './views/Favorites.jsx';
-import { Search, presetSearch } from './views/Search.jsx';
+import { presetSearch } from './lib/searchMemory.js';
 import { LogoIntro, StartupIntro, introPlayed } from './components/LogoIntro.jsx';
-import { Settings } from './views/Settings.jsx';
-import { Media } from './views/Media.jsx';
-import { WhoIsWatching } from './views/WhoIsWatching.jsx';
-import { MovieDetail } from './views/MovieDetail.jsx';
-import { PersonPage } from './components/People.jsx';
-import { SeriesDetail } from './views/SeriesDetail.jsx';
+import { ErrorBoundary, watchErrors } from './components/ErrorBoundary.jsx';
+
+// Screens load when first opened (Home is in the main bundle), so ONYX starts
+// faster on slower boxes; once Home is up, the rest load quietly in the background.
+const SCREENS = {
+  LiveTV: () => import('./views/LiveTV.jsx'),
+  Library: () => import('./views/Library.jsx'),
+  Favorites: () => import('./views/Favorites.jsx'),
+  Search: () => import('./views/Search.jsx'),
+  Settings: () => import('./views/Settings.jsx'),
+  Media: () => import('./views/Media.jsx'),
+  Login: () => import('./views/Login.jsx'),
+  WhoIsWatching: () => import('./views/WhoIsWatching.jsx'),
+  MovieDetail: () => import('./views/MovieDetail.jsx'),
+  SeriesDetail: () => import('./views/SeriesDetail.jsx'),
+  PersonPage: () => import('./components/People.jsx'),
+};
+const screen = (name) => lazy(() => SCREENS[name]().then((m) => ({ default: m[name] })));
+const LiveTV = screen('LiveTV');
+const Library = screen('Library');
+const Favorites = screen('Favorites');
+const Search = screen('Search');
+const Settings = screen('Settings');
+const Media = screen('Media');
+const Login = screen('Login');
+const WhoIsWatching = screen('WhoIsWatching');
+const MovieDetail = screen('MovieDetail');
+const SeriesDetail = screen('SeriesDetail');
+const PersonPage = screen('PersonPage');
+let warmed = false;
+function warmScreens() {
+  if (warmed) return;
+  warmed = true;
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  const names = Object.keys(SCREENS);
+  const next = () => {
+    const n = names.shift();
+    if (!n) return;
+    SCREENS[n]()
+      .catch(() => {})
+      .finally(() => idle(next));
+  };
+  idle(next);
+}
 
 const OsdApp = lazy(() => import('./osd/OsdApp.jsx'));
 
 export default function App() {
   if (location.hash.startsWith('#osd')) {
+    watchErrors('osd');
     return (
-      <Suspense fallback={null}>
-        <OsdApp />
-      </Suspense>
+      // The player overlay: if it fails, it hides (the video keeps playing; Back still stops it).
+      <ErrorBoundary name="osd" silent>
+        <Suspense fallback={null}>
+          <OsdApp />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
+  watchErrors('ui');
   return <MainApp />;
 }
 
@@ -329,8 +368,14 @@ function MainApp() {
   return (
     <div className="app" ref={rootRef}>
       {bootState === 'loading' && <Splash text="Starting…" />}
-      {bootState === 'viewer' && <WhoIsWatching />}
-      {bootState === 'login' && <Login />}
+      {(bootState === 'viewer' || bootState === 'login') && (
+        <ErrorBoundary name={`boot:${bootState}`} resetKey={bootState}>
+          <Suspense fallback={null}>
+            {bootState === 'viewer' && <WhoIsWatching />}
+            {bootState === 'login' && <Login />}
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {bootState === 'catalog' && <CatalogLoading />}
       {bootState === 'ready' && <Shell />}
       {bootState === 'ready' && <ProvisionPrompt />}
@@ -516,15 +561,36 @@ function Shell() {
     media: Media,
   }[section];
 
+  useEffect(() => warmScreens(), []);
+  const home = () => {
+    setState({ section: 'home', detail: null });
+    requestAnimationFrame(() => focusByKey('rail-home') || focusGroup('rail'));
+  };
+
   return (
     <div className="shell">
       <NavRail section={section} onSelect={(id) => setState({ section: id, detail: null })} />
       <main className="content" ref={contentRef} key={section}>
-        <View section={section === 'series' ? 'series' : 'vod'} />
+        <ErrorBoundary name={`section:${section}`} resetKey={section} onRecover={home} actionLabel={section === 'home' ? 'Try again' : 'Back to Home'}>
+          <Suspense fallback={null}>
+            <View section={section === 'series' ? 'series' : 'vod'} />
+          </Suspense>
+        </ErrorBoundary>
       </main>
-      {detail?.kind === 'movie' && <MovieDetail item={detail.item} />}
-      {detail?.kind === 'series' && <SeriesDetail item={detail.item} />}
-      {detail?.kind === 'person' && <PersonPage key={detail.person.id} person={detail.person} back={detail.back} />}
+      {detail && (
+        <ErrorBoundary
+          name={`detail:${detail.kind}`}
+          resetKey={detail.item?.id ?? detail.person?.id}
+          onRecover={() => setState({ detail: null })}
+          actionLabel="Close"
+        >
+          <Suspense fallback={null}>
+            {detail.kind === 'movie' && <MovieDetail item={detail.item} />}
+            {detail.kind === 'series' && <SeriesDetail item={detail.item} />}
+            {detail.kind === 'person' && <PersonPage key={detail.person.id} person={detail.person} back={detail.back} />}
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

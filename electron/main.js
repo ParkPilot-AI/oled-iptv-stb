@@ -5,6 +5,7 @@
 //   mpv     – separate native fullscreen window rendering video (hardware decoded).
 //   osdWin  – transparent, always-on-top, focus-holding overlay drawn above mpv
 //             that receives every key press during playback.
+import * as errorlog from './errorlog.js';
 import { app, BrowserWindow, ipcMain, Menu, screen, powerSaveBlocker, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -557,6 +558,9 @@ const titleItem = (it) => ({ kind: it?.kind, id: it?.id, name: it?.name, year: i
 
 // ---------- IPC ----------
 const handlers = {
+  'app:error': (e) => errorlog.logError(e, app.getVersion()),
+  'app:errors': () => errorlog.readErrors(),
+  'app:errors-clear': () => errorlog.clearErrors(),
   'app:info': async () => {
     const s = await store.getSettings();
     return {
@@ -730,6 +734,7 @@ const handlers = {
   'epg:candidates': ({ profileId, ...q }) => catalog.epgCandidates(profileId, q),
   'epg:fix': ({ profileId, streamId, key }) => catalog.epgFixChannel(profileId, streamId, key, sendMain),
   'epg:live': ({ profileId, ids }) => catalog.epgLive(profileId, ids),
+  'catchup:play': async ({ profileId, channel, prog }) => player.play({ profileId, items: [await catalog.catchupItem(profileId, channel, prog)], index: 0 }),
   'ai:blurb': (q) => ai.guideBlurb(q),
   'vod:info': ({ profileId, item }) => catalog.vodInfo(profileId, item),
   'series:info': ({ profileId, item }) => catalog.seriesInfo(profileId, item),
@@ -855,6 +860,19 @@ const handlers = {
 
 // Sleep timer (player ≡ menu) ends with the app's own Sleep.
 player.ui.sleep = () => handlers['system:sleep']();
+// Live → "Watch from the start": the programme on now, from the provider's recordings.
+player.ui.restartLive = async (session, item) => {
+  if (!item?.archive) return { message: 'This channel doesn’t keep programmes to watch again' };
+  const now = item.epg ? catalog.epgNowNext(session.profileId, [item.epg])[item.epg]?.now : null;
+  if (!now) return { message: 'No guide for this programme, so it can’t restart' };
+  try {
+    const cu = await catalog.catchupItem(session.profileId, item, now);
+    await player.play({ profileId: session.profileId, items: [cu], index: 0 });
+    return { message: `From the start: ${now.title}` };
+  } catch (e) {
+    return { message: e.message };
+  }
+};
 
 for (const [channel, fn] of Object.entries(handlers)) {
   ipcMain.handle(channel, async (_e, arg) => {

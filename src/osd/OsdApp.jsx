@@ -340,6 +340,9 @@ export default function OsdApp() {
               .invoke('ai:recap', r.recap)
               .then((x) => setRecap((cur) => cur && { ...cur, text: x?.text || 'Sorry, I don’t know this one well enough.' }))
               .catch(() => setRecap((cur) => cur && { ...cur, text: 'Ask ONYX isn’t available right now.' }));
+          } else if (r?.type === 'catchup') {
+            setMenuAt(null);
+            cmd(r.id === 'restart' ? { type: 'voice', command: 'restart' } : { type: 'go-live' }).then((x) => x?.message && flash(x.message, 3000));
           } else if (r?.type === 'sleep') cmd({ type: 'sleep-timer', minutes: r.id }).then((x) => flash(x?.message || 'Sleep timer set'));
           else if (r?.type === 'skip') cmd({ type: 'auto-skip', on: !s.autoSkip }).then((x) => flash(x?.message || 'Changed'));
           else if (r) cmd({ type: r.type === 'audio' ? 'set-audio' : 'set-sub', id: r.id }).then((x) => flash(x?.message || 'Changed'));
@@ -670,10 +673,17 @@ function menuRows(st, favOn, epg) {
             ? { title: epg.now.title, kind: 'live', label: 'What’s this?' }
             : null;
   const recap = recapArg ? [{ type: 'recap', id: 'recap', label: recapArg.label, recap: recapArg }] : [];
-  return [...fav, ...recap, ...trackRows(st), ...skip, ...sleep];
+  // Catch-up: restart the programme on now (channels the provider records), or go back to live.
+  const catchup =
+    it?.kind === 'live' && it.archive && epg?.now?.start && epg.now.start < Date.now()
+      ? [{ type: 'catchup', id: 'restart', label: `Watch from the start (${epg.now.title})` }]
+      : it?.kind === 'catchup'
+        ? [{ type: 'catchup', id: 'live', label: `Back to live (${it.channelName || 'channel'})` }]
+        : [];
+  return [...fav, ...catchup, ...recap, ...trackRows(st), ...skip, ...sleep];
 }
 
-const MENU_HEADS = { fav: 'Favourites', recap: 'About this', audio: 'Audio', sub: 'Subtitles', skip: 'Intros', sleep: 'Sleep timer' };
+const MENU_HEADS = { fav: 'Favourites', catchup: 'Catch-up', recap: 'About this', audio: 'Audio', sub: 'Subtitles', skip: 'Intros', sleep: 'Sleep timer' };
 
 function TrackMenu({ rows, at }) {
   let last = null;

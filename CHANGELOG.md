@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.17.0
+
+- **Catch-up TV.** For channels your provider records, the TV guide now goes back a day.
+  - Finished programmes show ↺ and **Watch again**. Press OK to watch one from the provider's recordings.
+  - While watching one of these channels live, press ≡ → **Watch from the start** to restart the programme on now. From a catch-up programme, ≡ → **Back to live** returns to the channel.
+  - Channels without recordings say so instead.
+- **Your Shield remote's mic button opens Ask ONYX.** Inside ONYX, the mic or search button on the Shield remote (and other Android TV remotes) now starts Ask ONYX listening, instead of Google Assistant.
+- **A broken screen no longer turns the whole app black.** If part of ONYX fails while drawing, only that part shows "Something went wrong here", with **Back to Home**, **Close** or **Try again**. The player overlay hides itself and the video keeps playing. Settings → System → **Error log** shows what went wrong and when. Nothing leaves the device.
+- **Faster start.** Screens other than Home now load when first opened, so ONYX has a quarter less to load before Home appears (335 KB instead of 431 KB). The rest load quietly in the background once Home is up, so opening them still feels instant.
+
 ## 2.16.5
 
 - **Fix: the start-up animation now plays.** It used to show only a still logo. The animation only ran on the first "Starting…" screen, which lasts a split second, and the "Loading playlist…" screen after it showed the finished logo. It's now a single animation over the whole start-up. It always plays through, then fades into Home, the profile picker or the login screen. It also keeps moving smoothly while the app is busy loading the playlist.

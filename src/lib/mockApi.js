@@ -88,7 +88,7 @@ function makeCatalog() {
     cat: String((i % liveCats.length) + 1),
     icon: '',
     epg: `ch${i}`,
-    archive: false,
+    archive: i % 3 === 0, // every third channel has catch-up (demo)
   }));
   live.forEach((c) => (c.genre = classifyChannel({ name: c.name, catName: liveCats[Number(c.cat) - 1].name, home: 'GB' })));
   const vodCats = ['Action', 'Comedy', 'Drama', 'Sci-Fi', 'Horror', 'Family', 'Documentary', '4K Movies'].map((name, i) => ({ id: String(100 + i), name }));
@@ -663,6 +663,14 @@ export function createMockApi() {
       });
       return { intent: 'titles', say: 'Tense thrillers', results, maxMinutes: null };
     },
+    'catchup:play': async ({ prog }) => {
+      // eslint-disable-next-line no-console
+      console.log('[mock] catch-up', prog.title);
+      return true;
+    },
+    'app:error': async () => true,
+    'app:errors': async () => [],
+    'app:errors-clear': async () => [],
     'ai:blurb': async ({ title }) => ({ text: `${title} — a demo one-line description written by Claude for a programme the guide left blank.` }),
     'epg:status': async () => ({ fetchedAt: Date.now(), sources: [{ name: 'Provider', channels: 9800, kept: 120000 }, { name: 'Freeview', channels: 287, kept: 9100 }], matched: 412, unmatched: [{ id: 9, name: 'UK: Dave' }], offsets: [{ key: 'itv4.uk', minutes: 60 }], fixed: 1, ai: 14 }),
     'epg:candidates': async ({ name, query }) =>

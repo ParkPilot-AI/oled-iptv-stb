@@ -177,6 +177,20 @@ class MainActivity : Activity() {
         return true
     }
 
+    /**
+     * The remote's mic / search button. On Android TV (Shield, Google TV) the system
+     * often doesn't send it as a key: it asks the app in front for in-app search
+     * first, and opens Google Assistant only if the app says no. Saying yes here
+     * makes the mic button start Ask ONYX (the same as the OnyxAsk key).
+     */
+    override fun onSearchRequested(): Boolean {
+        val page = if (osdActive) osd else main
+        page.evaluateJavascript("window.__onyxKey&&(window.__onyxKey('keydown','OnyxAsk',false),window.__onyxKey('keyup','OnyxAsk',false))", null)
+        return true
+    }
+
+    override fun onSearchRequested(searchEvent: android.view.SearchEvent?): Boolean = onSearchRequested()
+
     override fun onPause() {
         super.onPause()
         // Leaving ONYX (Home button): films pause, live TV stops.
