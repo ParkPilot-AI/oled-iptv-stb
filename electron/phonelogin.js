@@ -66,12 +66,16 @@ export function parseSubmission(body) {
   return { fields: f };
 }
 
-/** API keys pasted on the phone (Settings): at least one. */
+/** API keys (and extra TV guide addresses) pasted on the phone (Settings): at least one. */
 export function parseKeys(body) {
   const p = new URLSearchParams(body);
   const clean = (v, n) => (v || '').replace(/\s+/g, '').slice(0, n);
-  const f = { tmdbKey: clean(p.get('tmdbKey'), 300), aiKey: clean(p.get('aiKey'), 300) };
-  if (!f.tmdbKey && !f.aiKey) return { error: 'Paste at least one key.' };
+  const raw = (p.get('guideUrls') || '').trim();
+  const urls = raw.split(/[\s,]+/).filter(Boolean);
+  const good = urls.filter((u) => /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u)).slice(0, 6);
+  if (urls.length && good.length < urls.length) return { error: 'A guide address doesn’t look right: each should start with http:// or https://.' };
+  const f = { tmdbKey: clean(p.get('tmdbKey'), 300), aiKey: clean(p.get('aiKey'), 300), guideUrls: good.join(' ').slice(0, 2000) };
+  if (!f.tmdbKey && !f.aiKey && !f.guideUrls) return { error: 'Paste at least one key or guide address.' };
   for (const k of Object.keys(f)) if (!f[k]) delete f[k];
   return { fields: f };
 }
@@ -97,7 +101,7 @@ body{margin:0;background:#000;color:#f5f5f5;font:16px/1.4 system-ui,-apple-syste
 main{max-width:28rem;margin:0 auto;padding:2rem 1.25rem}
 h1{font-size:1.5rem;letter-spacing:.2em;margin:0 0 .25rem}p{color:#8e8e93;margin:.25rem 0 1.5rem}
 label{display:block;font-size:.85rem;color:#8e8e93;margin:1rem 0 .35rem}
-input{box-sizing:border-box;width:100%;padding:.85rem 1rem;border-radius:.7rem;border:1px solid #2a2a2e;background:#121214;color:#f5f5f5;font-size:1rem}
+input,textarea{box-sizing:border-box;width:100%;font-family:inherit;padding:.85rem 1rem;border-radius:.7rem;border:1px solid #2a2a2e;background:#121214;color:#f5f5f5;font-size:1rem}
 button{margin-top:1.75rem;width:100%;padding:1rem;border:0;border-radius:.8rem;background:#e50914;color:#fff;font-size:1.05rem;font-weight:600}
 .ok{font-size:1.2rem;color:#f5f5f5}.err{color:#ff6b6b}
 </style></head><body><main><h1>ONYX</h1>${body}</main></body></html>`;
@@ -113,9 +117,10 @@ const KINDS = {
     done: 'Check the TV and press <b>Save &amp; connect</b>.',
   },
   keys: {
-    intro: 'Paste your API keys. They go straight to your TV, which checks and saves them. Leave a box empty to keep that key as it is.',
+    intro: 'Paste your API keys and extra TV guides. They go straight to your TV, which checks and saves them. Leave a box empty to keep it as it is.',
     fields: `<label for="t">TMDB API key (artwork)</label><input id="t" name="tmdbKey" placeholder="From themoviedb.org → Settings → API" autocapitalize="off" autocorrect="off" spellcheck="false">
-<label for="a">Anthropic API key (Claude)</label><input id="a" name="aiKey" placeholder="sk-ant-…" autocapitalize="off" autocorrect="off" spellcheck="false">`,
+<label for="a">Anthropic API key (Claude)</label><input id="a" name="aiKey" placeholder="sk-ant-…" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="g">Extra TV guides (XMLTV addresses, one per line)</label><textarea id="g" name="guideUrls" rows="3" inputmode="url" placeholder="https://example.com/guide.xml.gz" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>`,
     parse: parseKeys,
     done: 'The TV is checking the keys now.',
   },

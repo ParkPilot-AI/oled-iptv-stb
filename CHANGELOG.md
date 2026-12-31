@@ -5,6 +5,7 @@
 - **◀ at the start of a row goes to the side menu.** It used to jump up into the row above when a card there sat further left. ◀ and ▶ now always stay on the same row, and ◀ from its first card opens the side menu at the section you're in.
 - **▶ from the side menu goes back to where you were**, for example Home's Featured tab. The open menu covers the left of the page, so it used to skip past Featured to the next button (Continue Watching).
 - **"My List" is now "Favourites"** on the spotlight button and in the remote hints.
+- **Extra TV guides from your phone.** Settings → Paste API keys and TV guides from your phone now has a box for extra TV guide addresses (one per line). They're saved to Settings → Library → Extra TV guides, and the guide reloads.
 
 ## 2.16.2
 

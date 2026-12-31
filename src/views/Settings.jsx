@@ -367,7 +367,7 @@ function SyncRow() {
  * API keys pasted on a phone (long keys are a pain to type with a remote): a QR
  * code opens a one-use form on the phone; the keys come back, are checked and saved.
  */
-function PhoneKeysRow({ saveTmdbKey, saveAiKey }) {
+function PhoneKeysRow({ saveTmdbKey, saveAiKey, saveGuideUrls }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -375,18 +375,19 @@ function PhoneKeysRow({ saveTmdbKey, saveAiKey }) {
       setOpen(false);
       if (k.tmdbKey) await saveTmdbKey(k.tmdbKey);
       if (k.aiKey) await saveAiKey(k.aiKey);
+      if (k.guideUrls) await saveGuideUrls(k.guideUrls);
     });
-  }, [open, saveTmdbKey, saveAiKey]);
+  }, [open, saveTmdbKey, saveAiKey, saveGuideUrls]);
   return (
     <>
-      <Action label="Paste API keys from your phone" value="Show code ›" onSelect={() => setOpen(true)} />
+      <Action label="Paste API keys and TV guides from your phone" value="Show code ›" onSelect={() => setOpen(true)} />
       {open && (
         <Modal onClose={() => setOpen(false)} className="phone-keys" priority={150}>
-          <h2>API keys from your phone</h2>
+          <h2>API keys and TV guides from your phone</h2>
           <PhoneQr
             kind="keys"
             title="Scan with your phone"
-            text="Same Wi-Fi as this TV. Paste the TMDB and/or Anthropic key there and press Send: the TV checks them and saves them."
+            text="Same Wi-Fi as this TV. Paste the TMDB and/or Anthropic key, and any extra TV guide addresses, then press Send: the TV checks and saves them."
           />
           <div className="row-buttons">
             <Focusable className="btn btn-primary" onSelect={() => setOpen(false)}>
@@ -771,7 +772,15 @@ export function Settings() {
           <>
             <h2>Artwork</h2>
             <TextField label="TMDB API key" value={settings.tmdbKey || ''} mask onChange={saveTmdbKey} placeholder="Free at themoviedb.org → Settings → API" />
-            <PhoneKeysRow saveTmdbKey={saveTmdbKey} saveAiKey={saveAiKey} />
+            <PhoneKeysRow
+              saveTmdbKey={saveTmdbKey}
+              saveAiKey={saveAiKey}
+              saveGuideUrls={async (v) => {
+                await update({ guideUrls: v });
+                reloadGuide();
+                toast('TV guides saved · the guide is reloading');
+              }}
+            />
             {C('Movie & series artwork', 'artSource')}
             {C('Channel logos', 'logoSource')}
             {!android && C('Trailers', 'trailers')}
