@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.16.4
+
+- **A start-up animation in place of the spinner.** When ONYX opens:
+  1. The "O" fades up out of black.
+  2. The rest of the name slides out of it.
+  3. A warm gleam sweeps across the letters.
+  4. A thin line draws underneath. While the playlist loads, a soft shimmer travels along the line and the loading text fades in.
+  - It plays once each time ONYX starts. Later loading screens, such as after switching playlist, show the finished logo. With reduced motion on, the logo shows without animating.
+
 ## 2.16.3
 
 - **◀ at the start of a row goes to the side menu.** It used to jump up into the row above when a card there sat further left. ◀ and ▶ now always stay on the same row, and ◀ from its first card opens the side menu at the section you're in.
