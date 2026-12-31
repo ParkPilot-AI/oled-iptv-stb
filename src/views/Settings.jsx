@@ -122,6 +122,11 @@ const OPTIONS = {
     ['missing', 'Provider first, TMDB for gaps'],
     ['off', 'Off'],
   ],
+  liveOrder: [
+    ['auto', 'Automatic (UK order for UK playlists)'],
+    ['uk', 'UK: Sky & Freeview numbers'],
+    ['provider', 'Your provider’s numbers'],
+  ],
   logoSource: [
     ['prefer', 'Official logos (recommended)'],
     ['missing', 'Provider first'],
@@ -584,7 +589,7 @@ export function Settings() {
     if ('overscan' in patch) applyScreenFit(patch.overscan);
     setState({ settings: s });
     if ('artSource' in patch || 'tmdbKey' in patch) clearArtCache();
-    if ('logoSource' in patch) reloadCatalog().catch(() => {});
+    if ('logoSource' in patch || 'liveOrder' in patch || 'guideRegion' in patch) reloadCatalog().catch(() => {});
   };
   const saveTmdbKey = async (key) => {
     if (!key) return update({ tmdbKey: '' });
@@ -804,6 +809,7 @@ export function Settings() {
               }}
             />
             {C('Movie & series artwork', 'artSource')}
+            {C('Channel order', 'liveOrder')}
             {C('Channel logos', 'logoSource')}
             {!android && C('Trailers', 'trailers')}
             <Action

@@ -197,6 +197,7 @@ export const DEFAULT_SETTINGS = {
   remoteLearned: {}, // Settings → Remote buttons: Linux input code → key name ('AudioVolumeUp'…)
   remoteLearnedKeys: DEFAULT_BUTTON_KEYS, // …or the key name the window gets → key name
   dedupe: true, // Duplicate titles: one listing per title, its best quality (Settings → General)
+  liveOrder: 'auto', // Live TV channel order: 'auto' (UK order for UK playlists) | 'uk' (Sky / Freeview numbers) | 'provider'
   guideFreeview: true, // TV guide: also use the Freeview guide (UK free-to-air, accurate times) where it covers a channel
   guideRegion: 'london', // TV guide: which regional BBC One / ITV / Channel 4 listings to use
   guideUrls: '', // TV guide: extra XMLTV guide addresses (one per line)

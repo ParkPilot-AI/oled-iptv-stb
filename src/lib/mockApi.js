@@ -1,3 +1,4 @@
+import { ukOrder } from '../../electron/ukchannels.js';
 import { classifyChannel } from '../../electron/artmatch.js';
 // Demo backend for browser-only development and automated UI tests.
 // Generates a large catalog (10k channels) to exercise virtualisation.
@@ -119,6 +120,9 @@ function makeCatalog() {
     const m = vod[i];
     vod.push({ ...m, id: 90000 + i, name: `${m.name} 4K`, cat: '107' }, { ...m, id: 91000 + i, name: `${m.name} SD` });
   }
+  // Demo UK channels, scattered through the provider's list (Settings → Library → Channel order).
+  const UK_DEMO = ['UK: BBC One HD', 'UK: BBC One SD', 'UK: BBC Two HD', 'UK: ITV1 HD', 'UK: Channel 4 HD', 'UK: Channel 5 HD', 'UK: Sky Atlantic', 'UK: Dave', 'UK: E4', 'UK: ITV2', 'UK: BBC Four', 'UK: Film4', 'UK: Sky Cinema Premiere', 'UK: Sky Sports Main Event', 'UK: Sky Sports Premier League', 'UK: TNT Sports 1', 'UK: Sky News', 'UK: BBC News', 'UK: CBeebies', 'UK: Nick Jr', 'UK: Discovery', 'UK: ITV1 +1', 'UK: Quest', 'UK: Sky Documentaries'];
+  UK_DEMO.forEach((name, k) => Object.assign(live[(k * 37 + 5) % 400], { name }));
   live.forEach((c, i) => i < 2000 && (c.icon = channelLogo(i, c.name)));
   series.forEach((m, i) => (m.icon = posterArt(i + 11, m.name)));
   return {
@@ -360,6 +364,8 @@ export function createMockApi() {
       emit('catalog:progress', { stage: 'streams' });
       await wait(200);
       catalog ||= makeCatalog();
+      // As the TV does it (electron/catalog.js): UK order unless set to the provider's.
+      if ((settings.liveOrder || 'auto') !== 'provider') return { ...catalog, live: { ...catalog.live, items: ukOrder(catalog.live.items, { region: settings.guideRegion }) } };
       return catalog;
     },
     'epg:load': async () => ({ channels: 10000, fetchedAt: Date.now() }),
