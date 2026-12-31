@@ -147,36 +147,67 @@ small {
   }
 }
 
-/* ---------- start-up logo animation (components/LogoIntro.jsx) ---------- */
+/* ---------- start-up logo animation (components/LogoIntro.jsx) ----------
+   transform / opacity only, so it runs on the compositor while the app is busy. */
+.startup-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  transition: opacity 0.45s ease;
+}
+.startup-intro.is-fading {
+  opacity: 0;
+}
 .logo-intro {
   --w: 26rem; /* wordmark width */
-  --o: 24.75%; /* the "O" is the first 343 / 1386 of the wordmark */
+  --o: 0.2475; /* the "O" is the first 343 / 1386 of the wordmark */
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.6rem;
 }
 .logo-intro-word {
-  position: relative;
   width: var(--w);
   aspect-ratio: 1386 / 315;
+  /* Starts with the "O" centred, ends with the word centred. */
+  transform: translateX(calc(var(--w) * (1 - var(--o)) / 2));
+  animation: intro-centre 0.75s cubic-bezier(0.65, 0, 0.35, 1) 0.6s forwards;
+}
+.logo-intro-letters {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background: var(--text);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
-  /* Only the "O" at first (centred), then the word opens out to the right. */
-  clip-path: inset(0 calc(100% - var(--o)) 0 0);
-  transform: translateX(calc((100% - var(--o)) / 2));
   opacity: 0;
-  animation:
-    intro-o 0.6s var(--ease-spring) forwards,
-    intro-open 0.75s cubic-bezier(0.65, 0, 0.35, 1) 0.6s forwards;
+  transform: scale(0.9);
+  animation: intro-o 0.6s var(--ease-spring) forwards;
+}
+/* Black over N Y X (only the letters show through the mask), slid away to the right. */
+.logo-intro-cover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--o) * 100%);
+  right: 0;
+  background: #000;
+  transform-origin: right center;
+  animation: intro-uncover 0.75s cubic-bezier(0.65, 0, 0.35, 1) 0.6s forwards;
 }
 .logo-intro-gleam {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 0 43%, rgba(255, 214, 140, 0.9) 48%, #fff 50%, rgba(245, 158, 11, 0.8) 52%, transparent 57% 100%);
-  background-size: 300% 100%;
-  background-position: 100% 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(105deg, transparent 0 20%, rgba(255, 214, 140, 0.9) 42%, #fff 50%, rgba(245, 158, 11, 0.8) 58%, transparent 80% 100%);
+  transform: translateX(-100%);
   animation: intro-gleam 0.9s ease-in-out 1.3s forwards;
 }
 .logo-intro-line {
@@ -193,9 +224,10 @@ small {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 30%;
-  left: -30%;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transform: translateX(-100%);
   animation: intro-shimmer 1.6s ease-in-out 2.2s infinite;
 }
 .logo-intro-text {
@@ -207,50 +239,41 @@ small {
   opacity: 0;
   animation: intro-fade 0.5s ease 1.9s forwards;
 }
-/* A later loading screen: the finished logo, no replay. */
+/* The finished logo (later loading screens): no replay, shimmer only. */
 .logo-intro.is-settled .logo-intro-word,
+.logo-intro.is-settled .logo-intro-letters,
 .logo-intro.is-settled .logo-intro-line,
 .logo-intro.is-settled .logo-intro-text {
   animation: none;
   opacity: 1;
-  clip-path: none;
   transform: none;
 }
+.logo-intro.is-settled .logo-intro-cover,
 .logo-intro.is-settled .logo-intro-gleam {
-  animation: none;
-  opacity: 0;
+  display: none;
 }
 .logo-intro.is-settled .logo-intro-line span {
   animation-delay: 0s;
 }
 @keyframes intro-o {
-  from {
-    opacity: 0;
-    scale: 0.9;
-  }
   to {
     opacity: 1;
-    scale: 1;
+    transform: scale(1);
   }
 }
-@keyframes intro-open {
-  from {
-    clip-path: inset(0 calc(100% - var(--o)) 0 0);
-    transform: translateX(calc((100% - var(--o)) / 2));
-    opacity: 1;
-  }
+@keyframes intro-centre {
   to {
-    clip-path: inset(0 0 0 0);
     transform: translateX(0);
-    opacity: 1;
+  }
+}
+@keyframes intro-uncover {
+  to {
+    transform: scaleX(0);
   }
 }
 @keyframes intro-gleam {
-  from {
-    background-position: 100% 0;
-  }
   to {
-    background-position: 0 0;
+    transform: translateX(260%);
   }
 }
 @keyframes intro-line {
@@ -259,11 +282,8 @@ small {
   }
 }
 @keyframes intro-shimmer {
-  from {
-    left: -30%;
-  }
   to {
-    left: 100%;
+    transform: translateX(340%);
   }
 }
 @keyframes intro-fade {
@@ -273,17 +293,17 @@ small {
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-intro .logo-intro-word,
+  .logo-intro .logo-intro-letters,
   .logo-intro .logo-intro-line,
   .logo-intro .logo-intro-text {
     animation: none;
     opacity: 1;
-    clip-path: none;
     transform: none;
   }
+  .logo-intro .logo-intro-cover,
   .logo-intro .logo-intro-gleam,
   .logo-intro .logo-intro-line span {
-    animation: none;
-    opacity: 0;
+    display: none;
   }
 }
 
@@ -1900,14 +1920,17 @@ small {
 .spot-progress {
   width: 24rem;
 }
+/* Up to 5 lines (4 above the Featured buttons): fits under the tallest header
+   (badge + title logo + subtitle + tags + progress) without reaching the rows. */
 .spot-synopsis {
   margin-top: 0.9rem;
-  max-width: 50rem;
+  max-width: 46rem;
   font-size: 1.2rem;
   line-height: 1.5;
   color: #c7c7cc;
+  text-wrap: pretty;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2297,7 +2320,7 @@ small {
   font-size: 0.95rem;
 }
 .has-carousel .spot-synopsis {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
 }
 
 /* Movies / TV Shows "Discover": the hub fills the page; the title sits over the spotlight. */
